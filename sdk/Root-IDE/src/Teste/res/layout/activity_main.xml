@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<OSLayout xmlns:os="http://schemas.os.dev/apk/res/os"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <OSText
+        os:id="@+id/title"
+        os:layout_width="wrap_content"
+        os:layout_height="wrap_content"
+        os:text="Hello, OS!"
+        os:layout_centerInParent="true" />
+
+</OSLayout>

@@ -1,0 +1,49 @@
+#!/bin/bash
+if [ -z "$1" ]; then
+    echo "Uso: newapp <NomeDoApp>"
+    exit 1
+fi
+
+APP=$1
+mkdir -p $APP/src
+mkdir -p $APP/assets
+mkdir -p $APP/lib
+
+cat > $APP/app.xml << EOF
+<?xml version="1.0" encoding="utf-8"?>
+<app
+    package="com.dev.$(echo $APP | tr '[:upper:]' '[:lower:]')"
+    name="$APP"
+    version="1.0"
+    versionCode="1"
+    entry="$APP">
+
+    <permissions>
+        <uses name="DISPLAY"/>
+    </permissions>
+
+</app>
+EOF
+
+cat > $APP/src/$APP.java << EOF
+import framework.*;
+
+public class $APP {
+    public static void main(String[] args) throws Exception {
+        Canvas.loadFont("/system/fonts/DejaVuSans.ttf");
+
+        Window win = new Window(100, 100, 400, 300);
+        win.setBackgroundColor(Paint.rgb(30, 30, 30));
+
+        TextView tv = new TextView(110, 130, 380, 50, "Hello from $APP!");
+        tv.setTextColor(Paint.rgb(255, 255, 255));
+        tv.setTextSize(24);
+
+        win.add(tv);
+        win.show();
+    }
+}
+EOF
+
+chmod +x $APP/src/$APP.java
+echo "App '$APP' criado em ./$APP"

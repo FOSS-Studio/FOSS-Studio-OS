@@ -1,0 +1,43 @@
+#!/bin/bash
+set -e
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+NC='\033[0m'
+
+ok()   { echo -e "${GREEN}[OK]${NC} $1"; }
+err()  { echo -e "${RED}[ERRO]${NC} $1"; exit 1; }
+info() { echo -e "${BLUE}[INFO]${NC} $1"; }
+
+SDK_DIR=~/os/sdk
+FRAMEWORK_JAR=$SDK_DIR/framework/framework.jar
+
+# verifica se está numa pasta de app
+if [ ! -f "app.xml" ]; then
+    err "app.xml não encontrado. Execute dentro da pasta do app."
+fi
+
+# lê entry point do app.xml
+ENTRY=$(grep -o 'entry="[^"]*"' app.xml | cut -d'"' -f2)
+NAME=$(grep -o 'name="[^"]*"' app.xml | head -1 | cut -d'"' -f2)
+
+info "Compilando $NAME..."
+
+mkdir -p build
+
+# compila
+javac -cp $FRAMEWORK_JAR -d build/classes src/*.java
+[ $? -ne 0 ] && err "Erro na compilação!"
+
+# copia classes do framework
+mkdir -p build/tmp
+cd build/tmp
+jar xf $FRAMEWORK_JAR
+cd ../..
+
+# gera jar
+jar cfe build/$ENTRY.jar $ENTRY -C build/classes . -C build/tmp .
+rm -rf build/tmp build/classes
+
+ok "$NAME compilado → build/$ENTRY.jar"

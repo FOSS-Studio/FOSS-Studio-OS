@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layout width="480" height="800" backgroundColor="#141420">
+
+    <TextView
+        id="title"
+        x="20" y="40" width="440" height="56"
+        text="Teste"
+        textSize="26"
+        textColor="#ffffff"
+        bold="true"
+        gravity="center"/>
+
+    <Button
+        id="startBtn"
+        x="140" y="130" width="200" height="52"
+        text="Get Started"
+        backgroundColor="#3355ff"
+        textColor="#ffffff"/>
+
+</layout>

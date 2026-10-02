@@ -1,0 +1,424 @@
+// view_bindings.rootc
+//
+// ATENCAO - NAO TESTADO: eu nao tenho acesso ao compilador do RootC
+// nem a gramatica exata de "unsafe extern fn", entao isso e minha
+// melhor tentativa com base no padrao que ja foi mencionado. Rode
+// contra o compilador real e me manda os erros - a gente ajusta a
+// sintaxe com base no que ele reclamar, em vez de eu adivinhar mais.
+//
+// Coisas que eu sei que sao chutes e provavelmente precisam de ajuste:
+//   - Sintaxe de tipo para ponteiro de funcao (usei `fn(*mut void)`
+//     abaixo, mas nao sei se e assim que RootC representa isso)
+//   - Se `*const u8` e mesmo como RootC representa `const char*`
+//   - Se esses `extern fn` precisam estar dentro de algum bloco
+//     (tipo `extern "C" { ... }`) ou podem ficar soltos como abaixo
+
+// ---- ViewCAPI: base comum a todo componente ----
+
+unsafe extern fn view_create() -> u64;
+
+unsafe extern fn view_retain(handle: u64);
+unsafe extern fn view_release(handle: u64);
+unsafe extern fn view_refcount(handle: u64) -> i32;
+
+unsafe extern fn view_set_position(handle: u64, x: i32, y: i32);
+unsafe extern fn view_set_size(handle: u64, w: i32, h: i32);
+unsafe extern fn view_x(handle: u64) -> i32;
+unsafe extern fn view_y(handle: u64) -> i32;
+unsafe extern fn view_width(handle: u64) -> i32;
+unsafe extern fn view_height(handle: u64) -> i32;
+
+unsafe extern fn view_set_visible(handle: u64, visible: i32);
+unsafe extern fn view_is_visible(handle: u64) -> i32;
+
+// Adicionado depois que o View.java original apareceu - id/enabled/
+// focused/alpha/backgroundColor sao campos da classe base, comuns a
+// todo componente (nao so ao View generico).
+unsafe extern fn view_set_id(handle: u64, id: *const u8);
+unsafe extern fn view_get_id(handle: u64) -> *const u8;
+
+unsafe extern fn view_set_enabled(handle: u64, enabled: i32);
+unsafe extern fn view_is_enabled(handle: u64) -> i32;
+
+unsafe extern fn view_set_focused(handle: u64, focused: i32);
+unsafe extern fn view_is_focused(handle: u64) -> i32;
+
+unsafe extern fn view_set_alpha(handle: u64, alpha: f32);
+unsafe extern fn view_get_alpha(handle: u64) -> f32;
+
+// ARGB compactado (0xAARRGGBB) - byte de alpha 0 significa "sem fundo"
+unsafe extern fn view_set_background_color(handle: u64, argb: u32);
+unsafe extern fn view_get_background_color(handle: u64) -> u32;
+
+unsafe extern fn view_add_child(parent_handle: u64, child_handle: u64);
+unsafe extern fn view_remove_child(parent_handle: u64, child_handle: u64);
+unsafe extern fn view_parent(handle: u64) -> u64;
+unsafe extern fn view_child_count(handle: u64) -> i32;
+unsafe extern fn view_child_at(handle: u64, index: i32) -> u64;
+
+unsafe extern fn view_dispatch_click(handle: u64);
+
+// CHUTE MAIOR: assinatura de callback. Isso e o que mais provavelmente
+// vai precisar mudar - RootC precisa conseguir passar um ponteiro de
+// funcao C-compativel + um ponteiro de contexto opaco. A forma exata
+// de declarar "ponteiro de funcao" no RootC eu nao sei.
+unsafe extern fn view_set_on_click_callback(
+    handle: u64,
+    callback: fn(context: *mut void),
+    context: *mut void
+);
+
+// ---- ButtonCAPI: unico ao Button, tudo mais vem do View acima ----
+// (background color agora usa view_set_background_color acima, nao
+// tem mais equivalente Button-specifico - removido pra nao ter duas
+// formas de fazer a mesma coisa)
+
+unsafe extern fn button_create() -> u64;
+unsafe extern fn button_set_text(handle: u64, text: *const u8);
+unsafe extern fn button_set_text_color(handle: u64, r: i32, g: i32, b: i32);
+
+// ---- DividerCAPI ----
+
+unsafe extern fn divider_create() -> u64;
+unsafe extern fn divider_set_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn divider_set_vertical(handle: u64, vertical: i32);
+unsafe extern fn divider_is_vertical(handle: u64) -> i32;
+
+// ---- TextViewCAPI ----
+
+unsafe extern fn textview_create() -> u64;
+unsafe extern fn textview_set_text(handle: u64, text: *const u8);
+unsafe extern fn textview_set_text_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn textview_set_text_size(handle: u64, size: f32);
+unsafe extern fn textview_set_bold(handle: u64, bold: i32);
+unsafe extern fn textview_set_gravity(handle: u64, gravity: *const u8);
+
+// ---- CheckBoxCAPI ----
+
+unsafe extern fn checkbox_create() -> u64;
+unsafe extern fn checkbox_set_checked(handle: u64, checked: i32);
+unsafe extern fn checkbox_is_checked(handle: u64) -> i32;
+unsafe extern fn checkbox_toggle(handle: u64);
+unsafe extern fn checkbox_set_text(handle: u64, text: *const u8);
+unsafe extern fn checkbox_set_text_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn checkbox_set_check_color(handle: u64, r: i32, g: i32, b: i32);
+// checkbox_set_on_changed_callback: mesmo chute de sintaxe de ponteiro de
+// funcao que view_set_on_click_callback acima - provavelmente vai
+// precisar de ajuste contra a gramatica real.
+unsafe extern fn checkbox_set_on_changed_callback(
+    handle: u64,
+    callback: fn(context: *mut void),
+    context: *mut void
+);
+// ---- AccordionCAPI ----
+unsafe extern fn accordion_create() -> u64;
+unsafe extern fn accordion_add_item(handle: u64, title: *const u8, content: *const u8);
+unsafe extern fn accordion_toggle_item(handle: u64, index: i32);
+
+// ---- AlertDialogCAPI ----
+unsafe extern fn alertdialog_create() -> u64;
+unsafe extern fn alertdialog_set_title(handle: u64, title: *const u8);
+unsafe extern fn alertdialog_set_message(handle: u64, message: *const u8);
+unsafe extern fn alertdialog_set_positive_text(handle: u64, text: *const u8);
+unsafe extern fn alertdialog_set_negative_text(handle: u64, text: *const u8);
+unsafe extern fn alertdialog_show(handle: u64);
+unsafe extern fn alertdialog_dismiss(handle: u64);
+unsafe extern fn alertdialog_is_visible(handle: u64) -> i32;
+unsafe extern fn alertdialog_set_on_positive_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+unsafe extern fn alertdialog_set_on_negative_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- AutoCompleteTextViewCAPI ----
+unsafe extern fn autocompletetextview_create() -> u64;
+unsafe extern fn autocompletetextview_set_text(handle: u64, text: *const u8);
+unsafe extern fn autocompletetextview_get_text(handle: u64) -> *const u8;
+unsafe extern fn autocompletetextview_set_hint(handle: u64, hint: *const u8);
+
+// ---- BadgeCAPI ----
+unsafe extern fn badge_create() -> u64;
+unsafe extern fn badge_set_text(handle: u64, text: *const u8);
+unsafe extern fn badge_set_text_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn badge_set_text_size(handle: u64, size: f32);
+
+// ---- BottomNavigationBarCAPI ----
+unsafe extern fn bottomnavigationbar_create() -> u64;
+unsafe extern fn bottomnavigationbar_add_item(handle: u64, icon: *const u8, label: *const u8);
+unsafe extern fn bottomnavigationbar_get_selected(handle: u64) -> i32;
+unsafe extern fn bottomnavigationbar_set_selected(handle: u64, index: i32);
+unsafe extern fn bottomnavigationbar_set_on_changed_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- BottomSheetCAPI ----
+unsafe extern fn bottomsheet_create() -> u64;
+unsafe extern fn bottomsheet_set_title(handle: u64, title: *const u8);
+unsafe extern fn bottomsheet_add_item(handle: u64, item: *const u8);
+unsafe extern fn bottomsheet_show(handle: u64);
+unsafe extern fn bottomsheet_dismiss(handle: u64);
+unsafe extern fn bottomsheet_is_visible(handle: u64) -> i32;
+unsafe extern fn bottomsheet_get_clicked_index(handle: u64) -> i32;
+unsafe extern fn bottomsheet_set_on_item_click_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- CardViewCAPI ----
+unsafe extern fn cardview_create() -> u64;
+unsafe extern fn cardview_set_border_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn cardview_set_radius(handle: u64, radius: i32);
+unsafe extern fn cardview_set_elevation(handle: u64, elevation: i32);
+
+// ---- ChipCAPI ----
+unsafe extern fn chip_create() -> u64;
+unsafe extern fn chip_set_text(handle: u64, text: *const u8);
+unsafe extern fn chip_set_selected(handle: u64, selected: i32);
+unsafe extern fn chip_is_selected(handle: u64) -> i32;
+unsafe extern fn chip_set_closeable(handle: u64, closeable: i32);
+unsafe extern fn chip_set_selected_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn chip_set_text_color(handle: u64, r: i32, g: i32, b: i32);
+
+// ---- CircleViewCAPI ----
+unsafe extern fn circleview_create() -> u64;
+unsafe extern fn circleview_set_text(handle: u64, text: *const u8);
+unsafe extern fn circleview_set_text_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn circleview_set_text_size(handle: u64, size: f32);
+unsafe extern fn circleview_set_border_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn circleview_set_border_width(handle: u64, width: i32);
+
+// ---- DatePickerCAPI ----
+unsafe extern fn datepicker_create() -> u64;
+unsafe extern fn datepicker_set_day(handle: u64, day: i32);
+unsafe extern fn datepicker_set_month(handle: u64, month: i32);
+unsafe extern fn datepicker_set_year(handle: u64, year: i32);
+unsafe extern fn datepicker_get_day(handle: u64) -> i32;
+unsafe extern fn datepicker_get_month(handle: u64) -> i32;
+unsafe extern fn datepicker_get_year(handle: u64) -> i32;
+unsafe extern fn datepicker_set_on_changed_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- EditTextCAPI ----
+unsafe extern fn edittext_create() -> u64;
+unsafe extern fn edittext_set_text(handle: u64, text: *const u8);
+unsafe extern fn edittext_get_text(handle: u64) -> *const u8;
+unsafe extern fn edittext_set_hint(handle: u64, hint: *const u8);
+unsafe extern fn edittext_set_text_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn edittext_set_hint_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn edittext_set_text_size(handle: u64, size: f32);
+unsafe extern fn edittext_set_password(handle: u64, password: i32);
+
+// ---- FloatingActionButtonCAPI ----
+unsafe extern fn fab_create() -> u64;
+unsafe extern fn fab_set_icon(handle: u64, icon: *const u8);
+unsafe extern fn fab_set_icon_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn fab_set_elevation(handle: u64, elevation: i32);
+unsafe extern fn fab_set_on_click_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- FrameLayoutCAPI ----
+unsafe extern fn framelayout_create() -> u64;
+
+// ---- GridViewCAPI ----
+unsafe extern fn gridview_create() -> u64;
+unsafe extern fn gridview_add_item(handle: u64, item: *const u8);
+unsafe extern fn gridview_set_columns(handle: u64, columns: i32);
+unsafe extern fn gridview_get_selected(handle: u64) -> i32;
+unsafe extern fn gridview_set_on_item_click_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- HorizontalScrollViewCAPI ----
+unsafe extern fn horizontalscrollview_create() -> u64;
+unsafe extern fn horizontalscrollview_scroll_to(handle: u64, x: i32);
+unsafe extern fn horizontalscrollview_get_scroll_x(handle: u64) -> i32;
+unsafe extern fn horizontalscrollview_note_child_bounds(handle: u64, childX: i32, childWidth: i32);
+
+// ---- ImageButtonCAPI ----
+unsafe extern fn imagebutton_create() -> u64;
+unsafe extern fn imagebutton_set_src(handle: u64, src: *const u8);
+unsafe extern fn imagebutton_set_border_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn imagebutton_set_on_click_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- ImageViewCAPI ----
+unsafe extern fn imageview_create() -> u64;
+unsafe extern fn imageview_set_src(handle: u64, src: *const u8);
+
+// ---- LinearLayoutCAPI ----
+unsafe extern fn linearlayout_create() -> u64;
+unsafe extern fn linearlayout_set_horizontal(handle: u64, horizontal: i32);
+unsafe extern fn linearlayout_set_gap(handle: u64, gap: i32);
+unsafe extern fn linearlayout_set_padding(handle: u64, padding: i32);
+unsafe extern fn linearlayout_relayout(handle: u64);
+
+// ---- ListViewCAPI ----
+unsafe extern fn listview_create() -> u64;
+unsafe extern fn listview_add_item(handle: u64, item: *const u8);
+unsafe extern fn listview_clear_items(handle: u64);
+unsafe extern fn listview_get_selected(handle: u64) -> i32;
+unsafe extern fn listview_set_item_height(handle: u64, height: i32);
+unsafe extern fn listview_set_on_item_click_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- NavigationDrawerCAPI ----
+unsafe extern fn navigationdrawer_create() -> u64;
+unsafe extern fn navigationdrawer_set_header(handle: u64, header: *const u8);
+unsafe extern fn navigationdrawer_set_subtitle(handle: u64, subtitle: *const u8);
+unsafe extern fn navigationdrawer_add_menu_item(handle: u64, item: *const u8);
+unsafe extern fn navigationdrawer_get_selected(handle: u64) -> i32;
+unsafe extern fn navigationdrawer_set_selected(handle: u64, index: i32);
+unsafe extern fn navigationdrawer_set_on_item_click_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- NumberPickerCAPI ----
+unsafe extern fn numberpicker_create() -> u64;
+unsafe extern fn numberpicker_set_value(handle: u64, value: i32);
+unsafe extern fn numberpicker_get_value(handle: u64) -> i32;
+unsafe extern fn numberpicker_set_min(handle: u64, min: i32);
+unsafe extern fn numberpicker_set_max(handle: u64, max: i32);
+unsafe extern fn numberpicker_set_step(handle: u64, step: i32);
+unsafe extern fn numberpicker_increment(handle: u64);
+unsafe extern fn numberpicker_decrement(handle: u64);
+unsafe extern fn numberpicker_set_on_changed_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- PopupMenuCAPI ----
+unsafe extern fn popupmenu_create() -> u64;
+unsafe extern fn popupmenu_add_item(handle: u64, item: *const u8);
+unsafe extern fn popupmenu_clear_items(handle: u64);
+unsafe extern fn popupmenu_get_selected_index(handle: u64) -> i32;
+unsafe extern fn popupmenu_set_on_item_click_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- ProgressBarCAPI ----
+unsafe extern fn progressbar_create() -> u64;
+unsafe extern fn progressbar_set_progress(handle: u64, progress: i32);
+unsafe extern fn progressbar_get_progress(handle: u64) -> i32;
+unsafe extern fn progressbar_set_max(handle: u64, max: i32);
+unsafe extern fn progressbar_set_indeterminate(handle: u64, indeterminate: i32);
+unsafe extern fn progressbar_set_fill_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn progressbar_set_track_color(handle: u64, r: i32, g: i32, b: i32);
+
+// ---- RadioButtonCAPI ----
+unsafe extern fn radiobutton_create() -> u64;
+unsafe extern fn radiobutton_set_checked(handle: u64, checked: i32);
+unsafe extern fn radiobutton_is_checked(handle: u64) -> i32;
+unsafe extern fn radiobutton_select(handle: u64);
+unsafe extern fn radiobutton_set_text(handle: u64, text: *const u8);
+unsafe extern fn radiobutton_set_text_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn radiobutton_set_check_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn radiobutton_set_group_id(handle: u64, groupId: *const u8);
+unsafe extern fn radiobutton_get_group_id(handle: u64) -> *const u8;
+unsafe extern fn radiobutton_set_exclusive(handle: u64, exclusive: i32);
+unsafe extern fn radiobutton_is_exclusive(handle: u64) -> i32;
+unsafe extern fn radiobutton_select_exclusive(handle: u64);
+unsafe extern fn radiobutton_set_on_changed_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- RatingBarCAPI ----
+unsafe extern fn ratingbar_create() -> u64;
+unsafe extern fn ratingbar_set_rating(handle: u64, rating: f32);
+unsafe extern fn ratingbar_get_rating(handle: u64) -> f32;
+unsafe extern fn ratingbar_set_stars(handle: u64, stars: i32);
+unsafe extern fn ratingbar_set_star_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn ratingbar_set_empty_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn ratingbar_set_on_changed_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- ScrollViewCAPI ----
+unsafe extern fn scrollview_create() -> u64;
+unsafe extern fn scrollview_scroll_to(handle: u64, y: i32);
+unsafe extern fn scrollview_get_scroll_y(handle: u64) -> i32;
+unsafe extern fn scrollview_note_child_bounds(handle: u64, childY: i32, childHeight: i32);
+
+// ---- SearchViewCAPI ----
+unsafe extern fn searchview_create() -> u64;
+unsafe extern fn searchview_set_query(handle: u64, query: *const u8);
+unsafe extern fn searchview_get_query(handle: u64) -> *const u8;
+unsafe extern fn searchview_set_hint(handle: u64, hint: *const u8);
+unsafe extern fn searchview_set_on_search_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- SeekBarCAPI ----
+unsafe extern fn seekbar_create() -> u64;
+unsafe extern fn seekbar_set_value(handle: u64, value: i32);
+unsafe extern fn seekbar_get_value(handle: u64) -> i32;
+unsafe extern fn seekbar_set_min(handle: u64, min: i32);
+unsafe extern fn seekbar_set_max(handle: u64, max: i32);
+unsafe extern fn seekbar_set_fill_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn seekbar_set_thumb_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn seekbar_set_show_value(handle: u64, show: i32);
+unsafe extern fn seekbar_set_on_changed_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- SnackbarViewCAPI ----
+unsafe extern fn snackbarview_create() -> u64;
+unsafe extern fn snackbarview_set_text(handle: u64, text: *const u8);
+unsafe extern fn snackbarview_set_action_text(handle: u64, action: *const u8);
+unsafe extern fn snackbarview_set_on_action_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- SpaceCAPI ----
+unsafe extern fn space_create() -> u64;
+
+// ---- SpinnerCAPI ----
+unsafe extern fn spinner_create() -> u64;
+unsafe extern fn spinner_add_item(handle: u64, item: *const u8);
+unsafe extern fn spinner_set_selected(handle: u64, index: i32);
+unsafe extern fn spinner_get_selected(handle: u64) -> i32;
+unsafe extern fn spinner_set_on_selected_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- StatusBarCAPI ----
+unsafe extern fn statusbar_create() -> u64;
+unsafe extern fn statusbar_set_time(handle: u64, time: *const u8);
+unsafe extern fn statusbar_set_battery(handle: u64, battery: i32);
+unsafe extern fn statusbar_set_wifi(handle: u64, wifi: i32);
+unsafe extern fn statusbar_set_signal(handle: u64, signal: i32);
+
+// ---- SwitchCAPI ----
+unsafe extern fn switch_create() -> u64;
+unsafe extern fn switch_set_on(handle: u64, on: i32);
+unsafe extern fn switch_is_on(handle: u64) -> i32;
+unsafe extern fn switch_toggle(handle: u64);
+unsafe extern fn switch_set_text(handle: u64, text: *const u8);
+unsafe extern fn switch_set_on_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn switch_set_off_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn switch_set_on_changed_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- TabViewCAPI ----
+unsafe extern fn tabview_create() -> u64;
+unsafe extern fn tabview_add_tab(handle: u64, label: *const u8);
+unsafe extern fn tabview_get_selected(handle: u64) -> i32;
+unsafe extern fn tabview_set_selected(handle: u64, index: i32);
+unsafe extern fn tabview_set_on_tab_changed_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- TextClockCAPI ----
+unsafe extern fn textclock_create() -> u64;
+unsafe extern fn textclock_set_format(handle: u64, format: *const u8);
+unsafe extern fn textclock_set_text_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn textclock_set_text_size(handle: u64, size: f32);
+unsafe extern fn textclock_set_show_date(handle: u64, showDate: i32);
+
+// ---- TimePickerCAPI ----
+unsafe extern fn timepicker_create() -> u64;
+unsafe extern fn timepicker_set_hour(handle: u64, hour: i32);
+unsafe extern fn timepicker_set_minute(handle: u64, minute: i32);
+unsafe extern fn timepicker_get_hour(handle: u64) -> i32;
+unsafe extern fn timepicker_get_minute(handle: u64) -> i32;
+unsafe extern fn timepicker_set_24h(handle: u64, is24h: i32);
+
+// ---- ToastViewCAPI ----
+unsafe extern fn toastview_create() -> u64;
+unsafe extern fn toastview_set_text(handle: u64, text: *const u8);
+
+// ---- ToggleButtonCAPI ----
+unsafe extern fn togglebutton_create() -> u64;
+unsafe extern fn togglebutton_set_on(handle: u64, on: i32);
+unsafe extern fn togglebutton_is_on(handle: u64) -> i32;
+unsafe extern fn togglebutton_toggle(handle: u64);
+unsafe extern fn togglebutton_set_text_on(handle: u64, text: *const u8);
+unsafe extern fn togglebutton_set_text_off(handle: u64, text: *const u8);
+unsafe extern fn togglebutton_set_on_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn togglebutton_set_off_color(handle: u64, r: i32, g: i32, b: i32);
+unsafe extern fn togglebutton_set_on_changed_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- ToolbarCAPI ----
+unsafe extern fn toolbar_create() -> u64;
+unsafe extern fn toolbar_set_title(handle: u64, title: *const u8);
+unsafe extern fn toolbar_set_subtitle(handle: u64, subtitle: *const u8);
+unsafe extern fn toolbar_set_show_back(handle: u64, showBack: i32);
+unsafe extern fn toolbar_add_action(handle: u64, icon: *const u8);
+unsafe extern fn toolbar_set_on_back_click_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
+
+// ---- TooltipCAPI ----
+unsafe extern fn tooltip_create() -> u64;
+unsafe extern fn tooltip_set_text(handle: u64, text: *const u8);
+unsafe extern fn tooltip_set_arrow_dir(handle: u64, dir: i32);
+
+// ---- ViewPagerCAPI ----
+unsafe extern fn viewpager_create() -> u64;
+unsafe extern fn viewpager_add_page(handle: u64, title: *const u8);
+unsafe extern fn viewpager_get_current_page(handle: u64) -> i32;
+unsafe extern fn viewpager_set_page(handle: u64, page: i32);
+unsafe extern fn viewpager_next_page(handle: u64);
+unsafe extern fn viewpager_prev_page(handle: u64);
+unsafe extern fn viewpager_set_on_page_changed_callback(handle: u64, callback: fn(context: *mut void), context: *mut void);
