@@ -60,14 +60,7 @@ EXCLUDE="sdk output tools ramdisk lost+found"
 source $TOOLS/build.config
 
 # ── Java toolchain ─────────────────────────────────────────────────
-JAVAC=$(which javac 2>/dev/null || echo "")
-JAR=$(which jar 2>/dev/null || echo "")
-[ -z "$JAVAC" ] && err "javac not found — install JDK"
-[ -z "$JAR"   ] && err "jar not found — install JDK"
-JAVA_VER=$($JAVAC -version 2>&1 | awk '{print $2}')
-info "javac $JAVA_VER"
 
-JAVA_FLAGS="-encoding UTF-8 --release 11"
 
 mkdir -p $OUTPUT
 
