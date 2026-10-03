@@ -3,3 +3,4 @@ tools/busybox-1.36.1/
 output/
 .backup_*/
 vendor/jre/
+*.o
