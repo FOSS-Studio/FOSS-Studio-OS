@@ -396,7 +396,7 @@ if [ "$BUILD_ROOTFS" = "true" ]; then
     # framework.jar + .so → /system/framework/
     info "  installing framework..."
     sudo mkdir -p /tmp/rootfs_mount/system/framework
-    sudo cp $FRAMEWORK_JAR /tmp/rootfs_mount/system/framework/
+    sudo cp $FRAMEWORK_JAR /tmp/rootfs_mount/system/framework/ || true
     sudo cp $OS_DIR/system/framework/lib/*.so \
         /tmp/rootfs_mount/system/framework/ 2>/dev/null || true
 
