@@ -1,0 +1,301 @@
+// SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
+// Etapa 2 do leitor: chaves do topo, na ordem fixa (docs/manifesto.md).
+#include "manifest.h"
+#include "manifest_text.h"
+
+#include <string.h>
+
+namespace {
+
+struct Span {
+    const uint8_t* p;
+    size_t n;
+};
+
+constexpr int KFormat = 0, KId = 1, KName = 2, KVersion = 3, KArch = 4, KType = 5,
+              KApiMin = 6, KApiTarget = 7, KCategory = 8, KExecutable = 9,
+              KIcon = 10, KLicense = 11, KCount = 12;
+
+const char* const kKeyNames[KCount] = {
+    "format", "id", "name", "version", "architecture", "type",
+    "api_min", "api_target", "category", "executable", "icon", "license"};
+
+const char* const kCategories[] = {"games", "tools", "media",
+                                   "communication", "productivity", "other"};
+
+// Mesma ordem do enum License em manifest.h.
+const char* const kLicenses[] = {
+    "0BSD", "AGPL-3.0-only", "AGPL-3.0-or-later", "Apache-2.0",
+    "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "GPL-2.0-only",
+    "GPL-2.0-or-later", "GPL-3.0-only", "GPL-3.0-or-later", "ISC",
+    "LGPL-2.1-only", "LGPL-2.1-or-later", "LGPL-3.0-only",
+    "LGPL-3.0-or-later", "MIT", "MPL-2.0", "Unlicense", "proprietary"};
+
+bool failn(ParseError* e, ErrorCode code, uint32_t line, const uint8_t* d, size_t dn) {
+    e->code = code;
+    e->line = line;
+    if (dn > sizeof e->detail - 1) dn = sizeof e->detail - 1;
+    memcpy(e->detail, d, dn);
+    e->detail[dn] = 0;
+    return false;
+}
+
+bool fail(ParseError* e, ErrorCode code, uint32_t line, const char* d) {
+    return failn(e, code, line, (const uint8_t*)d, strlen(d));
+}
+
+bool fail_order(ParseError* e, uint32_t line, const char* expected, Span got) {
+    char buf[64];
+    size_t n = 0;
+    auto add = [&](const uint8_t* s, size_t len) {
+        for (size_t i = 0; i < len && n < sizeof buf - 1; i++) buf[n++] = char(s[i]);
+    };
+    add((const uint8_t*)"esperado ", 9);
+    add((const uint8_t*)expected, strlen(expected));
+    add((const uint8_t*)", veio ", 7);
+    add(got.p, got.n);
+    return failn(e, ErrorCode::KeyOutOfOrder, line, (const uint8_t*)buf, n);
+}
+
+bool eq(Span s, const char* lit) {
+    size_t n = strlen(lit);
+    return s.n == n && memcmp(s.p, lit, n) == 0;
+}
+
+int find(const char* const* tab, int count, Span s) {
+    for (int i = 0; i < count; i++)
+        if (eq(s, tab[i])) return i;
+    return -1;
+}
+
+// So digitos, sem zero a esquerda, ate 10 digitos, valor <= max.
+bool parse_uint(Span s, uint64_t max, uint32_t* out) {
+    if (s.n == 0 || s.n > 10) return false;
+    if (s.p[0] == '0' && s.n > 1) return false;
+    uint64_t v = 0;
+    for (size_t i = 0; i < s.n; i++) {
+        if (s.p[i] < '0' || s.p[i] > '9') return false;
+        v = v * 10 + (s.p[i] - '0');
+    }
+    if (v > max) return false;
+    *out = uint32_t(v);
+    return true;
+}
+
+// 0 = ok, 1 = sem aspas, 2 = aspas ou barra invertida dentro.
+int unquote(Span v, Span* inner) {
+    if (v.n < 2 || v.p[0] != '"' || v.p[v.n - 1] != '"') return 1;
+    inner->p = v.p + 1;
+    inner->n = v.n - 2;
+    for (size_t i = 0; i < inner->n; i++)
+        if (inner->p[i] == '"' || inner->p[i] == '\\') return 2;
+    return 0;
+}
+
+bool need_string(Span v, Span* in, ErrorCode code, uint32_t ln, ParseError* e) {
+    int q = unquote(v, in);
+    if (q == 0) return true;
+    return fail(e, code, ln, q == 1 ? "esperado texto entre aspas" : "aspas ou barra no texto");
+}
+
+void copy(char* dst, Span s) {
+    memcpy(dst, s.p, s.n);
+    dst[s.n] = 0;
+}
+
+bool valid_id(Span s) {
+    if (s.n < 3 || s.n > kMaxId) return false;
+    bool start = true;
+    size_t parts = 1;
+    for (size_t i = 0; i < s.n; i++) {
+        uint8_t c = s.p[i];
+        if (start) {
+            if (c < 'a' || c > 'z') return false;
+            start = false;
+        } else if (c == '.') {
+            start = true;
+            parts++;
+        } else if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) {
+            return false;
+        }
+    }
+    return !start && parts >= 2;
+}
+
+bool valid_path(Span s) {
+    if (s.n == 0) return false;
+    size_t comp = 0;
+    for (size_t i = 0; i <= s.n; i++) {
+        if (i == s.n || s.p[i] == '/') {
+            size_t len = i - comp;
+            if (len == 0) return false;  // comeca com /, tem //, ou termina em /
+            if (len == 1 && s.p[comp] == '.') return false;
+            if (len == 2 && s.p[comp] == '.' && s.p[comp + 1] == '.') return false;
+            comp = i + 1;
+        } else {
+            uint8_t c = s.p[i];
+            if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' ||
+                  c == '-' || c == '_'))
+                return false;
+        }
+    }
+    return true;
+}
+
+bool parse_version(Span s, uint32_t v[3]) {
+    if (s.n > 23) return false;
+    size_t start = 0;
+    int part = 0;
+    for (size_t i = 0; i <= s.n; i++) {
+        if (i == s.n || s.p[i] == '.') {
+            if (part > 2) return false;
+            Span q{s.p + start, i - start};
+            if (q.n == 0 || q.n > 7) return false;
+            if (!parse_uint(q, kMaxVersionPart, &v[part])) return false;
+            part++;
+            start = i + 1;
+        }
+    }
+    return part == 3;
+}
+
+}  // namespace
+
+bool parse_manifest(const uint8_t* data, size_t size, Manifest* out, ParseError* err) {
+    if (!check_manifest_text(data, size, err)) return false;
+    memset(out, 0, sizeof *out);
+
+    bool seen[KCount] = {};
+    int next = 0;
+    uint32_t ln = 0;
+    bool has_section = false;
+    uint32_t sec_line = 0;
+
+    for (size_t pos = 0; pos < size;) {
+        size_t end = pos;
+        while (data[end] != '\n') end++;
+        const uint8_t* s = data + pos;
+        size_t len = end - pos;
+        pos = end + 1;
+        ln++;
+
+        if (len == 0 || s[0] == '[') {
+            has_section = true;
+            sec_line = (len == 0) ? ln + 1 : ln;
+            break;
+        }
+
+        size_t sep = 0;
+        bool found = false;
+        for (; sep + 3 <= len; sep++) {
+            if (s[sep] == ' ' && s[sep + 1] == '=' && s[sep + 2] == ' ') { found = true; break; }
+        }
+        if (!found) return fail(err, ErrorCode::BadSyntax, ln, "esperado chave = valor");
+        Span key{s, sep};
+        Span v{s + sep + 3, len - sep - 3};
+        for (size_t i = 0; i < key.n; i++)
+            if (key.p[i] == ' ') return fail(err, ErrorCode::BadWhitespace, ln, "espaco na chave");
+        if (v.n == 0 || v.p[0] == ' ')
+            return fail(err, ErrorCode::BadWhitespace, ln, "espaco depois do =");
+
+        int k = find(kKeyNames, KCount, key);
+        if (k < 0) return failn(err, ErrorCode::UnknownKey, ln, key.p, key.n);
+        if (seen[k]) return fail(err, ErrorCode::DuplicateKey, ln, kKeyNames[k]);
+        if (k != next) {
+            if (!(next == KIcon && k == KLicense)) {
+                const char* expected = next < KCount ? kKeyNames[next] : "secao ou fim";
+                return fail_order(err, ln, expected, key);
+            }
+        }
+        seen[k] = true;
+        next = k + 1;
+
+        Span in{nullptr, 0};
+        uint32_t x = 0;
+        switch (k) {
+        case KFormat:
+            if (!parse_uint(v, 1, &x) || x != 1)
+                return fail(err, ErrorCode::BadValue, ln, "format: so 1");
+            out->format = 1;
+            break;
+        case KId:
+            if (!need_string(v, &in, ErrorCode::BadId, ln, err)) return false;
+            if (!valid_id(in)) return fail(err, ErrorCode::BadId, ln, "id invalido");
+            copy(out->id, in);
+            break;
+        case KName: {
+            if (!need_string(v, &in, ErrorCode::BadName, ln, err)) return false;
+            if (in.n == 0) return fail(err, ErrorCode::BadName, ln, "vazio");
+            size_t chars = 0;
+            for (size_t i = 0; i < in.n; i++)
+                if ((in.p[i] & 0xC0) != 0x80) chars++;
+            if (chars > 32) return fail(err, ErrorCode::ValueTooLong, ln, "mais de 32 caracteres");
+            if (in.p[0] == ' ' || in.p[in.n - 1] == ' ')
+                return fail(err, ErrorCode::BadName, ln, "espaco nas pontas");
+            for (size_t i = 1; i < in.n; i++)
+                if (in.p[i] == ' ' && in.p[i - 1] == ' ')
+                    return fail(err, ErrorCode::BadName, ln, "espaco duplo");
+            copy(out->name, in);
+            break;
+        }
+        case KVersion:
+            if (!need_string(v, &in, ErrorCode::BadVersion, ln, err)) return false;
+            if (!parse_version(in, out->version))
+                return fail(err, ErrorCode::BadVersion, ln, "esperado N.N.N");
+            break;
+        case KArch:
+            if (!need_string(v, &in, ErrorCode::BadValue, ln, err)) return false;
+            if (!eq(in, "aarch64")) return fail(err, ErrorCode::BadValue, ln, "architecture: so aarch64");
+            break;
+        case KType:
+            if (!need_string(v, &in, ErrorCode::BadValue, ln, err)) return false;
+            if (!eq(in, "app")) return fail(err, ErrorCode::BadValue, ln, "type: so app");
+            break;
+        case KApiMin:
+            if (!parse_uint(v, 999999, &x) || x < 1)
+                return fail(err, ErrorCode::BadValue, ln, "api_min: 1 a 999999");
+            out->api_min = x;
+            break;
+        case KApiTarget:
+            if (!parse_uint(v, 999999, &x) || x < 1)
+                return fail(err, ErrorCode::BadValue, ln, "api_target: 1 a 999999");
+            if (x < out->api_min) return fail(err, ErrorCode::ApiTargetBelowMin, ln, "api_target");
+            out->api_target = x;
+            break;
+        case KCategory: {
+            if (!need_string(v, &in, ErrorCode::BadValue, ln, err)) return false;
+            int c = find(kCategories, int(sizeof kCategories / sizeof *kCategories), in);
+            if (c < 0) return failn(err, ErrorCode::UnknownCategory, ln, in.p, in.n);
+            out->category = Category(c);
+            break;
+        }
+        case KExecutable:
+        case KIcon: {
+            if (!need_string(v, &in, ErrorCode::BadPath, ln, err)) return false;
+            if (in.n > kMaxPath) return fail(err, ErrorCode::ValueTooLong, ln, "caminho > 128 bytes");
+            if (!valid_path(in)) return fail(err, ErrorCode::BadPath, ln, kKeyNames[k]);
+            if (k == KExecutable) {
+                copy(out->executable, in);
+            } else {
+                out->has_icon = true;
+                copy(out->icon, in);
+            }
+            break;
+        }
+        case KLicense: {
+            if (!need_string(v, &in, ErrorCode::BadValue, ln, err)) return false;
+            int l = find(kLicenses, int(sizeof kLicenses / sizeof *kLicenses), in);
+            if (l < 0) return failn(err, ErrorCode::UnknownLicense, ln, in.p, in.n);
+            out->license = License(l);
+            break;
+        }
+        }
+    }
+
+    for (int k = 0; k < KCount; k++)
+        if (!seen[k] && k != KIcon) return fail(err, ErrorCode::MissingKey, 0, kKeyNames[k]);
+
+    if (has_section)
+        return fail(err, ErrorCode::BadSyntax, sec_line, "secoes: etapa 3, ainda nao feita");
+    return true;
+}

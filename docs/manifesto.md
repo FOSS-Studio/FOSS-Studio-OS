@@ -80,7 +80,7 @@ minúscula, depois a-z, 0-9, `_` (sem `-`); 3 a 64 bytes.
 ## version [D]
 
 `N.N.N`, só dígitos, sem zero à esquerda, cada número de 0 a 2026810
-(32 bits), sem sufixos, até 21 bytes.
+(32 bits), sem sufixos, até 23 bytes.
 
 ## Fora do v1 [D]
 
