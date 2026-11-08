@@ -1,0 +1,9 @@
+Biblioteca: Monocypher
+Versao: 4.0.2
+Origem: tarball do site oficial (monocypher.org), arquivo monocypher-4.0.2.tar.gz
+SHA-256 do tarball: 38d07179738c0c90677dba3ceb7a7b8496bcfea758ba1a53e803fed30ae0879c
+Licenca: ver LICENCE.md (conferir o texto antes de fixar o SPDX)
+Observacao: o tarball da etiqueta 4.0.2 do GitHub difere so na linha 1
+  ("__git__" no lugar de "4.0.2") em monocypher.c, monocypher.h e
+  optional/monocypher-ed25519.c. Conferido com diff.
+Arquivos copiados: monocypher.c, monocypher.h, optional/monocypher-ed25519.{c,h}, LICENCE.md

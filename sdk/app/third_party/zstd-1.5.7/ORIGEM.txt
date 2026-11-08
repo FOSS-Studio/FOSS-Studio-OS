@@ -1,0 +1,10 @@
+Biblioteca: zstd
+Versao: 1.5.7
+Origem: espelho do Meson WrapDB:
+  https://github.com/mesonbuild/wrapdb/releases/download/zstd_1.5.7-1/zstd-1.5.7.tar.gz
+SHA-256 do tarball: eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
+  (conferido com sha256sum; o mesmo valor aparece fixado em Apache Arrow e ORC)
+Licenca: BSD ou GPLv2, a escolha (ver LICENSE e COPYING)
+Arquivos copiados: lib/common, lib/compress, lib/decompress,
+  lib/zstd.h, lib/zstd_errors.h, lib/zdict.h, LICENSE, COPYING
+Observacao: compilar com ZSTD_DISABLE_ASM e sem -Werror (convencao do projeto).
