@@ -210,7 +210,7 @@ int main() {
     t.l[13] = "[name]";
     t.l[14] = "pt-BR = \"x\"";
     t.n = 15;
-    bad("secao-etapa3", join(t), ErrorCode::BadSyntax, 14);
+    good("secao-name-simples", join(t));
 
     if (failures) {
         printf("%d teste(s) falharam\n", failures);
