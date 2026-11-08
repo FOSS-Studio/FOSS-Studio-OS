@@ -6,18 +6,19 @@ BUILD := build
 CXXFLAGS := -std=c++17 -O2 -fno-exceptions -fno-rtti \
   -Wall -Wextra -Werror -MMD -MP -ffile-prefix-map=$(CURDIR)=.
 
-LIB_OBJ := $(BUILD)/lib/sha256.o
+LIB_OBJ := $(BUILD)/lib/sha256.o $(BUILD)/lib/manifest_text.o
+TESTS := $(BUILD)/test_sha256 $(BUILD)/test_manifest_text
 
 all: $(LIB_OBJ)
 
-test: $(BUILD)/test_sha256
-> ./$(BUILD)/test_sha256
+test: $(TESTS)
+> for t in $(TESTS); do ./$$t || exit 1; done
 
 $(BUILD)/lib/%.o: lib/%.cpp
 > mkdir -p $(dir $@)
 > $(CXX) $(CXXFLAGS) -c $< -o $@
 
-$(BUILD)/test_sha256: tests/test_sha256.cpp $(LIB_OBJ)
+$(BUILD)/test_%: tests/test_%.cpp $(LIB_OBJ)
 > mkdir -p $(dir $@)
 > $(CXX) $(CXXFLAGS) -Ilib $^ -o $@
 
