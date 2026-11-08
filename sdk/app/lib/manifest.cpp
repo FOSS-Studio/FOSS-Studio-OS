@@ -178,6 +178,11 @@ bool check_name(Span v, char* dst, uint32_t ln, ParseError* e) {
     return true;
 }
 
+const char* const kPerms[10] = {
+    "network", "files.images", "files.videos", "files.audio",
+    "files.documents", "files.downloads", "notifications", "background",
+    "files.all", "install"};
+
 // ll-RR: duas minusculas, hifen, duas maiusculas.
 bool valid_lang(Span s) {
     return s.n == 5 && s.p[0] >= 'a' && s.p[0] <= 'z' && s.p[1] >= 'a' &&
@@ -209,8 +214,32 @@ bool parse_sections(const uint8_t* data, size_t size, size_t pos, uint32_t ln,
 
         if (sec <= last) return failn(err, ErrorCode::SectionOutOfOrder, hline, h.p, h.n);
         last = sec;
-        if (sec != 0)
-            return fail(err, ErrorCode::BadSyntax, hline, "permission e action: etapa 3b");
+        if (sec >= 2)
+            return fail(err, ErrorCode::BadSyntax, hline, "action: etapa 3c");
+        if (sec == 1) {
+            int prev = -1;
+            uint8_t count = 0;
+            while (pos < size && data[pos] != '\n') {
+                uint32_t cur = ln++;
+                size_t e2 = pos;
+                while (data[e2] != '\n') e2++;
+                Span l{data + pos, e2 - pos};
+                pos = e2 + 1;
+                int k = find(kPerms, 10, l);
+                if (k < 0) return failn(err, ErrorCode::UnknownPermission, cur, l.p, l.n);
+                if (k == prev) return failn(err, ErrorCode::DuplicatePermission, cur, l.p, l.n);
+                if (k < prev) return failn(err, ErrorCode::PermissionOutOfOrder, cur, l.p, l.n);
+                prev = k;
+                out->permissions |= uint16_t(1u << k);
+                count++;
+            }
+            if (count == 0) return fail(err, ErrorCode::BadSyntax, hline, "secao vazia");
+            if (pos < size) {
+                pos++;
+                ln++;
+            }
+            continue;
+        }
 
         // [name]: ll-RR = "texto", ordem alfabetica, sem repetidas.
         uint8_t count = 0;
