@@ -7,7 +7,7 @@ CXXFLAGS := -std=c++17 -O2 -fno-exceptions -fno-rtti \
   -Wall -Wextra -Werror -MMD -MP -ffile-prefix-map=$(CURDIR)=.
 
 LIB_OBJ := $(BUILD)/lib/sha256.o $(BUILD)/lib/manifest_text.o $(BUILD)/lib/manifest.o
-TESTS := $(BUILD)/test_sha256 $(BUILD)/test_manifest_text $(BUILD)/test_manifest_keys $(BUILD)/test_manifest_sections $(BUILD)/test_manifest_permissions
+TESTS := $(BUILD)/test_sha256 $(BUILD)/test_manifest_text $(BUILD)/test_manifest_keys $(BUILD)/test_manifest_sections $(BUILD)/test_manifest_permissions $(BUILD)/test_manifest_actions
 
 all: $(LIB_OBJ)
 

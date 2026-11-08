@@ -183,6 +183,76 @@ const char* const kPerms[10] = {
     "files.documents", "files.downloads", "notifications", "background",
     "files.all", "install"};
 
+int cmp_span(Span a, Span b) {
+    size_t n = a.n < b.n ? a.n : b.n;
+    int c = memcmp(a.p, b.p, n);
+    if (c != 0) return c;
+    return a.n < b.n ? -1 : (a.n > b.n ? 1 : 0);
+}
+
+bool mime_char(uint8_t c) {
+    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' ||
+           c == '+' || c == '-' || c == '_';
+}
+
+// grupo/tipo em minusculas, ou grupo/* ; sem parametros, sem */*.
+bool valid_mime(Span s, bool* wild) {
+    size_t slash = s.n;
+    for (size_t i = 0; i < s.n; i++)
+        if (s.p[i] == '/') {
+            slash = i;
+            break;
+        }
+    if (slash == 0 || slash >= s.n - 1) return false;
+    for (size_t i = 0; i < slash; i++)
+        if (!mime_char(s.p[i])) return false;
+    *wild = (s.n - slash - 1 == 1 && s.p[slash + 1] == '*');
+    if (*wild) return true;
+    for (size_t i = slash + 1; i < s.n; i++)
+        if (!mime_char(s.p[i])) return false;
+    return true;
+}
+
+// v = valor depois de "types = ": ["a/b", "c/d"]
+bool parse_types(Span v, Action* a, uint32_t ln, ParseError* e) {
+    if (v.n < 2 || v.p[0] != '[' || v.p[v.n - 1] != ']')
+        return fail(e, ErrorCode::BadSyntax, ln, "esperado lista [...]");
+    Span in{v.p + 1, v.n - 2};
+    if (in.n == 0) return fail(e, ErrorCode::BadMime, ln, "lista vazia");
+    size_t i = 0;
+    uint8_t count = 0;
+    Span prev{nullptr, 0};
+    bool prev_wild = false;
+    while (true) {
+        if (in.p[i] != '"') return fail(e, ErrorCode::BadSyntax, ln, "esperado aspas");
+        size_t st = i + 1, j = st;
+        while (j < in.n && in.p[j] != '"') j++;
+        if (j >= in.n) return fail(e, ErrorCode::BadSyntax, ln, "aspas sem fim");
+        Span item{in.p + st, j - st};
+        if (count >= kMaxTypes) return fail(e, ErrorCode::TooManyItems, ln, "mais de 32 tipos");
+        if (item.n > kMaxMime) return fail(e, ErrorCode::ValueTooLong, ln, "tipo > 64 bytes");
+        bool wild = false;
+        if (!valid_mime(item, &wild)) return failn(e, ErrorCode::BadMime, ln, item.p, item.n);
+        if (count > 0) {
+            if (cmp_span(prev, item) >= 0)
+                return failn(e, ErrorCode::MimeNotSorted, ln, item.p, item.n);
+            if (prev_wild && item.n >= prev.n && memcmp(item.p, prev.p, prev.n - 1) == 0)
+                return failn(e, ErrorCode::MimeRedundant, ln, item.p, item.n);
+        }
+        copy(a->types[count], item);
+        count++;
+        prev = item;
+        prev_wild = wild;
+        i = j + 1;
+        if (i == in.n) break;
+        if (i + 2 >= in.n || in.p[i] != ',' || in.p[i + 1] != ' ')
+            return fail(e, ErrorCode::BadSyntax, ln, "esperado , entre itens");
+        i += 2;
+    }
+    a->type_count = count;
+    return true;
+}
+
 // ll-RR: duas minusculas, hifen, duas maiusculas.
 bool valid_lang(Span s) {
     return s.n == 5 && s.p[0] >= 'a' && s.p[0] <= 'z' && s.p[1] >= 'a' &&
@@ -214,8 +284,35 @@ bool parse_sections(const uint8_t* data, size_t size, size_t pos, uint32_t ln,
 
         if (sec <= last) return failn(err, ErrorCode::SectionOutOfOrder, hline, h.p, h.n);
         last = sec;
-        if (sec >= 2)
-            return fail(err, ErrorCode::BadSyntax, hline, "action: etapa 3c");
+        if (sec >= 2) {
+            Action* a = &out->actions[sec - 2];
+            a->present = true;
+            if (sec == 2) {
+                if (pos < size && data[pos] != '\n')
+                    return fail(err, ErrorCode::BadSyntax, ln, "home nao leva conteudo");
+            } else {
+                if (pos >= size || data[pos] == '\n')
+                    return fail(err, ErrorCode::BadSyntax, hline, "secao vazia");
+                uint32_t cur = ln++;
+                size_t e2 = pos;
+                while (data[e2] != '\n') e2++;
+                Span l{data + pos, e2 - pos};
+                pos = e2 + 1;
+                if (l.n < 8 || memcmp(l.p, "types = ", 8) != 0)
+                    return fail(err, ErrorCode::BadSyntax, cur, "esperado types = [...]");
+                Span v{l.p + 8, l.n - 8};
+                if (v.n > 0 && v.p[0] == ' ')
+                    return fail(err, ErrorCode::BadWhitespace, cur, "espaco depois do =");
+                if (!parse_types(v, a, cur, err)) return false;
+                if (pos < size && data[pos] != '\n')
+                    return fail(err, ErrorCode::BadSyntax, ln, "so types");
+            }
+            if (pos < size) {
+                pos++;
+                ln++;
+            }
+            continue;
+        }
         if (sec == 1) {
             int prev = -1;
             uint8_t count = 0;
