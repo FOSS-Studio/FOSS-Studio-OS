@@ -56,6 +56,32 @@ instalador recusa qualquer outra. [D]
 - sempre em lista (`["image/png"]`), ordem alfabética, sem repetidos
 - `image/*` e `image/png` juntos na mesma lista: recusado (redundante)
 
+## Licença [D]
+
+`license` é obrigatório, um identificador só (sem expressões), de uma
+lista fechada: 0BSD, AGPL-3.0-only, AGPL-3.0-or-later, Apache-2.0,
+BSD-2-Clause, BSD-3-Clause, CC0-1.0, GPL-2.0-only, GPL-2.0-or-later,
+GPL-3.0-only, GPL-3.0-or-later, ISC, LGPL-2.1-only, LGPL-2.1-or-later,
+LGPL-3.0-only, LGPL-3.0-or-later, MIT, MPL-2.0, Unlicense, proprietary.
+Identificadores SPDX conferidos de memória [?]. O instalador mostra a
+licença ao usuário; `proprietary` é aceito.
+
+## Caminho de executable e icon [D]
+
+Subpastas permitidas; nunca começa com `/`, nunca tem `.` ou `..` como
+parte, nunca tem `//` nem termina em `/`; só a-z, 0-9, `.`, `-`, `_`,
+`/`; até 128 bytes.
+
+## id [D]
+
+2 ou mais partes separadas por `.`; cada parte começa com letra
+minúscula, depois a-z, 0-9, `_` (sem `-`); 3 a 64 bytes.
+
+## version [D]
+
+`N.N.N`, só dígitos, sem zero à esquerda, cada número de 0 a 2026810
+(32 bits), sem sufixos, até 21 bytes.
+
 ## Fora do v1 [D]
 
 `[component]`, `*/*`, permissão "essencial".
