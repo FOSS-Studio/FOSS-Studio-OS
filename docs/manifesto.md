@@ -1,4 +1,4 @@
-# Manifesto do .app, rascunho 0.1
+# Manifesto do .app, rascunho 0.2
 
 Texto dentro do pacote que diz quem é o app. A assinatura cobre este
 texto. Só existe uma forma válida de escrever cada manifesto: o
@@ -86,10 +86,16 @@ minúscula, depois a-z, 0-9, `_` (sem `-`); 3 a 64 bytes.
 
 `[component]`, `*/*`, permissão "essencial".
 
-## Em aberto
+## name e idiomas [D]
 
-- caracteres e tamanho válidos de `id`, `name` e das tags de idioma
-- regras do caminho de `executable` e `icon` (sem `..`, sem `/` inicial?)
-- formato exato de `version` (só `N.N.N`? limite dos números?)
-- valores aceitos de `license` (lista de identificadores SPDX?)
-- tamanho máximo de cada valor e número máximo de permissões/ações
+`name` e cada valor de `[name]`: 1 a 32 caracteres UTF-8, sem controle,
+sem espaço nas pontas, sem espaço duplo, sem `"` nem `\`.
+Tags de `[name]`: só `ll-RR` (ex. `pt-BR`), ordem alfabética, sem
+repetidas, até 16 idiomas.
+
+## Limites [D]
+
+- ações: até 3 (`home`, `open`, `send`), sem repetidas
+- `types` por ação: até 32 itens, cada um até 64 bytes
+- permissões: as 10 da lista, sem repetidas
+- manifesto inteiro: 16 KiB
