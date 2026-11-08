@@ -4,3 +4,4 @@ output/
 .backup_*/
 vendor/jre/
 *.o
+sdk/app/build/
