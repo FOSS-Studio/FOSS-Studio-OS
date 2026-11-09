@@ -108,3 +108,36 @@ bool read_index(const Source& src, const PackageLayout& layout, Index* out, Pack
 void free_index(Index* ix);
 FileEntry file_entry(const Index& ix, uint32_t i);   // i < file_count
 ChunkEntry chunk_entry(const Index& ix, uint32_t k); // k < chunk_count
+
+// ---- Parte 5c1: verificacao (estrutura, manifesto, indice, assinatura) ----
+
+class VerifiedPackage;
+// Faz toda a verificacao SEM tocar em nenhum chunk. Devolve nullptr com
+// *err preenchido, ou um objeto que so existe se a assinatura confere.
+VerifiedPackage* verify_package(const Source& src, PackageError* err);
+void free_verified(VerifiedPackage* vp);
+
+struct VerifiedData {
+    Manifest manifest;
+    Index index;
+    PackageLayout layout;
+    uint8_t public_key[32];
+};
+
+// Construtor privado: so verify_package cria. A leitura de chunks (5c2)
+// vai aceitar apenas este tipo.
+class VerifiedPackage {
+public:
+    const Manifest& manifest() const { return d_.manifest; }
+    const Index& index() const { return d_.index; }
+    const PackageLayout& layout() const { return d_.layout; }
+    const uint8_t* public_key() const { return d_.public_key; }
+
+private:
+    VerifiedPackage() {}
+    VerifiedPackage(const VerifiedPackage&) = delete;
+    VerifiedPackage& operator=(const VerifiedPackage&) = delete;
+    friend VerifiedPackage* verify_package(const Source&, PackageError*);
+    friend void free_verified(VerifiedPackage*);
+    VerifiedData d_;
+};

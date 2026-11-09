@@ -100,7 +100,7 @@ Tamanho do nome: 1 a 128 bytes [P, igual ao executable].
 Uma assinatura só; o formato sempre tem assinatura (apps de sistema
 simplesmente não passam pelo instalador). A assinatura cobre:
 
-    "FSAP1" || SHA-256(cabeçalho || manifesto || índice)
+    "FSA" || SHA-256(cabeçalho || manifesto || índice)
 
 Como o índice contém o SHA-256 de cada chunk, a assinatura cobre os
 dados sem raiz Merkle.
