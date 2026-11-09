@@ -33,6 +33,7 @@ enum class PkgError : uint8_t {
     BadSignature,
     // chunks
     ChunkDecompressFailed, ChunkSizeMismatch, ChunkHashMismatch,
+    SinkFailed,
 };
 
 enum class PkgRegion : uint8_t { Footer, Header, Manifest, Index, Signature, Chunk };
@@ -122,6 +123,7 @@ struct VerifiedData {
     Index index;
     PackageLayout layout;
     uint8_t public_key[32];
+    Source src;  // ctx precisa viver tanto quanto o VerifiedPackage
 };
 
 // Construtor privado: so verify_package cria. A leitura de chunks (5c2)
@@ -132,6 +134,7 @@ public:
     const Index& index() const { return d_.index; }
     const PackageLayout& layout() const { return d_.layout; }
     const uint8_t* public_key() const { return d_.public_key; }
+    const Source& source() const { return d_.src; }
 
 private:
     VerifiedPackage() {}
@@ -141,3 +144,18 @@ private:
     friend void free_verified(VerifiedPackage*);
     VerifiedData d_;
 };
+
+// ---- Parte 5c2: chunks (so sobre um VerifiedPackage) ----
+
+// Descomprime e confere o chunk k. out tem de ter kChunkSize bytes. So
+// devolve true depois de conferir tamanho e SHA-256; em falha, out e zerado.
+bool read_chunk(const VerifiedPackage& vp, uint32_t k, uint8_t* out, uint32_t* n,
+                PackageError* err);
+
+// Destino dos bytes de um arquivo. Devolve false para parar (disco cheio...).
+typedef bool (*ChunkSink)(void* ctx, const uint8_t* data, size_t n);
+
+// Percorre os chunks do arquivo i, em ordem, entregando cada um ja
+// verificado. Memoria constante (um chunk por vez).
+bool read_file(const VerifiedPackage& vp, uint32_t i, ChunkSink sink, void* ctx,
+               PackageError* err);

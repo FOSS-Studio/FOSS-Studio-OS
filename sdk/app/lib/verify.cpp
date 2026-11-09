@@ -85,6 +85,7 @@ bool check_signature(const Source& src, VerifiedData* d, const uint8_t* manifest
 
 bool verify_data(const Source& src, VerifiedData* d, PackageError* err) {
     memset(d, 0, sizeof *d);
+    d->src = src;
     if (!read_layout(src, &d->layout, err)) return false;
     const PackageLayout& l = d->layout;
 

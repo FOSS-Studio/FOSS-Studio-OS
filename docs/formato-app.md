@@ -90,6 +90,12 @@ Tamanho do nome: 1 a 128 bytes [P, igual ao executable].
   descomprimir para tamanho diferente do declarado ou se o SHA-256
   não bater
 
+## Quadro zstd de cada chunk [P]
+
+O chunk comprimido e exatamente um quadro zstd: sem quadros extras, sem
+skippable, sem lixo depois. O quadro declara o tamanho do conteudo, e ele
+precisa ser igual ao tamanho do indice.
+
 ## Assinatura (96 bytes, depois dos dados) [D]
 
 | Off | Tam | Campo |
