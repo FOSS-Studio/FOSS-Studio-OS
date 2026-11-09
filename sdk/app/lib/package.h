@@ -67,3 +67,44 @@ struct PackageLayout {
 // Etapa 1 da verificacao: rodape, depois cabecalho, depois limites.
 // Le so 64 + 64 bytes. true com *out preenchido, ou false com *err.
 bool read_layout(const Source& src, PackageLayout* out, PackageError* err);
+
+// ---- Parte 5b: indice ----
+
+enum : uint8_t { kTypeFile = 0, kTypeDir = 1 };
+
+// Indice carregado e ja conferido (canonicidade completa). Os ponteiros
+// apontam para dentro de data; liberar com free_index.
+struct Index {
+    uint8_t* data;
+    uint32_t file_count;
+    uint32_t chunk_count;
+    uint32_t names_size;
+    const uint8_t* files;   // 48 bytes por entrada
+    const uint8_t* chunks;  // 48 bytes por entrada
+    const uint8_t* names;
+};
+
+struct FileEntry {
+    const uint8_t* name;  // sem terminador
+    uint16_t name_len;
+    uint8_t type;         // kTypeFile ou kTypeDir
+    uint8_t mode;         // 0 = 0644, 1 = 0755
+    uint64_t size;
+    uint32_t first_chunk;
+    uint32_t chunk_count;
+};
+
+struct ChunkEntry {
+    uint64_t offset;      // dentro da regiao de dados
+    uint32_t comp_size;
+    uint32_t size;        // descomprimido
+    const uint8_t* sha256;  // 32 bytes
+};
+
+// Le o indice e confere tudo, sem tocar nos chunks. So aloca depois de
+// read_layout ter validado o tamanho. true com *out preenchido (liberar
+// com free_index), ou false com *err (e *out zerado).
+bool read_index(const Source& src, const PackageLayout& layout, Index* out, PackageError* err);
+void free_index(Index* ix);
+FileEntry file_entry(const Index& ix, uint32_t i);   // i < file_count
+ChunkEntry chunk_entry(const Index& ix, uint32_t k); // k < chunk_count
