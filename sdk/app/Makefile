@@ -27,10 +27,11 @@ TESTS := $(BUILD)/test_sha256 $(BUILD)/test_manifest_text $(BUILD)/test_manifest
   $(BUILD)/test_manifest_actions $(BUILD)/test_package $(BUILD)/test_package_index \
   $(BUILD)/test_verify $(BUILD)/test_chunks $(BUILD)/test_keyfile $(BUILD)/test_sysio
 
-all: $(LIB_OBJ)
+all: $(LIB_OBJ) $(BUILD)/app
 
-test: $(TESTS)
+test: $(TESTS) $(BUILD)/app
 > for t in $(TESTS); do ./$$t || exit 1; done
+> sh tests/e2e_keygen.sh $(BUILD)/app
 
 $(BUILD)/lib/%.o: lib/%.cpp
 > mkdir -p $(dir $@)
@@ -55,6 +56,10 @@ $(BUILD)/test_chunks: tests/test_chunks.cpp $(LIB_OBJ) $(ZCOMP_OBJ)
 > $(CXX) $(CXXFLAGS) -Ilib $(filter %.cpp %.o,$^) -o $@
 
 $(BUILD)/test_%: tests/test_%.cpp $(LIB_OBJ)
+> mkdir -p $(dir $@)
+> $(CXX) $(CXXFLAGS) -Ilib $(filter %.cpp %.o,$^) -o $@
+
+$(BUILD)/app: tool/app.cpp $(LIB_OBJ)
 > mkdir -p $(dir $@)
 > $(CXX) $(CXXFLAGS) -Ilib $(filter %.cpp %.o,$^) -o $@
 
