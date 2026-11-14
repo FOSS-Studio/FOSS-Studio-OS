@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 .RECIPEPREFIX = >
 CROSS ?=
-CXX := $(CROSS)g++
-CC := $(CROSS)gcc
+CXX ?= $(CROSS)g++
+CC ?= $(CROSS)gcc
+APP_LDFLAGS ?=
 BUILD := build
 MC := third_party/monocypher-4.0.2
 ZS := third_party/zstd-1.5.7
 CXXFLAGS := -std=c++17 -O2 -fno-exceptions -fno-rtti \
   -Wall -Wextra -Werror -MMD -MP -ffile-prefix-map=$(CURDIR)=. \
   -I$(MC) -I$(MC)/optional -I$(ZS)/lib
+CXXFLAGS += $(CXXFLAGS_EXTRA)
 CFLAGS := -O2 -MMD -MP -ffile-prefix-map=$(CURDIR)=. -I$(MC)
 ZFLAGS := -O2 -DZSTD_DISABLE_ASM -MMD -MP -ffile-prefix-map=$(CURDIR)=. \
   -I$(ZS)/lib -I$(ZS)/lib/common
@@ -19,13 +21,13 @@ ZDEC_OBJ := $(patsubst $(ZS)/%.c,$(BUILD)/zstd/%.o,$(ZDEC_SRC))
 ZCOMP_OBJ := $(patsubst $(ZS)/%.c,$(BUILD)/zstd/%.o,$(ZCOMP_SRC))
 
 LIB_OBJ := $(BUILD)/lib/sha256.o $(BUILD)/lib/manifest_text.o $(BUILD)/lib/manifest.o \
-  $(BUILD)/lib/package.o $(BUILD)/lib/verify.o $(BUILD)/lib/chunk.o $(BUILD)/lib/keyfile.o $(BUILD)/lib/sysio.o \
+  $(BUILD)/lib/package.o $(BUILD)/lib/verify.o $(BUILD)/lib/chunk.o $(BUILD)/lib/keyfile.o $(BUILD)/lib/sysio.o $(BUILD)/lib/scan.o \
   $(BUILD)/third_party/monocypher.o $(BUILD)/third_party/monocypher-ed25519.o \
   $(ZDEC_OBJ)
 TESTS := $(BUILD)/test_sha256 $(BUILD)/test_manifest_text $(BUILD)/test_manifest_keys \
   $(BUILD)/test_manifest_sections $(BUILD)/test_manifest_permissions \
   $(BUILD)/test_manifest_actions $(BUILD)/test_package $(BUILD)/test_package_index \
-  $(BUILD)/test_verify $(BUILD)/test_chunks $(BUILD)/test_keyfile $(BUILD)/test_sysio
+  $(BUILD)/test_verify $(BUILD)/test_chunks $(BUILD)/test_keyfile $(BUILD)/test_sysio $(BUILD)/test_scan
 
 all: $(LIB_OBJ) $(BUILD)/app
 
@@ -61,7 +63,7 @@ $(BUILD)/test_%: tests/test_%.cpp $(LIB_OBJ)
 
 $(BUILD)/app: tool/app.cpp $(LIB_OBJ)
 > mkdir -p $(dir $@)
-> $(CXX) $(CXXFLAGS) -Ilib $(filter %.cpp %.o,$^) -o $@
+> $(CXX) $(CXXFLAGS) -Ilib $(filter %.cpp %.o,$^) -o $@ $(APP_LDFLAGS)
 
 clean:
 > rm -rf $(BUILD)

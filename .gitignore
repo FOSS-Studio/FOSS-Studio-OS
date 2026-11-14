@@ -5,3 +5,4 @@ output/
 vendor/jre/
 *.o
 sdk/app/build/
+sdk/app/build-termux/
