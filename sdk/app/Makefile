@@ -27,7 +27,7 @@ LIB_OBJ := $(BUILD)/lib/sha256.o $(BUILD)/lib/manifest_text.o $(BUILD)/lib/manif
 TESTS := $(BUILD)/test_sha256 $(BUILD)/test_manifest_text $(BUILD)/test_manifest_keys \
   $(BUILD)/test_manifest_sections $(BUILD)/test_manifest_permissions \
   $(BUILD)/test_manifest_actions $(BUILD)/test_package $(BUILD)/test_package_index \
-  $(BUILD)/test_verify $(BUILD)/test_chunks $(BUILD)/test_keyfile $(BUILD)/test_sysio $(BUILD)/test_scan
+  $(BUILD)/test_verify $(BUILD)/test_chunks $(BUILD)/test_keyfile $(BUILD)/test_sysio $(BUILD)/test_scan $(BUILD)/test_build
 
 all: $(LIB_OBJ) $(BUILD)/app
 
@@ -64,6 +64,10 @@ $(BUILD)/test_%: tests/test_%.cpp $(LIB_OBJ)
 $(BUILD)/app: tool/app.cpp $(LIB_OBJ)
 > mkdir -p $(dir $@)
 > $(CXX) $(CXXFLAGS) -Ilib $(filter %.cpp %.o,$^) -o $@ $(APP_LDFLAGS)
+
+$(BUILD)/test_build: tests/test_build.cpp $(LIB_OBJ) $(BUILD)/lib/build.o $(ZCOMP_OBJ)
+> mkdir -p $(dir $@)
+> $(CXX) $(CXXFLAGS) -Ilib $(filter %.cpp %.o,$^) -o $@
 
 clean:
 > rm -rf $(BUILD)
