@@ -21,13 +21,13 @@ ZDEC_OBJ := $(patsubst $(ZS)/%.c,$(BUILD)/zstd/%.o,$(ZDEC_SRC))
 ZCOMP_OBJ := $(patsubst $(ZS)/%.c,$(BUILD)/zstd/%.o,$(ZCOMP_SRC))
 
 LIB_OBJ := $(BUILD)/lib/sha256.o $(BUILD)/lib/manifest_text.o $(BUILD)/lib/manifest.o \
-  $(BUILD)/lib/package.o $(BUILD)/lib/verify.o $(BUILD)/lib/chunk.o $(BUILD)/lib/keyfile.o $(BUILD)/lib/sysio.o $(BUILD)/lib/scan.o \
+  $(BUILD)/lib/package.o $(BUILD)/lib/verify.o $(BUILD)/lib/chunk.o $(BUILD)/lib/keyfile.o $(BUILD)/lib/sysio.o $(BUILD)/lib/scan.o $(BUILD)/lib/output.o \
   $(BUILD)/third_party/monocypher.o $(BUILD)/third_party/monocypher-ed25519.o \
   $(ZDEC_OBJ)
 TESTS := $(BUILD)/test_sha256 $(BUILD)/test_manifest_text $(BUILD)/test_manifest_keys \
   $(BUILD)/test_manifest_sections $(BUILD)/test_manifest_permissions \
   $(BUILD)/test_manifest_actions $(BUILD)/test_package $(BUILD)/test_package_index \
-  $(BUILD)/test_verify $(BUILD)/test_chunks $(BUILD)/test_keyfile $(BUILD)/test_sysio $(BUILD)/test_scan $(BUILD)/test_build
+  $(BUILD)/test_verify $(BUILD)/test_chunks $(BUILD)/test_keyfile $(BUILD)/test_sysio $(BUILD)/test_scan $(BUILD)/test_build $(BUILD)/test_output
 
 all: $(LIB_OBJ) $(BUILD)/app
 
