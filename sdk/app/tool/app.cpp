@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 // Ferramenta app. Por enquanto so: app keygen <arquivo> [--senha-fd N]
 #include "keyfile.h"
+#include "build.h"
+#include "output.h"
+#include "package.h"
+#include "scan.h"
 #include "sysio.h"
 
 #include <errno.h>
+#include <signal.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
@@ -17,7 +22,8 @@ extern "C" {
 namespace {
 
 int usage() {
-    fputs("uso:\n  app keygen <arquivo-da-chave> [--senha-fd N]\n", stderr);
+    fputs("uso:\n  app keygen <arquivo-da-chave> [--senha-fd N]\n"
+          "  app pack <pasta> <chave> <saida.app> [--senha-fd N] [--nivel 1-19]\n", stderr);
     return 2;
 }
 
@@ -209,9 +215,327 @@ int keygen(int argc, char** argv) {
     return 0;
 }
 
+// ---- pack ----
+
+constexpr size_t kBig = 8400;
+char g_tmp[kBig];
+
+void on_term(int) {
+    if (g_tmp[0]) (void)unlink(g_tmp);
+    _exit(130);
+}
+
+void drop_tmp() {
+    if (g_tmp[0]) (void)unlink(g_tmp);
+    g_tmp[0] = 0;
+}
+
+struct Wipe {
+    uint8_t* p;
+    size_t n;
+    ~Wipe() { crypto_wipe(p, n); }
+};
+
+bool parse_level(const char* s, int* lv) {
+    const size_t n = strlen(s);
+    if (n == 0 || n > 2) return false;
+    int v = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (s[i] < '0' || s[i] > '9') return false;
+        v = v * 10 + (s[i] - '0');
+    }
+    if (v < 1 || v > 19) return false;
+    *lv = v;
+    return true;
+}
+
+// 1 = sim, 0 = nao, -1 = sem terminal
+int ask_yes(const char* q) {
+    const int fd = open("/dev/tty", O_RDWR | O_NOCTTY | O_CLOEXEC);
+    if (fd < 0) return -1;
+    const ssize_t w = write(fd, q, strlen(q));
+    (void)w;
+    char line[8];
+    size_t n = 0;
+    for (;;) {
+        char c;
+        const ssize_t r = read(fd, &c, 1);
+        if (r < 0 && errno == EINTR) continue;
+        if (r <= 0 || c == '\n') break;
+        if (n < sizeof line) line[n++] = c;
+    }
+    close(fd);
+    return n == 1 && (line[0] == 's' || line[0] == 'S');
+}
+
+bool discard(void*, const uint8_t*, size_t) { return true; }
+
+bool fd_pread(void* c, uint64_t off, void* buf, size_t n) {
+    const int fd = *(int*)c;
+    uint8_t* p = (uint8_t*)buf;
+    while (n > 0) {
+        const ssize_t r = pread(fd, p, n, off_t(off));
+        if (r < 0 && errno == EINTR) continue;
+        if (r <= 0) return false;
+        p += r;
+        n -= size_t(r);
+        off += uint64_t(r);
+    }
+    return true;
+}
+
+const char* region_name(PkgRegion r) {
+    switch (r) {
+    case PkgRegion::Footer: return "rodapé";
+    case PkgRegion::Header: return "cabeçalho";
+    case PkgRegion::Manifest: return "manifesto";
+    case PkgRegion::Index: return "índice";
+    case PkgRegion::Signature: return "assinatura";
+    case PkgRegion::Chunk: return "chunk";
+    }
+    return "?";
+}
+
+void print_pkg_error(const PackageError& e) {
+    fprintf(stderr, "o pacote gerado não passou na verificação: %s #%u, código %d: %s\n",
+            region_name(e.region), e.index, int(e.code), e.detail);
+    if (e.code == PkgError::BadManifest)
+        fprintf(stderr, "  manifesto, linha %u, código %d: %s\n", e.manifest.line,
+                int(e.manifest.code), e.manifest.detail);
+}
+
+bool read_key_file(const char* path, uint8_t out[kKeyFileSize]) {
+    const int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        fprintf(stderr, "não consegui abrir a chave %s: %s\n", path, strerror(errno));
+        return false;
+    }
+    struct stat st;
+    bool ok = fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && size_t(st.st_size) == kKeyFileSize;
+    size_t got = 0;
+    while (ok && got < kKeyFileSize) {
+        const ssize_t r = read(fd, out + got, kKeyFileSize - got);
+        if (r < 0 && errno == EINTR) continue;
+        if (r <= 0) ok = false;
+        else got += size_t(r);
+    }
+    close(fd);
+    if (!ok) fprintf(stderr, "%s não é um arquivo de chave (tipo ou tamanho)\n", path);
+    return ok;
+}
+
+bool get_password_once(bool use_fd, int fd, uint8_t* pass, size_t cap, size_t* n) {
+    const PassError e = use_fd ? read_password_fd(fd, pass, cap, n)
+                               : read_password_tty("Senha da chave: ", pass, cap, n);
+    if (e != PassError::Ok) {
+        fprintf(stderr, "%s\n", pass_msg(e));
+        return false;
+    }
+    return true;
+}
+
+int pack_inner(const char* root, const char* keypath, const char* outarg, bool use_fd,
+               int pfd, int level, ScanResult& R) {
+    if (!scan_dir(root, &R)) {
+        fprintf(stderr, "problemas na pasta %s:\n", root);
+        for (uint32_t i = 0; i < R.problems_kept; i++)
+            fprintf(stderr, "  %s: %s\n", R.problems[i].path[0] ? R.problems[i].path : ".",
+                    R.problems[i].msg);
+        if (R.problem_total > R.problems_kept)
+            fprintf(stderr, "  +%u problemas\n", R.problem_total - R.problems_kept);
+        fputs("nada foi gravado\n", stderr);
+        return 1;
+    }
+
+    // Nome final. Existindo, so com terminal e depois de perguntar.
+    char final_path[4096];
+    if (strlen(outarg) == 0 || strlen(outarg) >= sizeof final_path) {
+        fputs("nome de saída vazio ou longo demais\n", stderr);
+        return 1;
+    }
+    snprintf(final_path, sizeof final_path, "%s", outarg);
+    struct stat st;
+    if (lstat(final_path, &st) == 0) {
+        char alt[4096];
+        if (!next_free_name(outarg, alt, sizeof alt)) {
+            fprintf(stderr, "%s já existe e não achei nome livre (até 99)\n", outarg);
+            return 1;
+        }
+        if (use_fd) {
+            fprintf(stderr, "%s já existe. Com --senha-fd não há como perguntar; o nome livre "
+                            "seria %s. Apague ou renomeie o antigo, ou use outro nome.\n",
+                    outarg, alt);
+            return 1;
+        }
+        char q[kBig];
+        snprintf(q, sizeof q, "%s já existe. Salvar como %s? [s/n] ", outarg, alt);
+        const int a = ask_yes(q);
+        if (a < 0) {
+            fprintf(stderr, "%s já existe e não há terminal para perguntar; o nome livre "
+                            "seria %s\n", outarg, alt);
+            return 1;
+        }
+        if (a == 0) {
+            fputs("cancelado; nada foi gravado\n", stderr);
+            return 1;
+        }
+        snprintf(final_path, sizeof final_path, "%s", alt);
+    }
+
+    // Chave: formato antes de pedir a senha.
+    uint8_t kf[kKeyFileSize];
+    if (!read_key_file(keypath, kf)) return 1;
+    if (memcmp(kf, "FSOAKEY\0", 8) != 0 || kf[8] != 1 || kf[9] || kf[10] || kf[11]) {
+        fprintf(stderr, "%s não é um arquivo de chave deste formato\n", keypath);
+        return 1;
+    }
+    uint8_t pass[kKeyMaxPassword];
+    size_t pn = 0;
+    Wipe wp{pass, sizeof pass};
+    if (!get_password_once(use_fd, pfd, pass, sizeof pass, &pn)) return 1;
+    uint8_t secret[64];
+    Wipe ws{secret, sizeof secret};
+    fputs("Abrindo a chave (Argon2id)...\n", stderr);
+    const KeyError ke = keyfile_open(kf, pass, pn, secret);
+    crypto_wipe(pass, sizeof pass);
+    if (ke != KeyError::Ok) {
+        switch (ke) {
+        case KeyError::BadFormat: fputs("não é um arquivo de chave\n", stderr); break;
+        case KeyError::BadParams: fputs("parâmetros da chave fora do limite\n", stderr); break;
+        case KeyError::OutOfMemory: fputs("sem memória para o Argon2\n", stderr); break;
+        default: fputs("senha errada ou arquivo corrompido\n", stderr); break;
+        }
+        return 1;
+    }
+
+    // Temporario na mesma pasta da saida.
+    const char* slash = strrchr(final_path, '/');
+    char tmp[kBig];
+    const int tw = slash ? snprintf(tmp, sizeof tmp, "%.*s/.%s.tmp-%d", int(slash - final_path),
+                                    final_path, slash + 1, int(getpid()))
+                         : snprintf(tmp, sizeof tmp, ".%s.tmp-%d", final_path, int(getpid()));
+    if (tw < 0 || size_t(tw) >= sizeof tmp) {
+        fputs("caminho do temporário longo demais\n", stderr);
+        return 1;
+    }
+    int fd = open(tmp, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
+    if (fd < 0) {
+        fprintf(stderr, "não consegui criar %s: %s\n", tmp, strerror(errno));
+        return 1;
+    }
+    memcpy(g_tmp, tmp, size_t(tw) + 1);
+    struct sigaction sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sa_handler = on_term;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGINT, &sa, nullptr);
+    sigaction(SIGTERM, &sa, nullptr);
+    sigaction(SIGHUP, &sa, nullptr);
+    if (fchmod(fd, 0644) != 0) {
+        close(fd);
+        drop_tmp();
+        fputs("não consegui ajustar o modo do temporário\n", stderr);
+        return 1;
+    }
+
+    fprintf(stderr, "Montando (zstd nível %d)...\n", level);
+    BuildError be;
+    memset(&be, 0, sizeof be);
+    if (!build_package(root, R, secret, fd, level, &be)) {
+        close(fd);
+        drop_tmp();
+        fprintf(stderr, "falha ao montar o pacote: %s\n", be.msg);
+        return 1;
+    }
+    struct stat ost;
+    if (fsync(fd) != 0 || fstat(fd, &ost) != 0) {
+        close(fd);
+        drop_tmp();
+        fputs("falha ao gravar o pacote no disco\n", stderr);
+        return 1;
+    }
+
+    // Verificacao final: estrutura, assinatura e TODOS os chunks.
+    fputs("Verificando o pacote gerado...\n", stderr);
+    int fdv = fd;
+    Source src{fd_pread, &fdv, uint64_t(ost.st_size)};
+    PackageError pe;
+    memset(&pe, 0, sizeof pe);
+    VerifiedPackage* vp = verify_package(src, &pe);
+    if (!vp) {
+        print_pkg_error(pe);
+        close(fd);
+        drop_tmp();
+        return 1;
+    }
+    if (memcmp(vp->public_key(), secret + 32, 32) != 0) {
+        fputs("a chave pública do pacote não bate com a da chave\n", stderr);
+        free_verified(vp);
+        close(fd);
+        drop_tmp();
+        return 1;
+    }
+    for (uint32_t i = 0; i < vp->index().file_count; i++) {
+        if (!read_file(*vp, i, discard, nullptr, &pe)) {
+            print_pkg_error(pe);
+            free_verified(vp);
+            close(fd);
+            drop_tmp();
+            return 1;
+        }
+    }
+    char hex[65];
+    to_hex(vp->public_key(), 32, hex);
+    const unsigned nfiles = vp->index().file_count, nchunks = vp->index().chunk_count;
+    free_verified(vp);
+    if (close(fd) != 0) {
+        drop_tmp();
+        fputs("falha ao fechar o pacote\n", stderr);
+        return 1;
+    }
+
+    switch (commit_output(g_tmp, final_path)) {
+    case CommitResult::Ok:
+        g_tmp[0] = 0;
+        fprintf(stderr, "Pacote criado: %s (%llu bytes, %u entradas, %u chunks)\nChave pública: %s\n",
+                final_path, (unsigned long long)ost.st_size, nfiles, nchunks, hex);
+        return 0;
+    case CommitResult::Exists:
+        drop_tmp();
+        fprintf(stderr, "%s passou a existir durante a montagem; não sobrescrevi\n", final_path);
+        return 1;
+    default:
+        drop_tmp();
+        fprintf(stderr, "não consegui gravar %s: %s\n", final_path, strerror(errno));
+        return 1;
+    }
+}
+
+int pack(int argc, char** argv) {
+    if (argc < 5) return usage();
+    bool use_fd = false;
+    int pfd = -1, level = 9;
+    for (int i = 5; i < argc; i += 2) {
+        if (i + 1 >= argc) return usage();
+        if (strcmp(argv[i], "--senha-fd") == 0 && !use_fd) {
+            if (!parse_fd(argv[i + 1], &pfd)) return usage();
+            use_fd = true;
+        } else if (strcmp(argv[i], "--nivel") == 0) {
+            if (!parse_level(argv[i + 1], &level)) return usage();
+        } else {
+            return usage();
+        }
+    }
+    static ScanResult R;
+    const int rc = pack_inner(argv[2], argv[3], argv[4], use_fd, pfd, level, R);
+    scan_free(&R);
+    return rc;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     if (argc >= 2 && strcmp(argv[1], "keygen") == 0) return keygen(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "pack") == 0) return pack(argc, argv);
     return usage();
 }

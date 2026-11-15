@@ -34,6 +34,7 @@ all: $(LIB_OBJ) $(BUILD)/app
 test: $(TESTS) $(BUILD)/app
 > for t in $(TESTS); do ./$$t || exit 1; done
 > sh tests/e2e_keygen.sh $(BUILD)/app
+> sh tests/e2e_pack.sh $(BUILD)/app
 
 $(BUILD)/lib/%.o: lib/%.cpp
 > mkdir -p $(dir $@)
@@ -61,7 +62,7 @@ $(BUILD)/test_%: tests/test_%.cpp $(LIB_OBJ)
 > mkdir -p $(dir $@)
 > $(CXX) $(CXXFLAGS) -Ilib $(filter %.cpp %.o,$^) -o $@
 
-$(BUILD)/app: tool/app.cpp $(LIB_OBJ)
+$(BUILD)/app: tool/app.cpp $(LIB_OBJ) $(BUILD)/lib/build.o $(ZCOMP_OBJ)
 > mkdir -p $(dir $@)
 > $(CXX) $(CXXFLAGS) -Ilib $(filter %.cpp %.o,$^) -o $@ $(APP_LDFLAGS)
 
