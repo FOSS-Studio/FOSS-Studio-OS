@@ -23,7 +23,8 @@ namespace {
 
 int usage() {
     fputs("uso:\n  app keygen <arquivo-da-chave> [--senha-fd N]\n"
-          "  app pack <pasta> <chave> <saida.app> [--senha-fd N] [--nivel 1-19]\n", stderr);
+          "  app pack <pasta> <chave> <saida.app> [--senha-fd N] [--nivel 1-19]\n"
+          "  app verify <arquivo.app> [--full] [--chave-publica <hex64>]\n", stderr);
     return 2;
 }
 
@@ -532,10 +533,105 @@ int pack(int argc, char** argv) {
     return rc;
 }
 
+// ---- verify ----
+
+bool parse_hex64(const char* s, uint8_t out[32]) {
+    if (strlen(s) != 64) return false;
+    for (int i = 0; i < 32; i++) {
+        int v[2];
+        for (int k = 0; k < 2; k++) {
+            const char c = s[2 * i + k];
+            if (c >= '0' && c <= '9') v[k] = c - '0';
+            else if (c >= 'a' && c <= 'f') v[k] = c - 'a' + 10;
+            else return false;
+        }
+        out[i] = uint8_t(v[0] * 16 + v[1]);
+    }
+    return true;
+}
+
+int verify_cmd(int argc, char** argv) {
+    if (argc < 3) return usage();
+    bool full = false, has_key = false;
+    uint8_t want[32];
+    for (int i = 3; i < argc; i++) {
+        if (strcmp(argv[i], "--full") == 0 && !full) {
+            full = true;
+        } else if (strcmp(argv[i], "--chave-publica") == 0 && !has_key && i + 1 < argc) {
+            if (!parse_hex64(argv[++i], want)) return usage();
+            has_key = true;
+        } else {
+            return usage();
+        }
+    }
+
+    const int fd = open(argv[2], O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        fprintf(stderr, "não consegui abrir %s: %s\n", argv[2], strerror(errno));
+        return 1;
+    }
+    struct stat st;
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+        close(fd);
+        fprintf(stderr, "%s não é um arquivo regular\n", argv[2]);
+        return 1;
+    }
+    int fdv = fd;
+    Source src{fd_pread, &fdv, uint64_t(st.st_size)};
+    PackageError pe;
+    memset(&pe, 0, sizeof pe);
+    VerifiedPackage* vp = verify_package(src, &pe);
+    if (!vp) {
+        fputs("Pacote inválido\n", stderr);
+        fprintf(stderr, "  %s #%u, código %d: %s\n", region_name(pe.region), pe.index,
+                int(pe.code), pe.detail);
+        if (pe.code == PkgError::BadManifest)
+            fprintf(stderr, "  manifesto, linha %u, código %d: %s\n", pe.manifest.line,
+                    int(pe.manifest.code), pe.manifest.detail);
+        close(fd);
+        return 1;
+    }
+
+    char hex[65];
+    to_hex(vp->public_key(), 32, hex);
+    if (has_key && crypto_verify32(vp->public_key(), want) != 0) {
+        char wh[65];
+        to_hex(want, 32, wh);
+        fprintf(stderr, "Pacote válido, mas assinado por outra chave\n  esperada: %s\n"
+                        "  do pacote: %s\n", wh, hex);
+        free_verified(vp);
+        close(fd);
+        return 1;
+    }
+    if (full) {
+        for (uint32_t i = 0; i < vp->index().file_count; i++) {
+            if (!read_file(*vp, i, discard, nullptr, &pe)) {
+                fputs("Pacote inválido\n", stderr);
+                fprintf(stderr, "  %s #%u, código %d: %s\n", region_name(pe.region), pe.index,
+                        int(pe.code), pe.detail);
+                free_verified(vp);
+                close(fd);
+                return 1;
+            }
+        }
+    }
+    const Manifest& m = vp->manifest();
+    fprintf(stderr, "Pacote válido\n  id: %s\n  nome: %s\n  versão: %u.%u.%u\n"
+                    "  entradas: %u, chunks: %u\n  chave pública: %s\n%s\n",
+            m.id, m.name, m.version[0], m.version[1], m.version[2],
+            vp->index().file_count, vp->index().chunk_count, hex,
+            full ? "  todos os chunks lidos e conferidos"
+                 : "  assinatura conferida; chunks não lidos (use --full)");
+    free_verified(vp);
+    close(fd);
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     if (argc >= 2 && strcmp(argv[1], "keygen") == 0) return keygen(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "pack") == 0) return pack(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "verify") == 0) return verify_cmd(argc, argv);
     return usage();
 }

@@ -35,6 +35,7 @@ test: $(TESTS) $(BUILD)/app
 > for t in $(TESTS); do ./$$t || exit 1; done
 > sh tests/e2e_keygen.sh $(BUILD)/app
 > sh tests/e2e_pack.sh $(BUILD)/app
+> sh tests/e2e_verify.sh $(BUILD)/app
 
 $(BUILD)/lib/%.o: lib/%.cpp
 > mkdir -p $(dir $@)
