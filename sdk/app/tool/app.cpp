@@ -2,6 +2,11 @@
 // Ferramenta app. Por enquanto so: app keygen <arquivo> [--senha-fd N]
 #include "keyfile.h"
 #include "build.h"
+#include "install.h"
+#include "registry.h"
+#include "remove.h"
+#include <dirent.h>
+#include <stdlib.h>
 #include "output.h"
 #include "package.h"
 #include "scan.h"
@@ -24,7 +29,10 @@ namespace {
 int usage() {
     fputs("uso:\n  app keygen <arquivo-da-chave> [--senha-fd N]\n"
           "  app pack <pasta> <chave> <saida.app> [--senha-fd N] [--nivel 1-19]\n"
-          "  app verify <arquivo.app> [--full] [--chave-publica <hex64>]\n", stderr);
+          "  app verify <arquivo.app> [--full] [--chave-publica <hex64>]\n"
+          "  app install <pacote.app> [--root <pasta>] [--downgrade]\n"
+          "  app list [--root <pasta>] [--full]\n"
+          "  app remove <id> [--manter-dados] [--sim] [--root <pasta>]\n", stderr);
     return 2;
 }
 
@@ -627,11 +635,116 @@ int verify_cmd(int argc, char** argv) {
     return 0;
 }
 
+// ---- install, list, remove ----
+
+int install_cmd(int argc, char** argv) {
+    if (argc < 3) return usage();
+    const char* root = "/";
+    bool down = false, has_root = false;
+    for (int i = 3; i < argc; i++) {
+        if (strcmp(argv[i], "--downgrade") == 0 && !down) down = true;
+        else if (strcmp(argv[i], "--root") == 0 && !has_root && i + 1 < argc) {
+            root = argv[++i];
+            has_root = true;
+        } else return usage();
+    }
+    if (root[0] == 0) return usage();
+    InstallOptions o;
+    o.downgrade = down;
+    static InstallResult R;
+    const bool ok = install_file(root, argv[2], o, &R);
+    fprintf(stderr, "%s\n", R.msg);
+    if (!ok && R.code == InstallError::BadPackage)
+        fprintf(stderr, "  %s #%u, código %d: %s\n", region_name(R.pkg.region), R.pkg.index,
+                int(R.pkg.code), R.pkg.detail);
+    return ok ? 0 : 1;
+}
+
+int cmp_ids(const void* a, const void* b) { return strcmp((const char*)a, (const char*)b); }
+
+int list_cmd(int argc, char** argv) {
+    const char* root = "/";
+    bool full = false, has_root = false;
+    for (int i = 2; i < argc; i++) {
+        if (strcmp(argv[i], "--full") == 0 && !full) full = true;
+        else if (strcmp(argv[i], "--root") == 0 && !has_root && i + 1 < argc) {
+            root = argv[++i];
+            has_root = true;
+        } else return usage();
+    }
+    if (root[0] == 0) return usage();
+    if (!install_cleanup(root)) {
+        fputs("não consegui limpar sobras (trava ocupada ou erro)\n", stderr);
+        return 1;
+    }
+    char dir[4096];
+    if (snprintf(dir, sizeof dir, "%s/data/system/packages", root) >= int(sizeof dir)) return 1;
+    static char ids[4096][65];
+    unsigned n = 0;
+    if (DIR* d = opendir(dir)) {
+        while (struct dirent* de = readdir(d)) {
+            if (de->d_name[0] == '.' || !reg_valid_id(de->d_name) || n >= 4096) continue;
+            const size_t l = strlen(de->d_name);
+            if (l > 64) continue;
+            memcpy(ids[n], de->d_name, l + 1);
+            n++;
+        }
+        closedir(d);
+    }
+    qsort(ids, n, sizeof ids[0], cmp_ids);
+    for (unsigned i = 0; i < n; i++) {
+        AppRecord rec;
+        if (reg_read_app(root, ids[i], &rec) != RegError::Ok) {
+            printf("%s corrompido\n", ids[i]);
+            continue;
+        }
+        printf("%s %u.%u.%u uid=%u %s %.*s\n", ids[i], rec.version[0], rec.version[1],
+               rec.version[2], rec.uid, rec.state == AppState::Installed ? "installed" : "removed",
+               full ? 64 : 16, rec.key_hex);
+    }
+    return 0;
+}
+
+int remove_cmd(int argc, char** argv) {
+    if (argc < 3) return usage();
+    const char* root = "/";
+    bool keep = false, yes = false, has_root = false;
+    for (int i = 3; i < argc; i++) {
+        if (strcmp(argv[i], "--manter-dados") == 0 && !keep) keep = true;
+        else if (strcmp(argv[i], "--sim") == 0 && !yes) yes = true;
+        else if (strcmp(argv[i], "--root") == 0 && !has_root && i + 1 < argc) {
+            root = argv[++i];
+            has_root = true;
+        } else return usage();
+    }
+    if (root[0] == 0) return usage();
+    if (!keep && !yes) {
+        char q[kBig];
+        snprintf(q, sizeof q, "Apagar %s e todos os dados dele? [s/n] ", argv[2]);
+        int a = isatty(STDIN_FILENO) ? ask_yes(q) : -1;
+        if (a < 0) {
+            fputs("sem terminal para confirmar; use --sim\n", stderr);
+            return 1;
+        }
+        if (a == 0) {
+            fputs("cancelado; nada foi apagado\n", stderr);
+            return 1;
+        }
+    }
+    RemoveResult R;
+    const bool ok = remove_app(root, argv[2], keep, &R);
+    fprintf(stderr, "%s\n", R.msg);
+    return ok ? 0 : 1;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     if (argc >= 2 && strcmp(argv[1], "keygen") == 0) return keygen(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "pack") == 0) return pack(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "verify") == 0) return verify_cmd(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "install") == 0) return install_cmd(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "list") == 0) return list_cmd(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "remove") == 0) return remove_cmd(argc, argv);
     return usage();
 }
