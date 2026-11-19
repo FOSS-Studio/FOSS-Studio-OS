@@ -144,6 +144,49 @@ O leitor confere todos os limites antes de alocar memória ou ler dados.
 - o instalador confere o manifesto com `parse_manifest` antes de
   qualquer outra coisa
 
+## Arquivo da chave secreta (140 bytes) [D]
+
+| Off | Tam | Campo |
+|---|---|---|
+| 0 | 8 | magia `FSOAKEY\0` |
+| 8 | 4 | versão (1) |
+| 12 | 4 | memória do Argon2 em KiB (8 a 1 GiB) |
+| 16 | 4 | passadas (1 a 100) |
+| 20 | 16 | sal |
+| 36 | 24 | nonce |
+| 60 | 16 | MAC (autentica os bytes 0 a 59 e a chave cifrada) |
+| 76 | 64 | chave secreta Ed25519 cifrada |
+
+Argon2id (padrão 64 MiB, 3 passadas) deriva a chave; XChaCha20-Poly1305
+cifra. Senha de 8 a 1024 bytes. Modo 0600, nunca sobrescreve. O `keygen`
+grava tambem `<arquivo>.pub` (hex de 64 caracteres e `\n`).
+
+## Registro de apps instalados [D]
+
+`<root>/data/system/packages/<id>`, um arquivo por app, forma canônica:
+
+    format = 1
+    uid = 10000
+    version = "1.0.0"
+    key = "<hex de 64 caracteres>"
+    state = "installed"
+
+`state` vale `installed` ou `removed` (remove com `--manter-dados`).
+`<root>/data/system/next-uid`: decimal e `\n`, só sobe; uids de 10000 a
+19999, nunca reutilizados. Gravação atômica (temporário, fsync, rename,
+fsync da pasta). `<root>/data/system/lock`: `flock` exclusivo.
+
+## Instalação e remoção [D]
+
+Ordem: limpeza de sobras, verify_package, decisão (chave, versão),
+extração em `data/system/staging/<pid>-<n>/`, releitura, uid, mover para
+`apps/<id>/<versão>/`, registro (ponto em que o app existe), link
+relativo `current`, apagar a versão antiga. Chave diferente da fixada é
+sempre recusada; downgrade só com `--downgrade` e, havendo
+`data/system/pin`, é recusado até existir verificador de PIN.
+`remove` apaga app, dados e registro (uid não reutilizado);
+`--manter-dados` marca `removed` e mantém `data/<id>`.
+
 ## Em aberto
 
 - códigos de erro do leitor de pacote

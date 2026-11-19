@@ -66,7 +66,7 @@ Documentos que acompanham este: `docs/manifesto.md` (manifesto, rascunho 0.2), `
 - Testes: 17 binários (`test_*`) + 4 scripts (`e2e_keygen.sh`, `e2e_pack.sh`, `e2e_verify.sh`, `e2e_manage.sh`), todos passando no Debian; os scripts também passam no binário nativo do Termux.
 - Medido: Argon2id com 64 MiB e 3 passadas leva cerca de 1 s no aparelho (medição por `date +%s`, ±1 s).
 - Testes manuais feitos: pergunta de `saida2.app` com `s` e `n`; Ctrl+C durante a montagem apaga o temporário; senhas diferentes no `keygen` são recusadas. Não confirmado visualmente: Ctrl+C durante a digitação da senha devolve o eco.
-- Pendências de verificação: rodar `RUN_HARDLINK=1 make test` no notebook; conferir `git status` limpo; o `docs/formato-app.md` foi alterado por scripts cuja saída não vi (rótulo `FSA` no lugar de `FSAP1`, seção "Quadro zstd de cada chunk") **[?]**.
+- Pendências de verificação: rodar `RUN_HARDLINK=1 make test` no notebook; conferir `git status` limpo.
 
 **Não existe ainda:** `dds_test`, `appsd`, `inputd`, `installd`, `othinstalld`, `notifd`, `systemui`, `configuracoes`, `teclado`, launcher, `userdata.img`, verificador de PIN.
 
@@ -154,7 +154,6 @@ Documentos que acompanham este: `docs/manifesto.md` (manifesto, rascunho 0.2), `
 **Feito:** passo 1 (Makefile), 2 (terceiros), 3 (SHA-256), 4 (manifesto), 5 (pacote: estrutura, índice, verificação, chunks), 6 (`keygen`, `pack`, `verify`, com chave cifrada por senha), 7 (`install`, `list`, `remove`).
 
 **Próximo, sem ordem decidida:**
-1. Atualizar `docs/manifesto.md` e `docs/formato-app.md` com o que mudou, e documentar chave, registro e `remove`.
 2. `installd` privilegiado com filho sem privilégio (`setrlimit` de 16 MiB), `othinstalld` (popup), `chown` e permissões concedidas.
 3. `userdata.img` com quota.
 4. Verificador de PIN (para o `--downgrade`).
