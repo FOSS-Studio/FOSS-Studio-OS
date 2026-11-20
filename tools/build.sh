@@ -33,10 +33,6 @@ OUTPUT=$OS_DIR/output
 TOOLS=$OS_DIR/tools
 RAMDISK=$OS_DIR/ramdisk
 
-FRAMEWORK_SRC=$OS_DIR/system/framework/src
-FRAMEWORK_OUT=$OS_DIR/output/framework_classes
-FRAMEWORK_JAR=$OS_DIR/output/framework.jar
-
 # C++ framework (View/ViewCAPI/45 components) - separate from the Java
 # framework above. Source lives in framework/cpp, render.c lives in
 # system/render (moved out of framework/render - see BUILD_CPP_FRAMEWORK
@@ -46,21 +42,11 @@ RENDER_SRC=$OS_DIR/system/render/render.c
 CPP_FRAMEWORK_OUT=$OS_DIR/output/cpp_framework
 CPP_FRAMEWORK_LIB=$OS_DIR/output/libcppframework.a
 
-LAUNCHER_SRC=$OS_DIR/system/launcher/src
-LAUNCHER_OUT=$OS_DIR/output/launcher_classes
-LAUNCHER_JAR=$OS_DIR/output/launcher.jar
-
-APPS_DIR=$OS_DIR/system/apps
-APPS_OUT=$OS_DIR/output/apps
-
 EXCLUDE="sdk output tools ramdisk lost+found"
 
 # ── Load config ────────────────────────────────────────────────────
 [ -f "$TOOLS/build.config" ] || err "build.config not found at $TOOLS/ — run buildconfig.py first"
 source $TOOLS/build.config
-
-# ── Java toolchain ─────────────────────────────────────────────────
-
 
 mkdir -p $OUTPUT
 
@@ -102,55 +88,6 @@ if [ "$BUILD_DDS" = "true" ]; then
     aarch64-linux-gnu-gcc -o $OS_DIR/system/server/dds \
         $OS_DIR/system/server/dds.c
     ok "dds server compiled"
-fi
-
-# ══════════════════════════════════════════════════════════════════
-# JNI LIBS
-# ══════════════════════════════════════════════════════════════════
-#
-# NOTE (found while wiring up BUILD_CPP_FRAMEWORK below): the
-# librender.so step here compiles render.c as a JNI shared library
-# from $OS_DIR/system/framework/render/render.c. That path and that
-# JNI wrapping are BOTH stale now:
-#   - render.c no longer has any JNIEXPORT functions - the JNI
-#     wrapper was replaced with plain C (canvas_create/canvas_draw_*)
-#     so RootC's ViewCAPI could call it directly.
-#   - render.c's real location is now $OS_DIR/system/render/render.c
-#     (moved out of framework/render/).
-# Left this step exactly as it was rather than silently deleting it -
-# if any Java app still loads librender.so via JNI, removing this
-# would break it without warning. Decide whether Java apps still need
-# JNI-wrapped rendering; if not, this whole step can be retired in
-# favor of BUILD_CPP_FRAMEWORK below producing libcppframework.a.
-if [ "$BUILD_JNI" = "true" ]; then
-    step "JNI Libraries"
-
-    JNI_INC=/usr/lib/jvm/java-21-openjdk-amd64/include
-    JNI_INC_LINUX=$JNI_INC/linux
-    LIB_OUT=$OS_DIR/system/framework/lib
-
-    mkdir -p $LIB_OUT
-
-    info "Compiling libddsjni.so..."
-    aarch64-linux-gnu-gcc -shared -fPIC \
-        -I$JNI_INC -I$JNI_INC_LINUX \
-        -o $LIB_OUT/libddsjni.so \
-        $OS_DIR/system/framework/jni/dds_jni.c
-    ok "libddsjni.so"
-
-    if [ -f "$OS_DIR/system/framework/render/render.c" ]; then
-        info "Compiling librender.so..."
-        aarch64-linux-gnu-gcc -shared -fPIC \
-            -I$JNI_INC -I$JNI_INC_LINUX \
-            -I$OS_DIR/system/framework/render \
-            -o $LIB_OUT/librender.so \
-            $OS_DIR/system/framework/render/render.c
-        ok "librender.so"
-    else
-        warn "render.c não encontrado em framework/render/ (esperado - foi movido"
-        warn "para system/render/ e não tem mais JNI) - pulando librender.so."
-        warn "Veja BUILD_CPP_FRAMEWORK abaixo para o substituto real."
-    fi
 fi
 
 # ══════════════════════════════════════════════════════════════════
@@ -237,120 +174,6 @@ if [ "$BUILD_CPP_FRAMEWORK" = "true" ]; then
 fi
 
 # ══════════════════════════════════════════════════════════════════
-# FRAMEWORK JAVA
-# ══════════════════════════════════════════════════════════════════
-if [ "$BUILD_FRAMEWORK" = "true" ]; then
-    step "Framework Java"
-
-    [ -d "$FRAMEWORK_SRC" ] || err "Framework source not found: $FRAMEWORK_SRC"
-
-    JAVA_COUNT=$(find $FRAMEWORK_SRC -name "*.java" | wc -l)
-    info "Compiling $JAVA_COUNT Java files..."
-
-    rm -rf $FRAMEWORK_OUT
-    mkdir -p $FRAMEWORK_OUT
-
-    find $FRAMEWORK_SRC -name "*.java" > /tmp/fw_sources.txt
-    $JAVAC $JAVA_FLAGS \
-        -d $FRAMEWORK_OUT \
-        @/tmp/fw_sources.txt \
-        2>&1 | sed 's/^/  /' || err "Framework compilation failed"
-
-    info "Packaging framework.jar..."
-    $JAR cf $FRAMEWORK_JAR -C $FRAMEWORK_OUT .
-
-    SIZE=$(du -sh $FRAMEWORK_JAR | cut -f1)
-    ok "framework.jar ($SIZE) — $JAVA_COUNT classes"
-fi
-
-# ══════════════════════════════════════════════════════════════════
-# LAUNCHER
-# ══════════════════════════════════════════════════════════════════
-if [ "$BUILD_LAUNCHER" = "true" ]; then
-    step "Launcher"
-
-    [ -d "$LAUNCHER_SRC" ]  || err "Launcher source not found: $LAUNCHER_SRC"
-    [ -f "$FRAMEWORK_JAR" ] || err "framework.jar not found — set BUILD_FRAMEWORK=true"
-
-    CONF=$OS_DIR/system/launcher/app.conf
-    [ -f "$CONF" ] || err "app.conf not found at $OS_DIR/system/launcher/"
-    MAIN_CLASS=$(grep "^main=" $CONF | cut -d= -f2 | tr -d ' ')
-    APP_NAME_L=$(grep "^name=" $CONF | cut -d= -f2 | tr -d ' ')
-    [ -z "$MAIN_CLASS" ] && err "app.conf is missing 'main='"
-
-    JAVA_COUNT=$(find $LAUNCHER_SRC -name "*.java" | wc -l)
-    info "Compiling $APP_NAME_L ($JAVA_COUNT files)..."
-
-    rm -rf $LAUNCHER_OUT
-    mkdir -p $LAUNCHER_OUT
-
-    find $LAUNCHER_SRC -name "*.java" > /tmp/launcher_sources.txt
-    $JAVAC $JAVA_FLAGS \
-        -cp $FRAMEWORK_JAR \
-        -d $LAUNCHER_OUT \
-        @/tmp/launcher_sources.txt \
-        2>&1 | sed 's/^/  /' || err "Launcher compilation failed"
-
-    info "Packaging ${APP_NAME_L}.jar..."
-    $JAR cfe $LAUNCHER_JAR $MAIN_CLASS -C $LAUNCHER_OUT .
-
-    SIZE=$(du -sh $LAUNCHER_JAR | cut -f1)
-    ok "${APP_NAME_L}.jar ($SIZE) — main: $MAIN_CLASS"
-fi
-
-# ══════════════════════════════════════════════════════════════════
-# SYSTEM APPS  (/system/apps/*)
-# ══════════════════════════════════════════════════════════════════
-if [ "$BUILD_APPS" = "true" ]; then
-    step "System Apps"
-
-    [ -f "$FRAMEWORK_JAR" ] || err "framework.jar not found — set BUILD_FRAMEWORK=true"
-
-    if [ ! -d "$APPS_DIR" ] || [ -z "$(ls -A $APPS_DIR 2>/dev/null)" ]; then
-        warn "No apps found in $APPS_DIR — skipping"
-    else
-        mkdir -p $APPS_OUT
-        APP_COUNT=0
-
-        for APP_PATH in $APPS_DIR/*/; do
-            APP=$(basename $APP_PATH)
-            APP_SRC=$APP_PATH/src
-            APP_CONF=$APP_PATH/app.conf
-            APP_OUT_DIR=$APPS_OUT/$APP
-            APP_JAR=$APPS_OUT/$APP/$APP.jar
-
-            [ -d "$APP_SRC" ]  || { warn "  $APP: no src/ — skipping"; continue; }
-            [ -f "$APP_CONF" ] || { warn "  $APP: no app.conf — skipping"; continue; }
-
-            MAIN_CLASS=$(grep "^main=" $APP_CONF | cut -d= -f2 | tr -d ' ')
-            [ -z "$MAIN_CLASS" ] && { warn "  $APP: app.conf missing 'main=' — skipping"; continue; }
-
-            JAVA_COUNT=$(find $APP_SRC -name "*.java" | wc -l)
-            info "Compiling $APP ($JAVA_COUNT files)..."
-
-            rm -rf $APP_OUT_DIR/classes
-            mkdir -p $APP_OUT_DIR/classes
-
-            find $APP_SRC -name "*.java" > /tmp/${APP}_sources.txt
-            $JAVAC $JAVA_FLAGS \
-                -cp $FRAMEWORK_JAR \
-                -d $APP_OUT_DIR/classes \
-                @/tmp/${APP}_sources.txt \
-                2>&1 | sed 's/^/    /' || err "Failed to compile $APP"
-
-            $JAR cfe $APP_JAR $MAIN_CLASS -C $APP_OUT_DIR/classes .
-            [ -d "$APP_PATH/res" ] && cp -r $APP_PATH/res $APP_OUT_DIR/
-
-            SIZE=$(du -sh $APP_JAR | cut -f1)
-            ok "  $APP.jar ($SIZE)"
-            APP_COUNT=$((APP_COUNT + 1))
-        done
-
-        ok "$APP_COUNT app(s) compiled"
-    fi
-fi
-
-# ══════════════════════════════════════════════════════════════════
 # RAMDISK
 # ══════════════════════════════════════════════════════════════════
 if [ "$BUILD_RAMDISK" = "true" ]; then
@@ -386,12 +209,7 @@ if [ "$BUILD_ROOTFS" = "true" ]; then
         fi
     done
 
-    # framework.jar + .so → /system/framework/
-    info "  installing framework..."
     sudo mkdir -p /tmp/rootfs_mount/system/framework
-    sudo cp $FRAMEWORK_JAR /tmp/rootfs_mount/system/framework/ || true
-    sudo cp $OS_DIR/system/framework/lib/*.so \
-        /tmp/rootfs_mount/system/framework/ 2>/dev/null || true
 
     # libcppframework.a → /system/framework/ too, alongside framework.jar -
     # RootC binaries link against this at their own build time (not
@@ -403,33 +221,8 @@ if [ "$BUILD_ROOTFS" = "true" ]; then
         sudo cp $CPP_FRAMEWORK_LIB /tmp/rootfs_mount/system/framework/
     fi
 
-    # launcher.jar + res/ → /system/launcher/
-    if [ -f "$LAUNCHER_JAR" ]; then
-        info "  installing launcher..."
-        sudo mkdir -p /tmp/rootfs_mount/system/launcher
-        sudo cp $LAUNCHER_JAR /tmp/rootfs_mount/system/launcher/
-        [ -d "$OS_DIR/system/launcher/res" ] && \
-            sudo cp -r $OS_DIR/system/launcher/res /tmp/rootfs_mount/system/launcher/
-    fi
-
-    # system apps → /system/apps/
-    if [ -d "$APPS_OUT" ] && [ "$(ls -A $APPS_OUT 2>/dev/null)" ]; then
-        info "  installing system apps..."
-        sudo mkdir -p /tmp/rootfs_mount/system/apps
-        sudo cp -r $APPS_OUT/* /tmp/rootfs_mount/system/apps/
-    fi
-
     # /dt/apps/ — empty, reserved for user apps
     sudo mkdir -p /tmp/rootfs_mount/dt/apps
-
-    # java wrapper script
-    sudo mkdir -p /tmp/rootfs_mount/bin
-    sudo tee /tmp/rootfs_mount/bin/java > /dev/null << 'JAVA_WRAPPER'
-#!/bin/sh
-export LD_LIBRARY_PATH=/system/framework:/vendor/jre/lib:/vendor/jre/lib/server
-exec /vendor/jre/bin/java "$@"
-JAVA_WRAPPER
-    sudo chmod +x /tmp/rootfs_mount/bin/java
 
     # dynamic linker symlink
     sudo ln -sf /lib64/ld-linux-aarch64.so.1 \

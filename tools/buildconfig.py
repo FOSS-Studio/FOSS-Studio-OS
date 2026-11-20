@@ -17,12 +17,8 @@ SCHEMA = [
     ("__title__", "=== Core Components ===", "title", None, ""),
     ("BUILD_INIT",      "Build init binary",          "bool",   "true",  "Compile init.c → ramdisk/init (aarch64 static)"),
     ("BUILD_DDS",       "Build DDS server",           "bool",   "true",  "Compile dds.c → system/server/dds"),
-    ("BUILD_JNI",       "Build JNI libraries",        "bool",   "true",  "Compile libddsjni.so and librender.so"),
-
-    ("__title__", "=== Java / Framework ===", "title", None, ""),
-    ("BUILD_FRAMEWORK", "Build framework.jar",        "bool",   "true",  "Compile all framework/*.java → framework.jar"),
-    ("BUILD_LAUNCHER",  "Build launcher.jar",         "bool",   "true",  "Compile system/launcher/src/ → launcher.jar"),
-    ("BUILD_APPS",      "Build system apps",          "bool",   "true",  "Compile all apps under system/apps/"),
+    ("BUILD_CPP_FRAMEWORK", "Build C++ framework",   "bool",   "true",  "Compile render.c + *CAPI.cpp → libcppframework.a"),
+    ("BUILD_SPLASH",   "Generate splash.h",          "bool",   "true",  "Convert system/splash.png → tools/splash.h"),
 
     ("__title__", "=== Image Generation ===", "title", None, ""),
     ("BUILD_RAMDISK",   "Build ramdisk.img",          "bool",   "true",  "Pack ramdisk/ → ramdisk.img (cpio+gzip)"),
@@ -31,18 +27,16 @@ SCHEMA = [
 
     ("__title__", "=== Paths ===", "title", None, ""),
     ("OS_DIR",          "OS root directory",          "string", "~/os",  "Root of the OS build tree"),
-    ("APP_NAME",        "Default app name",           "string", "Launcher", "Used when building a single app"),
+    ("APP_NAME",        "Default app name",           "string", "App", "Used when building a single app"),
 ]
 
 HELP = {
     "BUILD_INIT":      "Compiles tools/init.c as a static aarch64 binary.\nOutput: ramdisk/init\nRequires: aarch64-linux-gnu-gcc",
-    "BUILD_DDS":       "Compiles the Display Data Server.\nOutput: system/server/dds\nThe DDS handles IPC between the compositor and Java apps.",
-    "BUILD_JNI":       "Compiles the two JNI shared libraries:\n  libddsjni.so  — Java ↔ DDS bridge\n  librender.so  — software rasterizer\nOutput: system/framework/lib/",
-    "BUILD_FRAMEWORK": "Compiles all .java files in system/framework/src/\nand packages them into framework.jar.\nThis jar is the base classpath for all apps.",
-    "BUILD_LAUNCHER":  "Compiles system/launcher/src/ against framework.jar.\nReads system/launcher/app.conf for the main class.\nOutput: output/launcher.jar",
-    "BUILD_APPS":      "Iterates over system/apps/*/ and compiles each\napp that has src/ and app.conf.\nOutput: output/apps/<AppName>/<AppName>.jar",
+    "BUILD_DDS":       "Compiles the Display Data Server.\nOutput: system/server/dds\nThe DDS composites frames sent by apps.",
+    "BUILD_CPP_FRAMEWORK": "Compiles render.c and every *CAPI.cpp into\nlibcppframework.a (aarch64).\nOutput: output/libcppframework.a",
+    "BUILD_SPLASH":   "Runs png2header on system/splash.png.\nOutput: tools/splash.h",
     "BUILD_RAMDISK":   "Packs the ramdisk/ directory using cpio+gzip.\nThe ramdisk contains init and early boot files.",
-    "BUILD_ROOTFS":    "Creates a 512MB ext4 image and populates it:\n  /system/framework/   ← framework.jar + .so\n  /system/launcher/    ← launcher.jar + res/\n  /system/apps/        ← compiled system apps\n  /dt/apps/            ← empty (user apps)",
+    "BUILD_ROOTFS":    "Creates a 512MB ext4 image and populates it:\n  /system/framework/   ← libcppframework.a\n  /dt/apps/            ← empty (user apps)",
     "BUILD_BOOTIMG":   "Runs mkbootimg to combine:\n  output/Image (kernel)\n  output/ramdisk.img\ninto output/boot.img",
     "OS_DIR":          "Root directory of the entire OS build tree.\nAll other paths are relative to this.",
     "APP_NAME":        "Default app name used when building\na single application target.",
