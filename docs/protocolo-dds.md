@@ -1,4 +1,4 @@
-# Protocolo do DDS, rascunho 0.1
+# Protocolo do DDS, rascunho 0.2
 
 Compositor e gerente de janelas. Recebe buffers de apps, empilha por papel
 (uid) e compõe na tela. Não vê a entrada (toque e teclado são do inputd).
@@ -8,7 +8,7 @@ Tudo little-endian. Marcas: [D] decidido, [P] proposta, [?] não conferido.
 ## Transporte [D]
 
 - Socket `SOCK_SEQPACKET` em `/dev/socket/dds`; cada send é uma mensagem.
-- Modo 0666 (todo app precisa conectar); a defesa é a identidade e as cotas [P].
+- Modo 0666 (todo app precisa conectar); a defesa é a identidade e as cotas [D].
 - Identidade: `SO_PEERCRED` (uid vem do kernel). O cliente nunca informa uid,
   faixa de empilhamento nem z-order.
 - Sockets não bloqueantes, `epoll`, fila de saída limitada por cliente. Cliente
@@ -52,7 +52,7 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
 
 - `COMMIT`: (x, y, l, a) é a área suja, dentro do buffer. Com flag 1 vem um fd
   de `eventfd`; o DDS só lê o buffer depois de ele ficar legível (via epoll,
-  sem bloquear). Sem flag, vale a ordem das mensagens [P].
+  sem bloquear). Sem flag, vale a ordem das mensagens. O fence fica no protocolo [D].
 - `ANIMATE`: propriedade 1 = posição, 2 = opacidade (alvo_x), 3 = escala em
   1/1000 (alvo_x). Curvas 0 linear, 1 ease-in-out [P]. Nova animação da mesma
   propriedade substitui a anterior.
@@ -92,7 +92,7 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
   sistema, 700 bloqueio, 800 erros críticos, 900 cursor.
 - Só o sistema desenha acima de apps. A moldura de popup é sempre do sistema.
 - Dentro da faixa 300, só a janela do app em primeiro plano é visível. Quem diz
-  qual é o primeiro plano é o appsd, por um canal de controle (socket
+  qual é o primeiro plano é sempre o appsd (o DDS nunca decide sozinho) [D], por um canal de controle (socket
   `/dev/socket/dds-ctl`, só o uid do appsd; comandos e eventos: a definir) [P].
 - Janelas de bloqueio e PIN não podem ser cobertas por apps nem capturadas [P].
 
@@ -116,8 +116,8 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
 - Cotas por uid: conexões, memória de buffers, mensagens por segundo (balde de
   fichas). Vagas reservadas ao sistema. Limites iniciais: 32 clientes, 1 janela
   por cliente, 1000 mensagens/s, 3 buffers de até a tela.
-- Cliente travado: PING a cada 2 s; sem PONG em 5 s, o DDS avisa o appsd e,
-  após 10 s, desconecta. App ocioso não é travado: ele responde PONG [P].
+- Cliente travado: PING a cada 5 s; sem PONG em 5 s, o DDS avisa o appsd e,
+  após 15 s, desconecta. App ocioso não é travado: ele responde PONG [D].
 - Janela removida quando o cliente fecha ou cai; a tela é recomposta na hora
   (corrige o bug atual da imagem que fica).
 
