@@ -1,0 +1,158 @@
+# Protocolo do DDS, rascunho 0.1
+
+Compositor e gerente de janelas. Recebe buffers de apps, empilha por papel
+(uid) e compõe na tela. Não vê a entrada (toque e teclado são do inputd).
+
+Tudo little-endian. Marcas: [D] decidido, [P] proposta, [?] não conferido.
+
+## Transporte [D]
+
+- Socket `SOCK_SEQPACKET` em `/dev/socket/dds`; cada send é uma mensagem.
+- Modo 0666 (todo app precisa conectar); a defesa é a identidade e as cotas [P].
+- Identidade: `SO_PEERCRED` (uid vem do kernel). O cliente nunca informa uid,
+  faixa de empilhamento nem z-order.
+- Sockets não bloqueantes, `epoll`, fila de saída limitada por cliente. Cliente
+  que não lê é desconectado.
+- Descritores só por `SCM_RIGHTS`, só nas mensagens que dizem ter fds.
+
+## Cabeçalho de toda mensagem (8 bytes)
+
+| Off | Tam | Campo |
+|---|---|---|
+| 0 | 4 | tipo |
+| 4 | 4 | tamanho total, cabeçalho incluso (8 a 256) |
+
+Tipo desconhecido, tamanho errado para o tipo, fds a mais ou a menos, ou
+mensagem fora de estado: o DDS manda `ERROR` e desconecta [D]. Sem tentar
+adivinhar.
+
+## Formato de pixel [D]
+
+BGRA de 32 bits, pré-multiplicado, único formato. O render.c passa a gerar
+isso direto (hoje gera RGBA): mistura de retângulos, mistura de glifos e
+carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
+`stride` é múltiplo de 64 bytes.
+
+## Mensagens do app para o DDS
+
+| Tipo | Nome | Corpo | Efeito |
+|---|---|---|---|
+| 1 | HELLO | u32 versão (2), u32 caps (0) | abre a sessão; obrigatório primeiro |
+| 2 | CREATE_WINDOW | u32 largura, u32 altura, u32 flags | cria a janela (flag 1 = opaca) |
+| 3 | RESIZE | u32 largura, u32 altura | novos buffers (nova geração) |
+| 4 | TXN_BEGIN | nada | começa uma transação |
+| 5 | TXN_END | nada | aplica tudo junto no próximo quadro |
+| 6 | COMMIT | u32 geração, u32 buffer, i32 x, i32 y, u32 l, u32 a, u32 flags (1 = traz fence) | "terminei de desenhar" |
+| 7 | MOVE | i32 x, i32 y | posição |
+| 8 | SET_OPACITY | u32 0 a 255 | opacidade da janela inteira |
+| 9 | ANIMATE | u32 propriedade, i32 alvo_x, i32 alvo_y, u32 duração_ms, u32 curva | animação executada no DDS |
+| 10 | REQUEST_FRAME | nada | pede um FRAME no próximo vsync |
+| 11 | PONG | u32 nonce | resposta ao PING |
+| 12 | DESTROY_WINDOW | nada | fecha a janela |
+
+- `COMMIT`: (x, y, l, a) é a área suja, dentro do buffer. Com flag 1 vem um fd
+  de `eventfd`; o DDS só lê o buffer depois de ele ficar legível (via epoll,
+  sem bloquear). Sem flag, vale a ordem das mensagens [P].
+- `ANIMATE`: propriedade 1 = posição, 2 = opacidade (alvo_x), 3 = escala em
+  1/1000 (alvo_x). Curvas 0 linear, 1 ease-in-out [P]. Nova animação da mesma
+  propriedade substitui a anterior.
+- Transação: máximo de 16 mensagens entre BEGIN e END (só 6 a 9); mais que isso
+  é erro. Fora de transação, cada mensagem é uma transação implícita [D].
+- Uma janela por cliente [D]. Segundo CREATE_WINDOW é erro.
+
+## Mensagens do DDS para o app
+
+| Tipo | Nome | Corpo | Efeito |
+|---|---|---|---|
+| 101 | WELCOME | u32 versão, u32 tela_l, u32 tela_a, u32 refresh_mHz, u32 faixa, u32 buffers (3) | resposta ao HELLO |
+| 102 | WINDOW_BUFFERS | u32 geração, u32 l, u32 a, u32 stride, u32 n + 3 fds memfd | entrega os buffers |
+| 103 | BUFFER_RELEASED | u32 geração, u32 buffer | o app pode desenhar de novo |
+| 104 | FRAME | u32 seq, u64 instante_alvo_ns | "desenhe agora" (resposta a REQUEST_FRAME) |
+| 105 | PING | u32 nonce | cliente travado? |
+| 106 | ERROR | u32 código | recusa; o DDS desconecta em seguida |
+
+## Buffers [D]
+
+- 3 por janela (triple buffering). O DDS cria os `memfd`, define o tamanho
+  (`stride * altura`), aplica `F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_SEAL` e só
+  então envia. O DDS mapeia só leitura. Não existe buffer vindo do cliente.
+- Posse: no início o app tem os três (0, 1, 2). `COMMIT` entrega o buffer ao
+  DDS; `BUFFER_RELEASED` devolve. Commit de buffer que o app não tem: ERROR.
+- Mailbox: se há commit pendente e chega outro, o mais novo vale e o pendente
+  antigo é devolvido na hora.
+- `RESIZE`: nova geração, buffers novos. Os antigos só são liberados depois do
+  último quadro que os usa. Commit com geração antiga é ignorado e o buffer
+  devolvido.
+- Contas de tamanho em 64 bits com checagem de estouro [P].
+
+## Empilhamento [D]/[P]
+
+- Faixas (de /etc/dds-bands, `uid faixa`; apps de 10000 a 19999 = 300) [P]:
+  100 fundo, 200 início, 300 apps, 400 teclado, 500 barras, 600 sobreposições do
+  sistema, 700 bloqueio, 800 erros críticos, 900 cursor.
+- Só o sistema desenha acima de apps. A moldura de popup é sempre do sistema.
+- Dentro da faixa 300, só a janela do app em primeiro plano é visível. Quem diz
+  qual é o primeiro plano é o appsd, por um canal de controle (socket
+  `/dev/socket/dds-ctl`, só o uid do appsd; comandos e eventos: a definir) [P].
+- Janelas de bloqueio e PIN não podem ser cobertas por apps nem capturadas [P].
+
+## Composição e desempenho [P]
+
+- Back buffer em RAM da tela inteira; compõe só a área suja e copia só as linhas
+  sujas para o `fb`. O DDS **nunca lê o framebuffer** (costuma ser lento).
+- Oclusão: o que está sob janela opaca não é desenhado. Janela opaca sem
+  opacidade, em escala 1:1, vai por `memcpy`; o resto mistura por pixel (NEON
+  depois).
+- Sem quadro pedido e sem mudança, o DDS dorme no `epoll`.
+- Ritmo: temporizador na taxa da tela (o vsync real do fbdev depende do driver
+  [?]; com DRM melhora). O FRAME segue esse ritmo.
+- Animações avançam no DDS, por quadro, sem o app.
+- GPU e composição por hardware: fora do escopo, lugar reservado no desenho.
+
+## Segurança do processo [P]
+
+- uid próprio, sem root: abre `/dev/fb0` e larga os privilégios. Depois,
+  Landlock e filtro seccomp (o kernel já tem Landlock).
+- Cotas por uid: conexões, memória de buffers, mensagens por segundo (balde de
+  fichas). Vagas reservadas ao sistema. Limites iniciais: 32 clientes, 1 janela
+  por cliente, 1000 mensagens/s, 3 buffers de até a tela.
+- Cliente travado: PING a cada 2 s; sem PONG em 5 s, o DDS avisa o appsd e,
+  após 10 s, desconecta. App ocioso não é travado: ele responde PONG [P].
+- Janela removida quando o cliente fecha ou cai; a tela é recomposta na hora
+  (corrige o bug atual da imagem que fica).
+
+## Códigos de ERROR [P]
+
+1 mensagem inválida, 2 fora de estado, 3 fds errados, 4 tamanho fora do limite,
+5 janela já existe, 6 buffer não é seu, 7 cota excedida, 8 versão não suportada,
+9 transação grande demais.
+
+## Testes [P]
+
+- O núcleo do DDS é uma biblioteca (`dds_core`), separada do executável. Ela
+  fala com uma saída abstrata (`fbdev` ou memória) e obtém o uid do par por uma
+  função substituível: em produção `SO_PEERCRED`; nos testes, uid de mentira
+  (um socketpair sempre devolve o uid de quem o criou).
+- `dds_test`: pares de sockets, clientes simulados, saída em memória; confere
+  pixels compostos, empilhamento por uid, cotas, remoção ao desconectar, mailbox,
+  transações, animação, RESIZE e ERROR para cada violação.
+- Fuzzer com semente fixa: mensagens malformadas, tamanhos extremos, fds soltos.
+  Roda no Debian com ASan e UBSan. Invariantes: não cai, não vaza, continua
+  atendendo os outros clientes.
+
+## Adaptação do framework [P]
+
+- `DDSClient`: connect (HELLO/WELCOME), createWindow (recebe os buffers e os
+  mapeia), commit, requestFrame, move, animate. A API antiga
+  `sendFrame(x, y, z, l, a, pixels, tamanho)` vira "copia no buffer livre e
+  COMMIT", só como ponte; z-order deixa de existir.
+- `Window.hpp:54`: troca a chamada. `zOrder_` sai.
+- `Canvas.hpp:199`: o canvas passa a desenhar direto no buffer compartilhado.
+
+## Em aberto
+
+- Formato do canal de controle com o appsd.
+- Curvas de animação além das duas, e animação da janela de partida.
+- Mapeamento exato uid → faixa e onde mora /etc/dds-bands.
+- Cursor: quem desenha, e se entra neste protocolo.
+- Taxa real de atualização do fbdev no aparelho e no QEMU.
