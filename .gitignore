@@ -7,3 +7,4 @@ vendor/jre/
 sdk/app/build/
 sdk/app/build-termux/
 sdk/app/third_party/baixados/
+system/dds/build/
