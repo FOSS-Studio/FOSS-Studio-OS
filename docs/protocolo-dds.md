@@ -1,4 +1,4 @@
-# Protocolo do DDS, rascunho 0.2
+# Protocolo do DDS, rascunho 0.3
 
 Compositor e gerente de janelas. Recebe buffers de apps, empilha por papel
 (uid) e compõe na tela. Não vê a entrada (toque e teclado são do inputd).
@@ -38,7 +38,7 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
 | Tipo | Nome | Corpo | Efeito |
 |---|---|---|---|
 | 1 | HELLO | u32 versão (2), u32 caps (0) | abre a sessão; obrigatório primeiro |
-| 2 | CREATE_WINDOW | u32 largura, u32 altura, u32 flags | cria a janela (flag 1 = opaca) |
+| 2 | CREATE_WINDOW | u32 largura, u32 altura, u32 flags | cria a janela (flag 1 = opaca, flag 2 = segura: fora de qualquer captura) |
 | 3 | RESIZE | u32 largura, u32 altura | novos buffers (nova geração) |
 | 4 | TXN_BEGIN | nada | começa uma transação |
 | 5 | TXN_END | nada | aplica tudo junto no próximo quadro |
@@ -49,6 +49,7 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
 | 10 | REQUEST_FRAME | nada | pede um FRAME no próximo vsync |
 | 11 | PONG | u32 nonce | resposta ao PING |
 | 12 | DESTROY_WINDOW | nada | fecha a janela |
+| 13 | RELEASE_UNUSED | nada | devolve os buffers que o app não está usando, ficando com 1 (janela de fundo) |
 
 - `COMMIT`: (x, y, l, a) é a área suja, dentro do buffer. Com flag 1 vem um fd
   de `eventfd`; o DDS só lê o buffer depois de ele ficar legível (via epoll,
@@ -64,12 +65,14 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
 
 | Tipo | Nome | Corpo | Efeito |
 |---|---|---|---|
-| 101 | WELCOME | u32 versão, u32 tela_l, u32 tela_a, u32 refresh_mHz, u32 faixa, u32 buffers (3) | resposta ao HELLO |
+| 101 | WELCOME | u32 versão, u32 id_da_tela (0), u32 tela_l, u32 tela_a, u32 refresh_mHz, u32 faixa, u32 buffers (3) | resposta ao HELLO |
 | 102 | WINDOW_BUFFERS | u32 geração, u32 l, u32 a, u32 stride, u32 n + 3 fds memfd | entrega os buffers |
 | 103 | BUFFER_RELEASED | u32 geração, u32 buffer | o app pode desenhar de novo |
 | 104 | FRAME | u32 seq, u64 instante_alvo_ns | "desenhe agora" (resposta a REQUEST_FRAME) |
 | 105 | PING | u32 nonce | cliente travado? |
 | 106 | ERROR | u32 código | recusa; o DDS desconecta em seguida |
+| 107 | SCREEN_CHANGED | u32 tela_l, u32 tela_a, u32 rotação, u32 refresh_mHz | a tela mudou; cada app responde com RESIZE [P] |
+| 108 | TRIM | nada | pede ao app que devolva buffers (pressão de memória) [P] |
 
 ## Buffers [D]
 
@@ -108,6 +111,19 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
   [?]; com DRM melhora). O FRAME segue esse ritmo.
 - Animações avançam no DDS, por quadro, sem o app.
 - GPU e composição por hardware: fora do escopo, lugar reservado no desenho.
+
+## Decisões da revisão 0.3 [D]
+
+- Cursor: sempre do sistema, faixa 900 reservada; fora deste protocolo por enquanto.
+- Captura de tela: só o uid do systemui, pelo canal de controle. Janelas seguras
+  (flag 2) ficam fora da captura; bloqueio e PIN são seguras sempre. Captura por
+  apps de terceiros fica fora do v1.
+- Uma tela só no v1; o id_da_tela do WELCOME vale 0 e as mensagens de janela não
+  têm campo de saída (estender exige versão nova).
+- Memória de buffers: cota por uid de 48 MB e global de 256 MB (palpites, medir
+  MemAvailable no aparelho antes de fixar [?]); CREATE_WINDOW acima disso dá
+  erro 7. Janela de fundo pode devolver 2 dos 3 buffers (RELEASE_UNUSED); o
+  appsd com memoria-baixa pode pedir TRIM.
 
 ## Segurança do processo [P]
 
