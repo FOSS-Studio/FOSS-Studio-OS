@@ -1,4 +1,4 @@
-# Protocolo do DDS, rascunho 0.3
+# Protocolo do DDS, rascunho 0.4
 
 Compositor e gerente de janelas. Recebe buffers de apps, empilha por papel
 (uid) e compõe na tela. Não vê a entrada (toque e teclado são do inputd).
@@ -164,6 +164,31 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
   COMMIT", só como ponte; z-order deixa de existir.
 - `Window.hpp:54`: troca a chamada. `zOrder_` sai.
 - `Canvas.hpp:199`: o canvas passa a desenhar direto no buffer compartilhado.
+
+## Limites dos campos [P]
+
+Implementados em `system/dds/msg.cpp` (tabela única; decode, encode e fuzzer
+saem dela). Mensagem de 8 a 256 bytes.
+
+- Largura e altura: 1 a 16384. `caps` do HELLO: 0. `flags` do CREATE_WINDOW: 0 a 3.
+- COMMIT: buffer 0 a 2; x, y de 0 a 16383; l, a de 1 a 16384; x+l e y+a até
+  16384; flags 0 ou 1 (1 exige exatamente 1 fd).
+- MOVE: x, y de -65536 a 65536. SET_OPACITY: 0 a 255.
+- ANIMATE: propriedade 1 a 3; duração 1 a 60000 ms; curva 0 ou 1. Posição: alvos
+  de -65536 a 65536. Opacidade: alvo_x de 0 a 255, alvo_y 0. Escala: alvo_x de 1
+  a 10000, alvo_y 0.
+- WELCOME: refresh de 1 a 1.000.000 mHz, faixa de 0 a 900, buffers de 1 a 3.
+- WINDOW_BUFFERS: 3 buffers (3 fds); stride múltiplo de 64 e >= 4*largura.
+- ERROR: código de 1 a 9. SCREEN_CHANGED: rotação 0 a 3.
+- Campo sem uso deve ser 0; decode seguido de encode devolve os mesmos bytes.
+
+## Arquitetura do núcleo [D]
+
+`dds_core` é orientado a eventos, sem sockets. Entradas: `on_connect(cliente,
+uid)`, `on_message(cliente, Msg, fds)`, `on_disconnect(cliente)`,
+`on_tick(agora_ns)`. Saídas: fila de ações `send`, `close`, `present(região)`.
+Memfd, relógio e uid são interfaces substituíveis (nos testes: memória e valores
+simulados). A camada de socket/epoll é fina e separada.
 
 ## Em aberto
 
