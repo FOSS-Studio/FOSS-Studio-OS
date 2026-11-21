@@ -8,3 +8,5 @@ sdk/app/build/
 sdk/app/build-termux/
 sdk/app/third_party/baixados/
 system/dds/build/
+system/dds/build-san/
+system/dds/build-ub/
