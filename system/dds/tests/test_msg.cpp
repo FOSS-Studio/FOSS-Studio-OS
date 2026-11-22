@@ -84,21 +84,21 @@ static bool canonical_ok(const uint8_t* b, size_t n, uint32_t nfds, Dir d) {
 int main() {
     add(kMsgHello, {2, 0});
     add(kMsgCreateWindow, {1080, 2400, 3});
-    add(kMsgResize, {720, 1280});
+    add(kMsgResize, {1, 720, 1280});
     add(kMsgTxnBegin, {});
     add(kMsgTxnEnd, {});
-    add(kMsgCommit, {1, 2, 10, 20, 100, 200, 1});
-    add(kMsgMove, {-5, 10});
-    add(kMsgSetOpacity, {128});
-    add(kMsgAnimate, {1, 100, 200, 300, 1});
-    add(kMsgRequestFrame, {});
+    add(kMsgCommit, {1, 1, 2, 10, 20, 100, 200, 1});
+    add(kMsgMove, {1, -5, 10});
+    add(kMsgSetOpacity, {1, 128});
+    add(kMsgAnimate, {1, 1, 100, 200, 300, 1});
+    add(kMsgRequestFrame, {1});
     add(kMsgPong, {123456});
-    add(kMsgDestroyWindow, {});
-    add(kMsgReleaseUnused, {});
+    add(kMsgDestroyWindow, {1});
+    add(kMsgReleaseUnused, {1});
     add(kMsgWelcome, {2, 0, 1080, 2400, 60000, 300, 3});
-    add(kMsgWindowBuffers, {1, 1080, 2400, 4352, 3});
-    add(kMsgBufferReleased, {1, 2});
-    add(kMsgFrame, {7, 16666666});
+    add(kMsgWindowBuffers, {1, 1, 1080, 2400, 4352, 3});
+    add(kMsgBufferReleased, {1, 1, 2});
+    add(kMsgFrame, {1, 7, 16666666});
     add(kMsgPing, {99});
     add(kMsgError, {1});
     add(kMsgScreenChanged, {1080, 2400, 1, 60000});
@@ -278,21 +278,21 @@ int main() {
                    dec(b, n, msg_required_fds(m), d) == DecodeError::Ok;
         };
         const Dir S2 = Dir::ToServer, C2 = Dir::ToClient;
-        check("commit-x+l-estoura", bad(mk(kMsgCommit, {0, 0, 16000, 0, 500, 1, 0}), S2));
-        check("commit-y+a-estoura", bad(mk(kMsgCommit, {0, 0, 0, 16000, 1, 500, 0}), S2));
-        check("commit-no-limite", good(mk(kMsgCommit, {0, 0, 16383, 0, 1, 1, 0}), S2) &&
-                                      good(mk(kMsgCommit, {0, 0, 0, 0, 16384, 16384, 0}), S2));
-        check("commit-x-negativo", bad(mk(kMsgCommit, {0, 0, -1, 0, 1, 1, 0}), S2));
-        check("anim-opacidade-256", bad(mk(kMsgAnimate, {2, 256, 0, 100, 0}), S2));
-        check("anim-opacidade-y", bad(mk(kMsgAnimate, {2, 10, 1, 100, 0}), S2));
-        check("anim-opacidade-255", good(mk(kMsgAnimate, {2, 255, 0, 100, 0}), S2));
-        check("anim-escala-0", bad(mk(kMsgAnimate, {3, 0, 0, 100, 0}), S2));
-        check("anim-escala-10001", bad(mk(kMsgAnimate, {3, 10001, 0, 100, 0}), S2));
-        check("anim-escala-ok", good(mk(kMsgAnimate, {3, 1000, 0, 100, 1}), S2));
-        check("anim-posicao-livre", good(mk(kMsgAnimate, {1, -100, 300, 100, 0}), S2));
-        check("stride-nao-multiplo-de-64", bad(mk(kMsgWindowBuffers, {1, 1080, 2400, 4350, 3}), C2));
-        check("stride-menor-que-4l", bad(mk(kMsgWindowBuffers, {1, 1080, 2400, 4288, 3}), C2));
-        check("stride-ok", good(mk(kMsgWindowBuffers, {1, 1080, 2400, 4352, 3}), C2));
+        check("commit-x+l-estoura", bad(mk(kMsgCommit, {1, 0, 0, 16000, 0, 500, 1, 0}), S2));
+        check("commit-y+a-estoura", bad(mk(kMsgCommit, {1, 0, 0, 0, 16000, 1, 500, 0}), S2));
+        check("commit-no-limite", good(mk(kMsgCommit, {1, 0, 0, 16383, 0, 1, 1, 0}), S2) &&
+                                      good(mk(kMsgCommit, {1, 0, 0, 0, 0, 16384, 16384, 0}), S2));
+        check("commit-x-negativo", bad(mk(kMsgCommit, {1, 0, 0, -1, 0, 1, 1, 0}), S2));
+        check("anim-opacidade-256", bad(mk(kMsgAnimate, {1, 2, 256, 0, 100, 0}), S2));
+        check("anim-opacidade-y", bad(mk(kMsgAnimate, {1, 2, 10, 1, 100, 0}), S2));
+        check("anim-opacidade-255", good(mk(kMsgAnimate, {1, 2, 255, 0, 100, 0}), S2));
+        check("anim-escala-0", bad(mk(kMsgAnimate, {1, 3, 0, 0, 100, 0}), S2));
+        check("anim-escala-10001", bad(mk(kMsgAnimate, {1, 3, 10001, 0, 100, 0}), S2));
+        check("anim-escala-ok", good(mk(kMsgAnimate, {1, 3, 1000, 0, 100, 1}), S2));
+        check("anim-posicao-livre", good(mk(kMsgAnimate, {1, 1, -100, 300, 100, 0}), S2));
+        check("stride-nao-multiplo-de-64", bad(mk(kMsgWindowBuffers, {1, 1, 1080, 2400, 4350, 3}), C2));
+        check("stride-menor-que-4l", bad(mk(kMsgWindowBuffers, {1, 1, 1080, 2400, 4288, 3}), C2));
+        check("stride-ok", good(mk(kMsgWindowBuffers, {1, 1, 1080, 2400, 4352, 3}), C2));
     }
 
     // ---- fuzzer: bytes aleatorios e mensagens validas mutadas ----

@@ -1,4 +1,4 @@
-# Protocolo do DDS, rascunho 0.4
+# Protocolo do DDS, rascunho 0.5
 
 Compositor e gerente de janelas. Recebe buffers de apps, empilha por papel
 (uid) e compõe na tela. Não vê a entrada (toque e teclado são do inputd).
@@ -59,7 +59,7 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
   propriedade substitui a anterior.
 - Transação: máximo de 16 mensagens entre BEGIN e END (só 6 a 9); mais que isso
   é erro. Fora de transação, cada mensagem é uma transação implícita [D].
-- Uma janela por cliente [D]. Segundo CREATE_WINDOW é erro.
+- Até 8 janelas por uid (somadas entre conexões) [D]. A nona dá ERROR 7.
 
 ## Mensagens do DDS para o app
 
@@ -130,8 +130,10 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
 - uid próprio, sem root: abre `/dev/fb0` e larga os privilégios. Depois,
   Landlock e filtro seccomp (o kernel já tem Landlock).
 - Cotas por uid: conexões, memória de buffers, mensagens por segundo (balde de
-  fichas). Vagas reservadas ao sistema. Limites iniciais: 32 clientes, 1 janela
-  por cliente, 1000 mensagens/s, 3 buffers de até a tela.
+  fichas). Vagas reservadas ao sistema. Limites iniciais [D]: 48 conexões (16 reservadas
+  ao sistema, uid < 10000, e 32 de apps), 1 conexão por uid de app e 4 por uid
+  do sistema [P], 8 janelas por uid, 1000 mensagens/s com rajada de 200 para apps
+  (4000/s para o sistema [P]), 3 buffers de até a tela por janela.
 - Cliente travado: PING a cada 5 s; sem PONG em 5 s, o DDS avisa o appsd e,
   após 15 s, desconecta. App ocioso não é travado: ele responde PONG [D].
 - Janela removida quando o cliente fecha ou cai; a tela é recomposta na hora
@@ -164,6 +166,16 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
   COMMIT", só como ponte; z-order deixa de existir.
 - `Window.hpp:54`: troca a chamada. `zOrder_` sai.
 - `Canvas.hpp:199`: o canvas passa a desenhar direto no buffer compartilhado.
+
+## Identificador de janela [D]
+
+O DDS atribui o `id_da_janela` (u32, a partir de 1) no WINDOW_BUFFERS. Ele é o
+primeiro campo do corpo de RESIZE, COMMIT, MOVE, SET_OPACITY, ANIMATE,
+REQUEST_FRAME, DESTROY_WINDOW, RELEASE_UNUSED, WINDOW_BUFFERS, BUFFER_RELEASED e
+FRAME. CREATE_WINDOW, TXN_BEGIN, TXN_END e TRIM não têm id. A transação vale
+para a conexão inteira. Id de janela que não é do cliente: ERROR 6, que passa a
+significar "buffer ou janela não é seu"; o ERROR 5 não é mais usado. As tabelas
+de mensagens acima ainda não mostram o id; vale esta seção e `system/dds/msg.cpp`.
 
 ## Limites dos campos [P]
 

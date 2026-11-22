@@ -7,7 +7,8 @@
 
 constexpr uint32_t kMsgHeader = 8;
 constexpr uint32_t kMsgMaxSize = 256;
-constexpr uint32_t kMsgMaxFields = 7;
+constexpr uint32_t kMsgMaxFields = 8;
+constexpr uint32_t kMaxWindowsPerUid = 8;
 constexpr int64_t kMaxDim = 16384;
 
 enum class Dir : uint8_t { ToServer, ToClient };
@@ -36,9 +37,9 @@ enum MsgType : uint32_t {
 };
 
 // Posicao de cada campo na Msg.
-enum CommitField { kCommitGen, kCommitBuffer, kCommitX, kCommitY, kCommitW, kCommitH, kCommitFlags };
-enum AnimateField { kAnimProp, kAnimX, kAnimY, kAnimMs, kAnimCurve };
-enum BuffersField { kBufGen, kBufW, kBufH, kBufStride, kBufN };
+enum CommitField { kCommitWin, kCommitGen, kCommitBuffer, kCommitX, kCommitY, kCommitW, kCommitH, kCommitFlags };
+enum AnimateField { kAnimWin, kAnimProp, kAnimX, kAnimY, kAnimMs, kAnimCurve };
+enum BuffersField { kBufWin, kBufGen, kBufW, kBufH, kBufStride, kBufN };
 
 constexpr int64_t kWinOpaque = 1, kWinSecure = 2, kCommitFence = 1;
 
