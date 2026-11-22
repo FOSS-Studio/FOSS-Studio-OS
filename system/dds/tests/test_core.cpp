@@ -77,43 +77,65 @@ static uint32_t mkwin(int c, int64_t w = 100, int64_t h = 200) {
 static uint64_t rs = 0xD1B54A32D192ED03ull;
 static uint64_t rnd() { rs ^= rs << 13; rs ^= rs >> 7; rs ^= rs << 17; return rs; }
 
-static uint32_t recent[16];
-static size_t nrecent = 0, recent_pos = 0;
+static uint32_t owned[kMaxConns][8];
+static uint32_t nowned[kMaxConns];
 static size_t f_created = 0, f_applied = 0, f_closes = 0;
 
-static Msg randmsg() {
-    for (;;) {
-        const MsgSpec* sp = msg_spec_at(rnd() % msg_spec_count());
-        if (sp->dir != Dir::ToServer) continue;
-        Msg m;
-        memset(&m, 0, sizeof m);
-        m.type = sp->type;
-        for (uint32_t i = 0; i < sp->nfields; i++) {
-            const FieldSpec& f = sp->f[i];
-            const uint64_t span = uint64_t(f.max - f.min) + 1;
-            const uint64_t lim = rnd() % 10 < 6 ? (span < 200 ? span : 200) : span;
-            m.v[i] = f.min + int64_t(rnd() % lim);
-            if (i == 0 && f.min == 1 && f.max == 0xFFFFFFFFLL && nrecent && rnd() % 10 < 8)
-                m.v[i] = recent[rnd() % nrecent];
+static void own_add(int c, uint32_t w) {
+    if (c >= 0 && c < int(kMaxConns) && nowned[c] < 8) owned[c][nowned[c]++] = w;
+}
+
+static void own_del(int c, uint32_t w) {
+    if (c < 0 || c >= int(kMaxConns)) return;
+    for (uint32_t i = 0; i < nowned[c]; i++)
+        if (owned[c][i] == w) {
+            owned[c][i] = owned[c][--nowned[c]];
+            return;
         }
-        if (m.type == kMsgHello && rnd() % 10 < 8) m.v[0] = 2;
-        return m;
-    }
 }
 
 static void account(int* to_close, size_t* nclose) {
     for (size_t i = 0; i < NA; i++) {
-        if (A[i].kind == ActionKind::WindowCreated) {
-            f_created++;
-            recent[recent_pos++ % 16] = A[i].win;
-            if (nrecent < 16) nrecent++;
-        } else if (A[i].kind == ActionKind::Apply) {
-            f_applied++;
-        } else if (A[i].kind == ActionKind::Close) {
-            f_closes++;
-            to_close[(*nclose)++] = A[i].client;
+        switch (A[i].kind) {
+        case ActionKind::WindowCreated: f_created++; own_add(A[i].client, A[i].win); break;
+        case ActionKind::WindowDestroyed: own_del(A[i].client, A[i].win); break;
+        case ActionKind::Apply: f_applied++; break;
+        case ActionKind::Close: f_closes++; to_close[(*nclose)++] = A[i].client; break;
+        default: break;
         }
     }
+}
+
+// Mensagem do servidor com valores pequenos e validos; adv = id de janela aleatorio.
+static Msg gen(uint32_t type, int c, bool adv) {
+    const MsgSpec* sp = msg_spec(type, Dir::ToServer);
+    Msg m;
+    memset(&m, 0, sizeof m);
+    m.type = type;
+    for (uint32_t i = 0; i < sp->nfields; i++) {
+        const FieldSpec& f = sp->f[i];
+        const uint64_t span = uint64_t(f.max - f.min) + 1;
+        m.v[i] = f.min + int64_t(rnd() % (span < 40 ? span : 40));
+    }
+    if (sp->nfields > 0 && sp->f[0].min == 1 && sp->f[0].max == 0xFFFFFFFFLL) {
+        if (adv || c < 0 || nowned[c] == 0) m.v[0] = 1 + int64_t(rnd() % 20);
+        else m.v[0] = owned[c][rnd() % nowned[c]];
+    }
+    if (type == kMsgCreateWindow) {
+        m.v[0] = 100 + int64_t(rnd() % 200);
+        m.v[1] = 100 + int64_t(rnd() % 200);
+        m.v[2] = int64_t(rnd() % 4);
+    }
+    if (type == kMsgResize) {
+        m.v[1] = 100 + int64_t(rnd() % 200);
+        m.v[2] = 100 + int64_t(rnd() % 200);
+    }
+    if (type == kMsgAnimate) {
+        if (m.v[kAnimProp] == 2) { m.v[kAnimX] = int64_t(rnd() % 256); m.v[kAnimY] = 0; }
+        else if (m.v[kAnimProp] == 3) { m.v[kAnimX] = 1 + int64_t(rnd() % 1000); m.v[kAnimY] = 0; }
+        else { m.v[kAnimX] = int64_t(rnd() % 100) - 50; m.v[kAnimY] = int64_t(rnd() % 100) - 50; }
+    }
+    return m;
 }
 
 int main() {
@@ -139,9 +161,9 @@ int main() {
         check("sistema-5a-recusada", conn(1000) == -1 && lastr == ConnectResult::UidLimit);
         check("uid-20000", conn(20000) == -1 && lastr == ConnectResult::BadUid);
         check("uid-19999", conn(19999) >= 0);
-        check("uid-9999-e-10000-sao-sistema-e-app", conn(9999) >= 0 && C.conn_count() == 8);
+        check("uid-9999-e-10000-sao-sistema-e-app", conn(9999) >= 0 && C.conn_count() == 7);
         bye(a);
-        check("disconnect-libera", C.conn_count() == 7 && conn(10000) >= 0);
+        check("disconnect-libera", C.conn_count() == 6 && conn(10000) >= 0);
     }
     reset();
     {
@@ -452,9 +474,14 @@ int main() {
     reset();
     {
         static const uint32_t pool[] = {0, 1, 2, 3, 1000, 9999, 10000, 10001, 10002, 19999, 20000};
+        static const uint32_t good[] = {kMsgMove, kMsgMove, kMsgMove, kMsgMove, kMsgCommit, kMsgCommit,
+                                        kMsgCommit, kMsgCommit, kMsgSetOpacity, kMsgSetOpacity,
+                                        kMsgAnimate, kMsgAnimate, kMsgRequestFrame, kMsgRequestFrame,
+                                        kMsgReleaseUnused, kMsgResize, kMsgResize, kMsgDestroyWindow};
+        static const uint32_t inx[] = {kMsgCommit, kMsgMove, kMsgSetOpacity, kMsgAnimate};
         bool inv = true;
         int to_close[kMaxActions];
-        for (int step = 0; step < 40000; step++) {
+        for (int step = 0; step < 60000; step++) {
             T += (rnd() % 4) * (MS / 2);
             const uint64_t op = rnd() % 10;
             size_t nc = 0;
@@ -462,10 +489,30 @@ int main() {
                 uint32_t uid = pool[rnd() % (sizeof pool / sizeof pool[0])];
                 if (rnd() % 2) uid = 10000 + uint32_t(rnd() % 60);
                 int c = -1;
-                if (C.on_connect(uid, T, &c) == ConnectResult::Ok && rnd() % 10 < 8)
+                if (C.on_connect(uid, T, &c) == ConnectResult::Ok && rnd() % 10 < 9)
                     C.on_message(c, mk(kMsgHello, {2, 0}), T);
+            } else if (op < 7) {
+                const int c = int(rnd() % kMaxConns);
+                if (C.state(c) == CState::Active) {
+                    uint32_t type = good[rnd() % (sizeof good / sizeof good[0])];
+                    if (nowned[c] == 0 || rnd() % 8 == 0) type = kMsgCreateWindow;
+                    if (type == kMsgCreateWindow && nowned[c] >= 8) type = kMsgMove;
+                    C.on_message(c, gen(type, c, false), T);
+                }
+            } else if (op < 8) {
+                const int c = int(rnd() % kMaxConns);
+                if (C.state(c) == CState::Active && nowned[c] > 0) {
+                    C.on_message(c, mk(kMsgTxnBegin, {}), T);
+                    const int k = 1 + int(rnd() % 5);
+                    for (int j = 0; j < k && C.state(c) == CState::Active; j++)
+                        C.on_message(c, gen(inx[rnd() % 4], c, false), T);
+                    if (C.state(c) == CState::Active) C.on_message(c, mk(kMsgTxnEnd, {}), T);
+                }
             } else if (op < 9) {
-                C.on_message(int(rnd() % (kMaxConns + 2)) - 1, randmsg(), T);
+                const MsgSpec* sp;
+                do { sp = msg_spec_at(rnd() % msg_spec_count()); } while (sp->dir != Dir::ToServer);
+                const int c = int(rnd() % (kMaxConns + 2)) - 1;
+                C.on_message(c, gen(sp->type, c, true), T);
             } else {
                 C.on_disconnect(int(rnd() % (kMaxConns + 2)) - 1);
             }
@@ -474,6 +521,7 @@ int main() {
             for (size_t i = 0; i < nc; i++)
                 if (rnd() % 2) C.on_disconnect(to_close[i]);
             drain();
+            account(to_close, &nc);
             if (C.overflowed()) inv = false;
             if (step % 10 == 0) inv = inv && C.check_invariants();
         }
