@@ -1,4 +1,4 @@
-# Protocolo do DDS, rascunho 0.5
+# Protocolo do DDS, rascunho 0.6
 
 Compositor e gerente de janelas. Recebe buffers de apps, empilha por papel
 (uid) e compõe na tela. Não vê a entrada (toque e teclado são do inputd).
@@ -201,6 +201,25 @@ uid)`, `on_message(cliente, Msg, fds)`, `on_disconnect(cliente)`,
 `on_tick(agora_ns)`. Saídas: fila de ações `send`, `close`, `present(região)`.
 Memfd, relógio e uid são interfaces substituíveis (nos testes: memória e valores
 simulados). A camada de socket/epoll é fina e separada.
+
+## Ciclo de memória das janelas (revisão 0.6) [D]
+
+Modelo do iOS: quem decide é o sistema, não o app.
+- Saem RELEASE_UNUSED (13), PONG (11) e PING (105). Entra BUFFERS_RECLAIMED
+  (109, DDS para app; corpo: id_da_janela).
+- O appsd manda ao DDS, pelo canal `/dev/socket/dds-ctl`, BACKGROUND(janela) ou
+  FOREGROUND(janela). O formato do canal fica para a fatia 3.
+- BACKGROUND: o DDS guarda o último quadro exibido num snapshot de 1 buffer,
+  libera os 3 buffers do app e envia BUFFERS_RECLAIMED. O app não precisa
+  cooperar para a memória cair. Commit de janela recolhida é ignorado.
+- FOREGROUND: o DDS realoca os 3 buffers, sobe a geração, envia WINDOW_BUFFERS e
+  mostra o snapshot até o primeiro quadro novo.
+- Travamento: depois de FOREGROUND ou de um REQUEST_FRAME, o app tem 5 s para
+  responder (COMMIT da geração nova). Sem resposta, o DDS avisa o appsd; após
+  15 s, desconecta. App ocioso não é incomodado.
+- Cota de memória [P: números sem medir]: 48 MB por uid e 256 MB no total, em
+  bytes de buffers vivos mais snapshots. Estouro: ERROR 7. TRIM (108) continua
+  como aviso de pressão.
 
 ## Em aberto
 
