@@ -204,7 +204,7 @@ simulados). A camada de socket/epoll é fina e separada.
 
 ## Ciclo de memória das janelas (revisão 0.6) [D]
 
-Modelo do iOS: quem decide é o sistema, não o app.
+Quem decide é o sistema, não o app.
 - Saem RELEASE_UNUSED (13), PONG (11) e PING (105). Entra BUFFERS_RECLAIMED
   (109, DDS para app; corpo: id_da_janela).
 - O appsd manda ao DDS, pelo canal `/dev/socket/dds-ctl`, BACKGROUND(janela) ou
