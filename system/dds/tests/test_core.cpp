@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 #include "core.h"
+#include "testalloc.h"
 
 #include <initializer_list>
 #include <stdio.h>
@@ -13,7 +14,8 @@ static void check(const char* name, bool cond) {
 }
 
 static const CoreConfig CFG = {1080, 2400, 60000};
-static Core C(CFG);
+static TestAlloc AL;
+static Core C(CFG, &AL);
 static const uint64_t MS = 1000000ULL;
 static uint64_t T = 0;
 static Action A[kMaxActions];
@@ -26,7 +28,7 @@ static void drain() {
     C.clear_actions();
 }
 
-static void reset() { C = Core(CFG); T = 0; NA = 0; }
+static void reset() { AL.reset(); C = Core(CFG, &AL); T = 0; NA = 0; }
 
 static Msg mk(uint32_t t, std::initializer_list<int64_t> v) {
     Msg m;
@@ -129,6 +131,22 @@ static Msg gen(uint32_t type, int c, bool adv) {
     if (type == kMsgResize) {
         m.v[1] = 100 + int64_t(rnd() % 200);
         m.v[2] = 100 + int64_t(rnd() % 200);
+    }
+    if (type == kMsgCommit && !adv) {
+        uint32_t g;
+        int p, s;
+        uint8_t ow[3];
+        if (C.win_state(uint32_t(m.v[0]), &g, &p, &s, ow)) {
+            m.v[kCommitGen] = (rnd() % 12 == 0 && g > 0) ? g - 1 : g;
+            int b = 0;
+            for (int i = 0; i < 3; i++)
+                if (ow[i] == kOwnApp) { b = i; break; }
+            m.v[kCommitBuffer] = b;
+            m.v[kCommitX] = 0;
+            m.v[kCommitY] = 0;
+            m.v[kCommitW] = 1 + int64_t(rnd() % 100);
+            m.v[kCommitH] = 1 + int64_t(rnd() % 100);
+        }
     }
     if (type == kMsgAnimate) {
         if (m.v[kAnimProp] == 2) { m.v[kAnimX] = int64_t(rnd() % 256); m.v[kAnimY] = 0; }
@@ -478,7 +496,7 @@ int main() {
                                         kMsgCommit, kMsgCommit, kMsgSetOpacity, kMsgSetOpacity,
                                         kMsgAnimate, kMsgAnimate, kMsgRequestFrame, kMsgRequestFrame,
                                         kMsgReleaseUnused, kMsgResize, kMsgResize, kMsgDestroyWindow};
-        static const uint32_t inx[] = {kMsgCommit, kMsgMove, kMsgSetOpacity, kMsgAnimate};
+        static const uint32_t inx[] = {kMsgMove, kMsgSetOpacity, kMsgAnimate, kMsgMove};
         bool inv = true;
         int to_close[kMaxActions];
         for (int step = 0; step < 60000; step++) {
@@ -505,7 +523,7 @@ int main() {
                     C.on_message(c, mk(kMsgTxnBegin, {}), T);
                     const int k = 1 + int(rnd() % 5);
                     for (int j = 0; j < k && C.state(c) == CState::Active; j++)
-                        C.on_message(c, gen(inx[rnd() % 4], c, false), T);
+                        C.on_message(c, gen(j == 0 ? uint32_t(kMsgCommit) : inx[rnd() % 4], c, false), T);
                     if (C.state(c) == CState::Active) C.on_message(c, mk(kMsgTxnEnd, {}), T);
                 }
             } else if (op < 9) {
@@ -516,6 +534,10 @@ int main() {
             } else {
                 C.on_disconnect(int(rnd() % (kMaxConns + 2)) - 1);
             }
+            if (rnd() % 3 == 0) {
+                const int pc = int(rnd() % kMaxConns);
+                if (nowned[pc] > 0) C.on_present(owned[pc][rnd() % nowned[pc]]);
+            }
             drain();
             account(to_close, &nc);
             for (size_t i = 0; i < nc; i++)
@@ -525,7 +547,8 @@ int main() {
             if (C.overflowed()) inv = false;
             if (step % 10 == 0) inv = inv && C.check_invariants();
         }
-        inv = inv && C.check_invariants();
+        inv = inv && C.check_invariants() && AL.live() == long(3 * C.total_windows() + C.retired_count()) &&
+              AL.doubles() == 0;
         printf("   fuzzer: %zu janelas, %zu aplicadas, %zu fechamentos\n", f_created, f_applied, f_closes);
         check("fuzzer-invariantes", inv);
         check("fuzzer-alcanca-janelas-e-apply", f_created > 100 && f_applied > 1000 && f_closes > 100);

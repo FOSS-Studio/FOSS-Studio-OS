@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
-// Nucleo do DDS, orientado a eventos (docs/protocolo-dds.md). Sem sockets, sem
-// alocacao. Fatia 2a: sessoes, estados, cotas, janelas (sem buffers) e transacoes.
-// O chamador entrega eventos e le/limpa a fila de acoes depois de cada chamada.
+// Nucleo do DDS, orientado a eventos (docs/protocolo-dds.md). Sem sockets.
+// Fatia 2b1: sessoes, cotas, janelas, buffers (via BufferAllocator), geracao,
+// posse, mailbox e transacoes. O chamador entrega eventos e le/limpa a fila
+// de acoes depois de cada chamada.
 #pragma once
 #include "msg.h"
 
@@ -14,6 +15,7 @@ constexpr uint32_t kAppRate = 1000, kAppBurst = 200;
 constexpr uint32_t kSystemRate = 4000, kSystemBurst = 800;
 constexpr uint32_t kMaxActions = 256;
 constexpr uint32_t kProtocolVersion = 2;
+constexpr uint32_t kBuffers = 3;
 
 enum ErrCode : uint32_t {
     kErrInvalid = 1, kErrState, kErrFds, kErrSize, kErrWindowExists, kErrNotYours,
@@ -23,32 +25,43 @@ enum ErrCode : uint32_t {
 enum class CState : uint8_t { Free = 0, Connected, Active, Closing };
 enum class ConnectResult : uint8_t { Ok, NoSlot, UidLimit, BadUid };
 enum class ActionKind : uint8_t { Send, Close, WindowCreated, WindowDestroyed, Apply };
+enum BufOwner : uint8_t { kOwnApp = 0, kOwnPending = 1, kOwnShown = 2 };
+
+// Memoria dos buffers. Producao: memfd com selos. Testes: contador em memoria.
+class BufferAllocator {
+public:
+    virtual ~BufferAllocator() {}
+    virtual uint64_t alloc(uint64_t bytes) = 0;  // handle != 0, ou 0 se falhar
+    virtual void release(uint64_t handle) = 0;
+};
 
 struct Action {
     ActionKind kind;
     int32_t client;
     uint32_t uid;
-    uint32_t win;    // WindowCreated, WindowDestroyed, Apply
-    uint32_t group;  // Apply: 0 = fora de transacao; senao, mesmo valor = mesmo quadro
-    Msg msg;         // Send: mensagem ao cliente. WindowCreated: o CREATE_WINDOW. Apply: a mensagem.
+    uint32_t win;
+    uint32_t group;           // Apply: 0 = fora de transacao; igual = mesmo quadro
+    Msg msg;
+    uint64_t handles[kBuffers];  // Send de WINDOW_BUFFERS: os 3 handles (viram fds)
 };
 
 struct CoreConfig {
     uint32_t screen_w, screen_h, refresh_mhz;
 };
 
-// Tabela unica de regras: quais tipos o servidor aceita, em que estado.
 size_t core_rule_count();
 uint32_t core_rule_type(size_t i);
 bool core_has_rule(uint32_t type);
 
 class Core {
 public:
-    explicit Core(const CoreConfig& cfg);
+    Core(const CoreConfig& cfg, BufferAllocator* alloc);
 
     ConnectResult on_connect(uint32_t uid, uint64_t now_ns, int* client);
     void on_message(int client, const Msg& m, uint64_t now_ns);
     void on_disconnect(int client);
+    // O compositor exibiu a janela: o pendente vira o exibido. false se nao havia pendente.
+    bool on_present(uint32_t win);
 
     size_t action_count() const { return nq_; }
     const Action& action(size_t i) const { return q_[i]; }
@@ -58,6 +71,9 @@ public:
     CState state(int client) const;
     uint32_t conn_count() const { return nconns_; }
     uint32_t window_count(uint32_t uid) const;
+    uint32_t total_windows() const;
+    uint32_t retired_count() const;
+    bool win_state(uint32_t win, uint32_t* gen, int* pending, int* shown, uint8_t owner[kBuffers]) const;
     bool check_invariants() const;
 
 private:
@@ -76,6 +92,12 @@ private:
         int32_t client;
         uint32_t uid;
         uint32_t w, h;
+        uint32_t gen;
+        uint32_t stride;
+        uint64_t hnd[kBuffers];
+        uint8_t owner[kBuffers];
+        int8_t pending, shown;
+        uint64_t retired;  // buffer exibido da geracao anterior, ate o primeiro quadro novo
     };
 
     void push(const Action& a);
@@ -83,8 +105,16 @@ private:
     void apply(int c, const Msg& m, uint32_t group);
     bool take_token(Slot& s, uint64_t now);
     int find_win(int client, uint32_t id) const;
+    int find_by_id(uint32_t id) const;
+    bool alloc_set(uint32_t width, uint32_t height, uint64_t out[kBuffers], uint32_t* stride);
+    void free_win(Win& w);
+    void retire_old(Win& w);
+    void send_buffers(const Win& w);
+    void send_released(const Win& w, uint32_t gen, uint32_t buf);
+    void do_commit(int c, int wi, const Msg& m, uint32_t group);
 
     CoreConfig cfg_;
+    BufferAllocator* alloc_;
     Slot slots_[kMaxConns];
     Win wins_[kMaxWindows];
     uint32_t nconns_;

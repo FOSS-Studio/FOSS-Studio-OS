@@ -6,7 +6,7 @@ SAN ?=
 CXXFLAGS := -std=c++17 -O2 -g -fno-exceptions -fno-rtti -Wall -Wextra -Werror -MMD -MP $(SAN) -I.
 
 LIB_OBJ := $(BUILD)/msg.o $(BUILD)/core.o
-TESTS := $(BUILD)/test_msg $(BUILD)/test_core
+TESTS := $(BUILD)/test_msg $(BUILD)/test_core $(BUILD)/test_buffers
 
 all: $(LIB_OBJ)
 
