@@ -24,9 +24,7 @@ const StateRule kRules[] = {
     {kMsgSetOpacity, kBitActive, true},
     {kMsgAnimate, kBitActive, true},
     {kMsgRequestFrame, kBitActive, false},
-    {kMsgPong, kBitActive, false},
     {kMsgDestroyWindow, kBitActive, false},
-    {kMsgReleaseUnused, kBitActive, false},
 };
 
 const StateRule* find_rule(uint32_t type) {
@@ -48,6 +46,11 @@ Action blank(ActionKind k, int c, uint32_t uid) {
     return a;
 }
 
+uint64_t calc_bytes(uint32_t width, uint32_t height, uint32_t* stride) {
+    *stride = (4 * width + 63) / 64 * 64;
+    return uint64_t(*stride) * height;
+}
+
 }  // namespace
 
 size_t core_rule_count() { return sizeof kRules / sizeof kRules[0]; }
@@ -56,6 +59,8 @@ bool core_has_rule(uint32_t type) { return find_rule(type) != nullptr; }
 
 Core::Core(const CoreConfig& cfg, BufferAllocator* alloc)
     : cfg_(cfg), alloc_(alloc), nconns_(0), next_win_(1), next_group_(1), nq_(0), overflow_(false) {
+    uidq_ = cfg.uid_quota ? cfg.uid_quota : kDefaultUidQuota;
+    globq_ = cfg.global_quota ? cfg.global_quota : kDefaultGlobalQuota;
     memset(slots_, 0, sizeof slots_);
     memset(wins_, 0, sizeof wins_);
 }
@@ -84,6 +89,43 @@ uint32_t Core::retired_count() const {
     return n;
 }
 
+uint32_t Core::live_handles() const {
+    uint32_t n = 0;
+    for (const Win& w : wins_) {
+        if (!w.used) continue;
+        for (uint32_t k = 0; k < kBuffers; k++) n += w.hnd[k] != 0;
+        n += w.retired != 0;
+        n += w.snap != 0;
+    }
+    return n;
+}
+
+uint64_t Core::win_mem(const Win& w) const {
+    uint64_t n = 0;
+    for (uint32_t k = 0; k < kBuffers; k++) n += w.hnd[k] != 0;
+    return n * w.buf_bytes + (w.retired ? w.retired_bytes : 0) + (w.snap ? w.snap_bytes : 0);
+}
+
+uint64_t Core::uid_mem(uint32_t uid) const {
+    uint64_t n = 0;
+    for (const Win& w : wins_)
+        if (w.used && w.uid == uid) n += win_mem(w);
+    return n;
+}
+
+uint64_t Core::total_mem() const {
+    uint64_t n = 0;
+    for (const Win& w : wins_)
+        if (w.used) n += win_mem(w);
+    return n;
+}
+
+bool Core::fits(uint32_t uid, uint64_t extra, uint64_t freed) const {
+    const uint64_t u = uid_mem(uid), t = total_mem();
+    if (freed > u || freed > t) return false;
+    return u - freed + extra <= uidq_ && t - freed + extra <= globq_;
+}
+
 int Core::find_win(int client, uint32_t id) const {
     for (uint32_t i = 0; i < kMaxWindows; i++)
         if (wins_[i].used && wins_[i].client == client && wins_[i].id == id) return int(i);
@@ -94,6 +136,11 @@ int Core::find_by_id(uint32_t id) const {
     for (uint32_t i = 0; i < kMaxWindows; i++)
         if (wins_[i].used && wins_[i].id == id) return int(i);
     return -1;
+}
+
+int Core::wstate_of(uint32_t id) const {
+    const int i = find_by_id(id);
+    return i < 0 ? -1 : int(wins_[i].wstate);
 }
 
 bool Core::win_state(uint32_t id, uint32_t* gen, int* pending, int* shown, uint8_t owner[kBuffers]) const {
@@ -164,8 +211,8 @@ bool Core::take_token(Slot& s, uint64_t now) {
 // ---- buffers ----
 
 bool Core::alloc_set(uint32_t width, uint32_t height, uint64_t out[kBuffers], uint32_t* stride) {
-    const uint32_t st = (4 * width + 63) / 64 * 64;
-    const uint64_t bytes = uint64_t(st) * height;
+    uint32_t st = 0;
+    const uint64_t bytes = calc_bytes(width, height, &st);
     for (uint32_t i = 0; i < kBuffers; i++) out[i] = 0;
     for (uint32_t i = 0; i < kBuffers; i++) {
         out[i] = alloc_->alloc(bytes);
@@ -183,21 +230,43 @@ void Core::free_win(Win& w) {
     for (uint32_t i = 0; i < kBuffers; i++)
         if (w.hnd[i]) alloc_->release(w.hnd[i]);
     if (w.retired) alloc_->release(w.retired);
+    if (w.snap) alloc_->release(w.snap);
     memset(&w, 0, sizeof w);
 }
 
-// Libera o que a geracao velha nao precisa mais; o exibido espera o primeiro quadro novo.
+// Libera o que a geracao velha nao precisa; o exibido espera o primeiro quadro novo.
 void Core::retire_old(Win& w) {
     if (w.retired) {
         alloc_->release(w.retired);
         w.retired = 0;
+        w.retired_bytes = 0;
     }
     for (uint32_t i = 0; i < kBuffers; i++) {
         if (!w.hnd[i]) continue;
-        if (int(i) == w.shown) w.retired = w.hnd[i];
-        else alloc_->release(w.hnd[i]);
+        if (int(i) == w.shown) {
+            w.retired = w.hnd[i];
+            w.retired_bytes = w.buf_bytes;
+        } else {
+            alloc_->release(w.hnd[i]);
+        }
         w.hnd[i] = 0;
     }
+}
+
+// Janela recolhida: sem buffers do app.
+void Core::drop_buffers(Win& w) {
+    for (uint32_t i = 0; i < kBuffers; i++) {
+        if (w.hnd[i]) alloc_->release(w.hnd[i]);
+        w.hnd[i] = 0;
+        w.owner[i] = kOwnApp;
+    }
+    if (w.retired) {
+        alloc_->release(w.retired);
+        w.retired = 0;
+        w.retired_bytes = 0;
+    }
+    w.pending = -1;
+    w.shown = -1;
 }
 
 void Core::send_buffers(const Win& w) {
@@ -224,8 +293,17 @@ void Core::send_released(const Win& w, uint32_t gen, uint32_t buf) {
     push(a);
 }
 
+void Core::send_reclaimed(const Win& w) {
+    Action a = blank(ActionKind::Send, w.client, w.uid);
+    a.win = w.id;
+    a.msg.type = kMsgBuffersReclaimed;
+    a.msg.v[0] = w.id;
+    push(a);
+}
+
 void Core::do_commit(int c, int wi, const Msg& m, uint32_t group) {
     Win& w = wins_[wi];
+    if (w.wstate != kWinLive) return;  // recolhida: o app vai saber por BUFFERS_RECLAIMED
     const int64_t g = m.v[kCommitGen];
     if (g > int64_t(w.gen)) return fail(c, kErrInvalid);
     if (g < int64_t(w.gen)) {  // geracao antiga: ignora e devolve o buffer
@@ -240,6 +318,7 @@ void Core::do_commit(int c, int wi, const Msg& m, uint32_t group) {
         send_released(w, w.gen, uint32_t(w.pending));
     }
     w.pending = int8_t(b);
+    w.dl_on = false;  // o app respondeu
     apply(c, m, group);
 }
 
@@ -247,7 +326,7 @@ bool Core::on_present(uint32_t id) {
     const int wi = find_by_id(id);
     if (wi < 0) return false;
     Win& w = wins_[wi];
-    if (w.pending < 0) return false;
+    if (w.wstate != kWinLive || w.pending < 0) return false;
     if (w.shown >= 0) {
         w.owner[w.shown] = kOwnApp;
         send_released(w, w.gen, uint32_t(w.shown));
@@ -258,8 +337,147 @@ bool Core::on_present(uint32_t id) {
     if (w.retired) {
         alloc_->release(w.retired);
         w.retired = 0;
+        w.retired_bytes = 0;
+    }
+    if (w.snap) {  // primeiro quadro novo: o snapshot cumpriu o papel
+        alloc_->release(w.snap);
+        w.snap = 0;
+        w.snap_bytes = 0;
     }
     return true;
+}
+
+// ---- ciclo de memoria ----
+
+bool Core::on_background(uint32_t id) {
+    const int wi = find_by_id(id);
+    if (wi < 0) return false;
+    Win& w = wins_[wi];
+    if (w.wstate != kWinLive) return false;
+    w.dl_on = false;
+    if (w.shown >= 0 && w.snap == 0 && fits(w.uid, w.buf_bytes, 0)) {
+        const uint64_t h = alloc_->alloc(w.buf_bytes);
+        if (h != 0) {
+            w.snap = h;
+            w.snap_bytes = w.buf_bytes;
+            w.wstate = kWinReclaiming;
+            w.fg_pending = false;
+            Action a = blank(ActionKind::SnapshotCopy, w.client, w.uid);
+            a.win = w.id;
+            a.handles[0] = w.hnd[w.shown];
+            a.handles[1] = h;
+            push(a);
+            return true;
+        }
+    }
+    // Sem quadro exibido, ou sem memoria para o snapshot: recolhe na hora.
+    drop_buffers(w);
+    w.wstate = kWinReclaimed;
+    send_reclaimed(w);
+    return true;
+}
+
+bool Core::on_snapshot_done(uint32_t id, uint64_t now) {
+    const int wi = find_by_id(id);
+    if (wi < 0) return false;
+    Win& w = wins_[wi];
+    if (w.wstate != kWinReclaiming) return false;
+    drop_buffers(w);
+    w.wstate = kWinReclaimed;
+    send_reclaimed(w);
+    if (w.fg_pending) {
+        w.fg_pending = false;
+        foreground_locked(wi, now);
+    }
+    return true;
+}
+
+bool Core::on_foreground(uint32_t id, uint64_t now) {
+    const int wi = find_by_id(id);
+    if (wi < 0) return false;
+    Win& w = wins_[wi];
+    if (slots_[w.client].st != CState::Active) return false;
+    if (w.wstate == kWinLive) return false;
+    if (w.wstate == kWinReclaiming) {
+        w.fg_pending = true;
+        return true;
+    }
+    return foreground_locked(wi, now);
+}
+
+bool Core::foreground_locked(int wi, uint64_t now) {
+    Win& w = wins_[wi];
+    if (slots_[w.client].st != CState::Active) return false;
+    uint32_t stride = 0;
+    const uint64_t bytes = calc_bytes(w.w, w.h, &stride);
+    uint64_t hs[kBuffers];
+    if (!fits(w.uid, kBuffers * bytes, 0) || !alloc_set(w.w, w.h, hs, &stride)) {
+        fail(w.client, kErrQuota);
+        return false;
+    }
+    w.gen++;
+    w.stride = stride;
+    w.buf_bytes = bytes;
+    for (uint32_t i = 0; i < kBuffers; i++) {
+        w.hnd[i] = hs[i];
+        w.owner[i] = kOwnApp;
+    }
+    w.pending = -1;
+    w.shown = -1;
+    w.wstate = kWinLive;
+    w.dl_on = true;  // o app tem 5 s para dar COMMIT da geracao nova
+    w.dl_start = now;
+    w.dl_warned = false;
+    send_buffers(w);
+    return true;
+}
+
+bool Core::on_frame(uint32_t id, uint32_t seq, uint64_t target_ns, uint64_t now) {
+    const int wi = find_by_id(id);
+    if (wi < 0) return false;
+    Win& w = wins_[wi];
+    if (w.wstate != kWinLive || slots_[w.client].st != CState::Active) return false;
+    Action a = blank(ActionKind::Send, w.client, w.uid);
+    a.win = w.id;
+    a.msg.type = kMsgFrame;
+    a.msg.v[0] = w.id;
+    a.msg.v[1] = seq;
+    a.msg.v[2] = int64_t(target_ns & uint64_t(INT64_MAX));
+    push(a);
+    if (!w.dl_on) {  // o segundo FRAME sem resposta nao reinicia o prazo
+        w.dl_on = true;
+        w.dl_start = now;
+        w.dl_warned = false;
+    }
+    return true;
+}
+
+void Core::on_tick(uint64_t now) {
+    for (uint32_t i = 0; i < kMaxWindows; i++) {
+        Win& w = wins_[i];
+        if (!w.used || !w.dl_on) continue;
+        Slot& s = slots_[w.client];
+        if (s.st != CState::Active) continue;
+        const uint64_t el = now > w.dl_start ? now - w.dl_start : 0;
+        if (el >= kKillNs) {
+            push(blank(ActionKind::Close, w.client, s.uid));  // sem ERROR: o app esta parado
+            s.st = CState::Closing;
+            s.in_txn = false;
+            s.txn_n = 0;
+        } else if (el >= kWarnNs && !w.dl_warned) {
+            w.dl_warned = true;
+            Action a = blank(ActionKind::Unresponsive, w.client, s.uid);
+            a.win = w.id;
+            push(a);
+        }
+    }
+}
+
+void Core::on_trim(int c) {
+    if (c < 0 || c >= int(kMaxConns) || slots_[c].st != CState::Active) return;
+    Action a = blank(ActionKind::Send, c, slots_[c].uid);
+    a.msg.type = kMsgTrim;
+    push(a);
 }
 
 // ---- conexoes ----
@@ -342,8 +560,10 @@ void Core::on_message(int c, const Msg& m, uint64_t now) {
         for (uint32_t i = 0; i < kMaxWindows; i++)
             if (!wins_[i].used) { slot = int(i); break; }
         if (slot < 0) return fail(c, kErrQuota);
-        uint64_t hs[kBuffers];
         uint32_t stride = 0;
+        const uint64_t bytes = calc_bytes(uint32_t(m.v[0]), uint32_t(m.v[1]), &stride);
+        if (!fits(s.uid, kBuffers * bytes, 0)) return fail(c, kErrQuota);
+        uint64_t hs[kBuffers];
         if (!alloc_set(uint32_t(m.v[0]), uint32_t(m.v[1]), hs, &stride)) return fail(c, kErrQuota);
         Win& w = wins_[slot];
         memset(&w, 0, sizeof w);
@@ -356,6 +576,7 @@ void Core::on_message(int c, const Msg& m, uint64_t now) {
         w.h = uint32_t(m.v[1]);
         w.gen = 0;
         w.stride = stride;
+        w.buf_bytes = bytes;
         for (uint32_t i = 0; i < kBuffers; i++) w.hnd[i] = hs[i];
         w.pending = -1;
         w.shown = -1;
@@ -370,15 +591,21 @@ void Core::on_message(int c, const Msg& m, uint64_t now) {
         const int wi = find_win(c, uint32_t(m.v[0]));
         if (wi < 0) return fail(c, kErrNotYours);
         if (m.v[1] > cfg_.screen_w || m.v[2] > cfg_.screen_h) return fail(c, kErrSize);
-        uint64_t hs[kBuffers];
-        uint32_t stride = 0;
-        if (!alloc_set(uint32_t(m.v[1]), uint32_t(m.v[2]), hs, &stride)) return fail(c, kErrQuota);
         Win& w = wins_[wi];
+        if (w.wstate != kWinLive) return;  // recolhida: ignorado
+        uint32_t stride = 0;
+        const uint64_t nb = calc_bytes(uint32_t(m.v[1]), uint32_t(m.v[2]), &stride);
+        const uint64_t freed = uint64_t(kBuffers - (w.shown >= 0 ? 1u : 0u)) * w.buf_bytes +
+                               (w.retired ? w.retired_bytes : 0);
+        if (!fits(w.uid, kBuffers * nb, freed)) return fail(c, kErrQuota);
+        uint64_t hs[kBuffers];
+        if (!alloc_set(uint32_t(m.v[1]), uint32_t(m.v[2]), hs, &stride)) return fail(c, kErrQuota);
         apply(c, m, 0);
         retire_old(w);
         w.w = uint32_t(m.v[1]);
         w.h = uint32_t(m.v[2]);
         w.stride = stride;
+        w.buf_bytes = nb;
         w.gen++;
         for (uint32_t i = 0; i < kBuffers; i++) {
             w.hnd[i] = hs[i];
@@ -398,8 +625,7 @@ void Core::on_message(int c, const Msg& m, uint64_t now) {
         free_win(wins_[wi]);
         return;
     }
-    case kMsgRequestFrame:
-    case kMsgReleaseUnused: {
+    case kMsgRequestFrame: {
         if (find_win(c, uint32_t(m.v[0])) < 0) return fail(c, kErrNotYours);
         return apply(c, m, 0);
     }
@@ -443,7 +669,7 @@ void Core::on_message(int c, const Msg& m, uint64_t now) {
         s.txn_n = 0;
         return;
     }
-    default:  // PONG: ainda sem PING (fatia 2b2)
+    default:
         return fail(c, kErrState);
     }
 }
@@ -474,22 +700,32 @@ bool Core::check_invariants() const {
         if (window_count(w.uid) > kMaxWindowsPerUid) return false;
         for (uint32_t j = i + 1; j < kMaxWindows; j++)
             if (wins_[j].used && wins_[j].id == w.id) return false;
-        // buffers
         if (w.stride < 4 * w.w || w.stride % 64 != 0) return false;
+        if (w.wstate > kWinReclaimed) return false;
+        if (w.fg_pending && w.wstate != kWinReclaiming) return false;
+        if (w.snap != 0 && w.snap_bytes == 0) return false;
+        if (w.wstate == kWinReclaiming && (w.snap == 0 || w.shown < 0)) return false;
         if (w.pending < -1 || w.pending >= int(kBuffers) || w.shown < -1 || w.shown >= int(kBuffers))
             return false;
         if (w.pending >= 0 && w.pending == w.shown) return false;
-        uint32_t np = 0, ns = 0;
-        for (uint32_t k = 0; k < kBuffers; k++) {
-            if (w.hnd[k] == 0 || w.owner[k] > kOwnShown) return false;
-            np += w.owner[k] == kOwnPending;
-            ns += w.owner[k] == kOwnShown;
-            for (uint32_t l = k + 1; l < kBuffers; l++)
-                if (w.hnd[l] == w.hnd[k]) return false;
+        if (w.wstate == kWinReclaimed) {
+            for (uint32_t k = 0; k < kBuffers; k++)
+                if (w.hnd[k] != 0) return false;
+            if (w.pending != -1 || w.shown != -1 || w.retired != 0 || w.dl_on) return false;
+        } else {
+            uint32_t np = 0, ns = 0;
+            for (uint32_t k = 0; k < kBuffers; k++) {
+                if (w.hnd[k] == 0 || w.owner[k] > kOwnShown) return false;
+                np += w.owner[k] == kOwnPending;
+                ns += w.owner[k] == kOwnShown;
+                for (uint32_t l = k + 1; l < kBuffers; l++)
+                    if (w.hnd[l] == w.hnd[k]) return false;
+            }
+            if (np != (w.pending >= 0 ? 1u : 0u) || ns != (w.shown >= 0 ? 1u : 0u)) return false;
+            if (w.pending >= 0 && w.owner[w.pending] != kOwnPending) return false;
+            if (w.shown >= 0 && w.owner[w.shown] != kOwnShown) return false;
         }
-        if (np != (w.pending >= 0 ? 1u : 0u) || ns != (w.shown >= 0 ? 1u : 0u)) return false;
-        if (w.pending >= 0 && w.owner[w.pending] != kOwnPending) return false;
-        if (w.shown >= 0 && w.owner[w.shown] != kOwnShown) return false;
+        if (uid_mem(w.uid) > uidq_ || total_mem() > globq_) return false;
     }
     return true;
 }

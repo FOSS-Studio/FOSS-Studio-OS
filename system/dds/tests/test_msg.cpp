@@ -92,17 +92,15 @@ int main() {
     add(kMsgSetOpacity, {1, 128});
     add(kMsgAnimate, {1, 1, 100, 200, 300, 1});
     add(kMsgRequestFrame, {1});
-    add(kMsgPong, {123456});
     add(kMsgDestroyWindow, {1});
-    add(kMsgReleaseUnused, {1});
     add(kMsgWelcome, {2, 0, 1080, 2400, 60000, 300, 3});
     add(kMsgWindowBuffers, {1, 1, 1080, 2400, 4352, 3});
     add(kMsgBufferReleased, {1, 1, 2});
     add(kMsgFrame, {1, 7, 16666666});
-    add(kMsgPing, {99});
     add(kMsgError, {1});
     add(kMsgScreenChanged, {1080, 2400, 1, 60000});
     add(kMsgTrim, {});
+    add(kMsgBuffersReclaimed, {1});
 
     // ---- a tabela ----
     {
@@ -116,7 +114,7 @@ int main() {
             for (uint32_t k = 0; k < s->nfields; k++) ok = ok && s->f[k].min <= s->f[k].max;
         }
         check("tabela-consistente", ok);
-        check("21-tipos", msg_spec_count() == 21 && NS == 21);
+        check("19-tipos", msg_spec_count() == 19 && NS == 19);
         bool all = true;
         for (size_t i = 0; i < NS; i++) all = all && msg_spec(S[i].m.type, S[i].d) != nullptr;
         check("todo-tipo-tem-exemplo", all);
@@ -183,7 +181,7 @@ int main() {
         check("tamanho-acima-do-maximo", dec(big, kMsgMaxSize + 8, 0, Dir::ToServer) == DecodeError::BadLength);
 
         uint8_t h[8];
-        const uint32_t unknown[] = {0, 14, 100, 109, 200, 0xFFFFFFFFu};
+        const uint32_t unknown[] = {0, 11, 13, 14, 100, 105, 110, 200, 0xFFFFFFFFu};
         bool ok = true;
         for (uint32_t t : unknown) {
             patch32(h, 0, t);

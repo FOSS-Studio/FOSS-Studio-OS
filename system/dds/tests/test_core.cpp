@@ -164,7 +164,7 @@ int main() {
             const MsgSpec* s = msg_spec_at(i);
             ok = ok && (core_has_rule(s->type) == (s->dir == Dir::ToServer));
         }
-        check("tabela-cobre-todo-tipo-do-servidor", ok && core_rule_count() == 13);
+        check("tabela-cobre-todo-tipo-do-servidor", ok && core_rule_count() == 11);
     }
 
     // ---- conexoes ----
@@ -242,8 +242,8 @@ int main() {
         check("create-antes-do-hello", errc() == kErrState);
         reset();
         c = active(10000);
-        snd(c, mk(kMsgPong, {1}));
-        check("pong-sem-ping", errc() == kErrState);
+        snd(c, mk(11, {1}));
+        check("tipo-removido-e-invalido", errc() == kErrInvalid);
         reset();
         c = active(10000);
         snd(c, mk(kMsgError, {1}));
@@ -344,8 +344,6 @@ int main() {
         const uint32_t w3 = mkwin(c, 100, 200);
         snd(c, mk(kMsgRequestFrame, {w3}));
         check("request-frame", nk(ActionKind::Apply) == 1);
-        snd(c, mk(kMsgReleaseUnused, {w3}));
-        check("release-unused", nk(ActionKind::Apply) == 1);
         snd(c, mk(kMsgRequestFrame, {77}));
         check("request-frame-alheio", errc() == kErrNotYours);
     }
@@ -495,7 +493,7 @@ int main() {
         static const uint32_t good[] = {kMsgMove, kMsgMove, kMsgMove, kMsgMove, kMsgCommit, kMsgCommit,
                                         kMsgCommit, kMsgCommit, kMsgSetOpacity, kMsgSetOpacity,
                                         kMsgAnimate, kMsgAnimate, kMsgRequestFrame, kMsgRequestFrame,
-                                        kMsgReleaseUnused, kMsgResize, kMsgResize, kMsgDestroyWindow};
+                                        kMsgResize, kMsgResize, kMsgDestroyWindow};
         static const uint32_t inx[] = {kMsgMove, kMsgSetOpacity, kMsgAnimate, kMsgMove};
         bool inv = true;
         int to_close[kMaxActions];
@@ -547,7 +545,7 @@ int main() {
             if (C.overflowed()) inv = false;
             if (step % 10 == 0) inv = inv && C.check_invariants();
         }
-        inv = inv && C.check_invariants() && AL.live() == long(3 * C.total_windows() + C.retired_count()) &&
+        inv = inv && C.check_invariants() && AL.live() == long(C.live_handles()) &&
               AL.doubles() == 0;
         printf("   fuzzer: %zu janelas, %zu aplicadas, %zu fechamentos\n", f_created, f_applied, f_closes);
         check("fuzzer-invariantes", inv);

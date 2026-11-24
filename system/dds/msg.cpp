@@ -26,20 +26,18 @@ const MsgSpec kSpecs[] = {
     {kMsgAnimate, "ANIMATE", Dir::ToServer, 6,
      {W(), U(1, 3), I(-kPos, kPos), I(-kPos, kPos), U(1, 60000), U(0, 1)}},
     {kMsgRequestFrame, "REQUEST_FRAME", Dir::ToServer, 1, {W()}},
-    {kMsgPong, "PONG", Dir::ToServer, 1, {U(0, kAny)}},
     {kMsgDestroyWindow, "DESTROY_WINDOW", Dir::ToServer, 1, {W()}},
-    {kMsgReleaseUnused, "RELEASE_UNUSED", Dir::ToServer, 1, {W()}},
     {kMsgWelcome, "WELCOME", Dir::ToClient, 7,
      {U(0, kAny), U(0, 0), U(1, kMaxDim), U(1, kMaxDim), U(1, 1000000), U(0, 900), U(1, 3)}},
     {kMsgWindowBuffers, "WINDOW_BUFFERS", Dir::ToClient, 6,
      {W(), U(0, kAny), U(1, kMaxDim), U(1, kMaxDim), U(64, kMaxDim * 4), U(3, 3)}},
     {kMsgBufferReleased, "BUFFER_RELEASED", Dir::ToClient, 3, {W(), U(0, kAny), U(0, 2)}},
     {kMsgFrame, "FRAME", Dir::ToClient, 3, {W(), U(0, kAny), Q()}},
-    {kMsgPing, "PING", Dir::ToClient, 1, {U(0, kAny)}},
     {kMsgError, "ERROR", Dir::ToClient, 1, {U(1, 9)}},
     {kMsgScreenChanged, "SCREEN_CHANGED", Dir::ToClient, 4,
      {U(1, kMaxDim), U(1, kMaxDim), U(0, 3), U(1, 1000000)}},
     {kMsgTrim, "TRIM", Dir::ToClient, 0, {}},
+    {kMsgBuffersReclaimed, "BUFFERS_RECLAIMED", Dir::ToClient, 1, {W()}},
 };
 
 uint32_t le32(const uint8_t* p) {

@@ -31,9 +31,9 @@ struct MsgSpec {
 enum MsgType : uint32_t {
     kMsgHello = 1, kMsgCreateWindow = 2, kMsgResize = 3, kMsgTxnBegin = 4, kMsgTxnEnd = 5,
     kMsgCommit = 6, kMsgMove = 7, kMsgSetOpacity = 8, kMsgAnimate = 9,
-    kMsgRequestFrame = 10, kMsgPong = 11, kMsgDestroyWindow = 12, kMsgReleaseUnused = 13,
+    kMsgRequestFrame = 10, kMsgDestroyWindow = 12,
     kMsgWelcome = 101, kMsgWindowBuffers = 102, kMsgBufferReleased = 103, kMsgFrame = 104,
-    kMsgPing = 105, kMsgError = 106, kMsgScreenChanged = 107, kMsgTrim = 108,
+    kMsgError = 106, kMsgScreenChanged = 107, kMsgTrim = 108, kMsgBuffersReclaimed = 109,
 };
 
 // Posicao de cada campo na Msg.

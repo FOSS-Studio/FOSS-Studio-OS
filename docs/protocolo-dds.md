@@ -221,6 +221,22 @@ Quem decide é o sistema, não o app.
   bytes de buffers vivos mais snapshots. Estouro: ERROR 7. TRIM (108) continua
   como aviso de pressão.
 
+## Notas da fatia 2b2 [P]
+
+- Tabela: saem RELEASE_UNUSED (13), PONG (11) e PING (105); entra
+  BUFFERS_RECLAIMED (109, corpo: id_da_janela).
+- RESIZE em janela recolhida é ignorado, sem erro. Commit de janela recolhida
+  também é ignorado.
+- FOREGROUND durante a cópia do snapshot espera a cópia terminar. FOREGROUND sem
+  cota: ERROR 7 e desconexão. BACKGROUND sem quadro exibido, ou sem memória para
+  o snapshot, libera os 3 buffers na hora, sem snapshot.
+- Cota do RESIZE: conta o estado depois da troca (buffers novos mais o exibido
+  aposentado), não o pico físico.
+- Prazo de resposta: começa no FOREGROUND ou no FRAME enviado, e só um COMMIT da
+  geração atual o zera. Segundo FRAME não reinicia. Aos 5 s o appsd é avisado;
+  aos 15 s o DDS fecha a conexão sem ERROR. O FRAME é enviado pelo agendador de
+  vsync (Core::on_frame).
+
 ## Em aberto
 
 - Formato do canal de controle com o appsd.

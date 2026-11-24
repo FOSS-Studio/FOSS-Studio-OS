@@ -79,7 +79,7 @@ static bool S4(uint32_t w, uint32_t eg, int ep, int es, int o0, int o1, int o2) 
            ow[1] == o1 && ow[2] == o2;
 }
 static bool inv() {
-    return C.check_invariants() && AL.live() == long(3 * C.total_windows() + C.retired_count()) &&
+    return C.check_invariants() && AL.live() == long(C.live_handles()) &&
            AL.doubles() == 0 && !C.overflowed();
 }
 

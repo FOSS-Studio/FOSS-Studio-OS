@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 // Nucleo do DDS, orientado a eventos (docs/protocolo-dds.md). Sem sockets.
-// Fatia 2b1: sessoes, cotas, janelas, buffers (via BufferAllocator), geracao,
-// posse, mailbox e transacoes. O chamador entrega eventos e le/limpa a fila
-// de acoes depois de cada chamada.
+// Fatia 2b2: sessoes, cotas, janelas, buffers, snapshot de fundo, cota de
+// memoria em bytes e prazo de resposta. O chamador entrega eventos e le/limpa
+// a fila de acoes depois de cada chamada.
 #pragma once
 #include "msg.h"
 
@@ -16,6 +16,8 @@ constexpr uint32_t kSystemRate = 4000, kSystemBurst = 800;
 constexpr uint32_t kMaxActions = 256;
 constexpr uint32_t kProtocolVersion = 2;
 constexpr uint32_t kBuffers = 3;
+constexpr uint64_t kDefaultUidQuota = 48ull << 20, kDefaultGlobalQuota = 256ull << 20;
+constexpr uint64_t kWarnNs = 5000000000ull, kKillNs = 15000000000ull;
 
 enum ErrCode : uint32_t {
     kErrInvalid = 1, kErrState, kErrFds, kErrSize, kErrWindowExists, kErrNotYours,
@@ -24,10 +26,12 @@ enum ErrCode : uint32_t {
 
 enum class CState : uint8_t { Free = 0, Connected, Active, Closing };
 enum class ConnectResult : uint8_t { Ok, NoSlot, UidLimit, BadUid };
-enum class ActionKind : uint8_t { Send, Close, WindowCreated, WindowDestroyed, Apply };
+// SnapshotCopy: handles[0] = origem (buffer exibido), handles[1] = destino.
+// Unresponsive: aviso ao appsd (client, win).
+enum class ActionKind : uint8_t { Send, Close, WindowCreated, WindowDestroyed, Apply, SnapshotCopy, Unresponsive };
 enum BufOwner : uint8_t { kOwnApp = 0, kOwnPending = 1, kOwnShown = 2 };
+enum WState : uint8_t { kWinLive = 0, kWinReclaiming = 1, kWinReclaimed = 2 };
 
-// Memoria dos buffers. Producao: memfd com selos. Testes: contador em memoria.
 class BufferAllocator {
 public:
     virtual ~BufferAllocator() {}
@@ -40,13 +44,15 @@ struct Action {
     int32_t client;
     uint32_t uid;
     uint32_t win;
-    uint32_t group;           // Apply: 0 = fora de transacao; igual = mesmo quadro
+    uint32_t group;
     Msg msg;
-    uint64_t handles[kBuffers];  // Send de WINDOW_BUFFERS: os 3 handles (viram fds)
+    uint64_t handles[kBuffers];
 };
 
 struct CoreConfig {
     uint32_t screen_w, screen_h, refresh_mhz;
+    uint64_t uid_quota = 0;     // 0 = padrao (48 MB)
+    uint64_t global_quota = 0;  // 0 = padrao (256 MB)
 };
 
 size_t core_rule_count();
@@ -60,8 +66,19 @@ public:
     ConnectResult on_connect(uint32_t uid, uint64_t now_ns, int* client);
     void on_message(int client, const Msg& m, uint64_t now_ns);
     void on_disconnect(int client);
-    // O compositor exibiu a janela: o pendente vira o exibido. false se nao havia pendente.
+
+    // Compositor: o pendente virou o exibido. false se nao havia (ou janela nao esta viva).
     bool on_present(uint32_t win);
+    // appsd (canal de controle): janela foi para o fundo / voltou.
+    bool on_background(uint32_t win);
+    bool on_foreground(uint32_t win, uint64_t now_ns);
+    // Compositor: terminou a copia pedida por SnapshotCopy.
+    bool on_snapshot_done(uint32_t win, uint64_t now_ns);
+    // Agendador de vsync: envia FRAME ao dono da janela e inicia o prazo.
+    bool on_frame(uint32_t win, uint32_t seq, uint64_t target_ns, uint64_t now_ns);
+    void on_tick(uint64_t now_ns);
+    // Pressao de memoria: avisa o cliente (TRIM).
+    void on_trim(int client);
 
     size_t action_count() const { return nq_; }
     const Action& action(size_t i) const { return q_[i]; }
@@ -73,6 +90,10 @@ public:
     uint32_t window_count(uint32_t uid) const;
     uint32_t total_windows() const;
     uint32_t retired_count() const;
+    uint32_t live_handles() const;  // buffers + aposentados + snapshots vivos
+    uint64_t uid_mem(uint32_t uid) const;
+    uint64_t total_mem() const;
+    int wstate_of(uint32_t win) const;  // -1 se nao existe
     bool win_state(uint32_t win, uint32_t* gen, int* pending, int* shown, uint8_t owner[kBuffers]) const;
     bool check_invariants() const;
 
@@ -94,10 +115,16 @@ private:
         uint32_t w, h;
         uint32_t gen;
         uint32_t stride;
+        uint64_t buf_bytes;
         uint64_t hnd[kBuffers];
         uint8_t owner[kBuffers];
         int8_t pending, shown;
-        uint64_t retired;  // buffer exibido da geracao anterior, ate o primeiro quadro novo
+        uint64_t retired, retired_bytes;
+        uint8_t wstate;
+        bool fg_pending;
+        uint64_t snap, snap_bytes;
+        bool dl_on, dl_warned;
+        uint64_t dl_start;
     };
 
     void push(const Action& a);
@@ -109,8 +136,13 @@ private:
     bool alloc_set(uint32_t width, uint32_t height, uint64_t out[kBuffers], uint32_t* stride);
     void free_win(Win& w);
     void retire_old(Win& w);
+    void drop_buffers(Win& w);
+    uint64_t win_mem(const Win& w) const;
+    bool fits(uint32_t uid, uint64_t extra, uint64_t freed) const;
+    bool foreground_locked(int wi, uint64_t now);
     void send_buffers(const Win& w);
     void send_released(const Win& w, uint32_t gen, uint32_t buf);
+    void send_reclaimed(const Win& w);
     void do_commit(int c, int wi, const Msg& m, uint32_t group);
 
     CoreConfig cfg_;
@@ -122,4 +154,5 @@ private:
     Action q_[kMaxActions];
     size_t nq_;
     bool overflow_;
+    uint64_t uidq_, globq_;
 };
