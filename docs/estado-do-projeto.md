@@ -1,181 +1,111 @@
 # FOSS Studio OS — estado do projeto e guia para continuar
 
-Atualizado em 19/11/2026 (versão anterior: 08/11/2026), no fim de uma conversa longa entre o Root (dono do projeto) e o Claude.
-Serve para outra IA ou pessoa assumir o trabalho sem precisar da conversa original.
+Atualizado em 27/11/2026 (versões anteriores: 08/11 e 19/11), no fim de uma conversa longa entre o Root (dono do projeto) e o Claude.
+Este é o documento de devolução do handoff de 08/11: diz de onde parou e mostra o trabalho feito.
+Serve para outra IA ou pessoa assumir sem a conversa original.
 
-Marcas: **[D]** decidido pelo Root · **[P]** proposta minha, sem confirmação clara · **[?]** não conferido (veio de memória do Claude ou de pesquisa sem teste) · **[F]** feito e visto funcionando.
+Marcas: **[D]** decidido pelo Root · **[P]** proposta minha, sem confirmação clara · **[?]** não conferido (memória do Claude ou pesquisa sem teste) · **[F]** feito e visto funcionando.
 
-Documentos que acompanham este: `docs/manifesto.md` (manifesto, rascunho 0.2), `docs/formato-app.md` (bytes do `.app`, rascunho 0.3) e `docs/constituição.md` (preâmbulo, só o começo).
+Documentos que acompanham: `docs/manifesto.md` (0.2), `docs/formato-app.md` (0.3), `docs/protocolo-dds.md` (0.6), `docs/constituição.md` (só o começo).
 
 ---
 
 ## 1. Quem é o Root e como trabalhar com ele
 
-- Desenvolvedor solo, no Brasil, com filosofia FOSS rigorosa. Escreve em português.
-- Trabalha **pelo celular (Termux)**: respostas curtas, em partes, blocos que caibam numa colagem. Quando fica técnico demais ele diz "entendi nada" ou "?": explique em palavras simples, com um exemplo.
-- Pediu **passo a passo e perguntando tudo** antes de escrever código. Quer decidir cada ponto, uma pergunta por vez.
-- Costuma perguntar **"como Android e iOS fazem?"** e "qual fica melhor?" antes de decidir. Responde "ok" para aceitar. Às vezes responde só uma de várias perguntas: repita a que faltou, não presuma.
-- Quer **menos complexidade**: cortou revogação, sucessor, receita de build, limites de recurso, dependências entre pacotes, a opção "essencial" nas permissões.
-- Quer **segurança em primeiro lugar** (pediu senha na chave, PIN no downgrade, recusar em vez de normalizar).
-- Não quer arriscar o celular (medo de brick). Builds pesados e kernel ficam no notebook.
-- Combinados de honestidade: não dizer que algo funciona sem teste, marcar o que veio de memória, e **não presumir a saída de um comando que ele não colou**. A saída colada costuma vir cortada no começo: confira o que faltou.
-- Erros meus já corrigidos (não repetir): achar que o Java ainda era parte viva; esperar bytes `ff 00 00` num pixel que o `dds` grava como `00 00 ff`; copiar um `Image` antigo depois de um `make` que falhou; contar errado limites em bytes (`id` de 64 bytes, `version` de 23 bytes, caminho de 64 bytes); usar `/tmp` do Termux; rodar blocos de patch duas vezes (os scripts têm `assert` para parar).
+- Desenvolvedor solo, no Brasil, FOSS rigoroso. Escreve em português.
+- Trabalha **pelo celular (Termux)**: respostas curtas, em partes, blocos que caibam numa colagem. Se diz "entendi nada" ou "?", explique com palavras simples e um exemplo.
+- Quer **passo a passo, perguntando tudo**, uma decisão por vez. Pergunta "como Android e iOS fazem?" e "qual fica melhor?". Responde "ok" para aceitar. Às vezes responde só parte das perguntas: repita a que faltou, não presuma.
+- Quer **menos complexidade** em geral, mas no DDS pediu para **não simplificar** (segurança e desempenho a mais).
+- Segurança em primeiro lugar (senha na chave, PIN no downgrade, recusar em vez de normalizar).
+- Não arrisca o celular (medo de brick). Kernel e builds pesados ficam no notebook.
+- Honestidade: não dizer que funciona sem teste, marcar o que veio de memória, **não presumir a saída de um comando que ele não colou**. A saída colada costuma vir cortada no começo.
+- Não quer rótulos como "modelo iOS" em mensagens de commit ou docs.
+- Erros meus já corrigidos (não repetir): contar errado limites em bytes; usar `/tmp` do Termux; rodar patches duas vezes (os scripts têm `assert`); encadear `make test` e `git commit` sem condição (o commit `3c7dda6` ficou com testes falhando); colar blocos da pasta errada.
 
 ## 2. Ambiente
 
 **Celular (Android com root, Termux)**
-- Projeto em `~/os-audit/os`, git, branch `master`. O `run.sh` e o `buildconfig.py` esperam `~/os` (link `ln -s ~/os-audit/os ~/os` **[?]** confirmar).
-- **Dois jeitos de compilar a ferramenta `sdk/app`:**
-  - Testes (`make test`), no Debian via proot, com `g++`:
-    `proot-distro login debian --bind $HOME/os-audit/os:/home/devzin/os -- bash -c 'cd /home/devzin/os/sdk/app && make test > out.txt 2>&1; echo "rc=$?"'` e depois `grep -v '^ok' out.txt | tail -n 30`.
-  - Binário nativo do Termux (o que roda no celular), com `clang` do Termux, fora do proot, na pasta `sdk/app`:
-    `make CXX=clang++ CC=clang BUILD=build-termux CXXFLAGS_EXTRA=--target=aarch64-linux-android28 build-termux/app`
-    e testar com `sh tests/e2e_manage.sh build-termux/app` (e `e2e_pack.sh`, `e2e_verify.sh`, `e2e_keygen.sh`).
-- Builds do sistema (init, dds, framework) no Debian via proot. O Arch não instala no proot. `tools/build.sh` original pede `sudo` e `/os`; para o Termux, `tools/build.config` com `BUILD_INIT`, `BUILD_DDS`, `BUILD_CPP_FRAMEWORK`, `BUILD_RAMDISK` em `true` e os demais `false` (as linhas do fim sobrescrevem as de cima).
-- O rootfs sai de `tools/rootfs-noroot.sh` (`mke2fs -d`, sem montar). Dentro do Debian: `export MOSB_OS=/home/devzin/os`.
-- QEMU no Termux: `tools/run-cli.sh` (`-nographic`; sair com `Ctrl+A` e `X`). Argumentos: `-M virt -cpu cortex-a57 -m 2048 -kernel output/Image -initrd output/ramdisk.img -drive file=output/rootfs.img,format=raw,if=none,id=hd0 -device virtio-blk-device,drive=hd0 -device virtio-gpu-pci`, `-append "root=/dev/vda rw console=ttyAMA0 init=/init"`.
-- **Armadilhas do Termux (todas vistas [F])**:
-  - `/sdcard` não aceita symlinks; o `/tmp` do Termux não é gravável (dentro do Debian o `/tmp` funciona; guarde saídas no home).
-  - Colar várias linhas num `login` interativo do proot embaralha: use `-- bash -c '...'`.
-  - **proot cai com `signal 11`** ao fazer `lstat`/`stat` num arquivo com hardlink. O Termux puro nem deixa criar hardlink (`Permission denied`). Por isso o caso de hardlink do `test_scan` só roda com `RUN_HARDLINK=1`, fora do proot (notebook).
-  - Binário **glibc estático** compilado no Debian carrega no Termux mas morre com `Bad system call` (seccomp do Android). Binário dinâmico do Debian nem carrega (loader ausente). Solução: compilar o `app` com o `clang` do Termux (bionic).
-  - `getrandom` no bionic exige API 28: usar `--target=aarch64-linux-android28`. Redefinir `__ANDROID_MIN_SDK_VERSION__` à mão falha com `-Werror`.
-  - `renameat2(RENAME_NOREPLACE)` funciona via `syscall(__NR_renameat2, ...)` (a função da libc só existe na API 30).
-  - `proot` não é isolamento de segurança.
-
-**Notebook (Arch Linux x86_64, Lenovo IdeaPad 3 15IML05; tela com defeito físico de fantasma)**
-- Kernel em `/home/devzin/os/tools/linux-6.6.21`, compilado com `~/kernel-build.sh`; saída em `~/kernel-saida`.
-- Pacote necessário `bc`. **Não instalar `libelf`** (conflita com `elfutils`). Compilar como usuário comum, com `set -o pipefail`.
-- Arquivos levados ao celular com `python -m http.server 8000` e `curl`, conferindo `sha256sum`.
-
-**Esta IA não tem acesso ao aparelho nem à rede dele.** Tudo que depende da máquina do Root precisa ser colado por ele.
+- Projeto em `~/os-audit/os`, git, branch `master`. A raiz é ao mesmo tempo repositório e árvore do rootfs: `rootfs-noroot.sh` copia tudo menos `sdk output tools ramdisk lost+found`.
+- Testes no Debian via proot (`g++`):
+  `proot-distro login debian --bind $HOME/os-audit/os:/home/devzin/os -- bash -c 'cd /home/devzin/os/<pasta> && make test > out.txt 2>&1; echo "rc=$?"'`, depois `grep -v '^ok' out.txt | tail`. Pastas: `sdk/app` e `system/dds`.
+- Binário nativo do `app` no Termux (`clang`), em `sdk/app`:
+  `make CXX=clang++ CC=clang BUILD=build-termux CXXFLAGS_EXTRA=--target=aarch64-linux-android28 build-termux/app`, e testar com `sh tests/e2e_*.sh build-termux/app`.
+- Build do sistema (init, dds antigo, framework C++, ramdisk): `tools/build.sh` no Debian (rodado com `sudo` simulado e `EUID=0`; `rc=0`, 183 s). `tools/build.config` atual: `BUILD_SPLASH=false`, `BUILD_INIT`, `BUILD_DDS`, `BUILD_CPP_FRAMEWORK`, `BUILD_RAMDISK` true; `BUILD_ROOTFS` e `BUILD_BOOTIMG` false.
+- QEMU: `tools/run-cli.sh` (`-nographic`, sair com `Ctrl+A` e `X`).
+- **Armadilhas do Termux [F]:** `/tmp` do Termux não é gravável (dentro do Debian funciona); `/sdcard` sem symlinks; proot cai com `signal 11` em `lstat` de arquivo com hardlink; Termux não cria hardlink; glibc estática do Debian dá `Bad system call` (use `clang` do Termux); `getrandom` exige API 28 (`--target=aarch64-linux-android28`); `renameat2` só via `syscall`; ASan não roda no proot (UBSan roda); `memfd_create` com selos funciona no Termux.
+- Notebook: Arch x86_64, kernel 6.6.21 em `tools/linux-6.6.21` (`~/kernel-build.sh`). Não instalar `libelf`. Pendente nele: `RUN_HARDLINK=1 make test` em `sdk/app` e ASan em `system/dds`.
+- Esta IA não acessa o aparelho: tudo depende do que o Root cola.
 
 ## 3. Estado atual
 
-**Sistema (sem mudanças desde 08/11) [F]**
-- Boot no QEMU: kernel novo → `/init` estático → ext4 em `/dev/vda` → `/system/server/dds` → shell.
-- Build no Termux (Debian) de `init`, `dds`, framework C++ (46 componentes) e ramdisk. O ramdisk precisa de `/init` na raiz.
-- Kernel novo (`Image` de 38 MB): `PSI`, `NET_NS`, `QUOTA`, `LANDLOCK`, eBPF, SELinux (sem política), `FS_VERITY`, `FS_ENCRYPTION`, `DM_VERITY`, `ZRAM`, `9P`, `VIRTIO_INPUT`, `IKCONFIG_PROC`; `FHANDLE` desligado. Config em `tools/kernel-6.6.21.config`; o antigo em `output/Image.antigo`.
-- Uns 18 mil linhas próprias antes do `sdk/app`. Java removido. O compilador do RootC foi perdido: RootC **congelado**.
-- Problemas conhecidos do `dds.c`: app lento trava os outros; imagem de app fechado continua na tela; redesenha a tela inteira a cada quadro; só 16 conexões sem limite por uid; aceita o `z_order` do cliente; socket em `/tmp/dds.sock` sem permissões; não confere o formato da tela.
+**Sistema base (de 08/11, não retestado) [F]:** boot no QEMU até o `dds` antigo e shell; kernel 6.6.21 com PSI, namespaces, quota, Landlock, eBPF, dm-verity, fscrypt etc.; RootC congelado.
 
-**Ferramenta `app` (`sdk/app/`), passos 1 a 7 feitos [F]**
-- `third_party/`: zstd 1.5.7 (só `lib/common`, `compress`, `decompress`; hash do tarball conferido) e Monocypher 4.0.2 (tarball do site, hash conferido; o do GitHub difere só na linha 1, conferido com `diff`), cada um com `ORIGEM.txt`. A pasta `baixados/` está no `.gitignore`.
-- `lib/`: `sha256`, `manifest_text` e `manifest` (leitor do manifesto), `package` (rodapé, cabeçalho, índice), `verify` (`verify_package` + assinatura), `chunk` (`read_chunk`/`read_file`), `keyfile`, `sysio` (`getrandom`, senha), `scan`, `build`, `output`, `registry`, `install`, `remove`.
-- `tool/app.cpp`: `keygen`, `pack`, `verify`, `install`, `list`, `remove`.
-- Testes: 17 binários (`test_*`) + 4 scripts (`e2e_keygen.sh`, `e2e_pack.sh`, `e2e_verify.sh`, `e2e_manage.sh`), todos passando no Debian; os scripts também passam no binário nativo do Termux.
-- Medido: Argon2id com 64 MiB e 3 passadas leva cerca de 1 s no aparelho (medição por `date +%s`, ±1 s).
-- Testes manuais feitos: pergunta de `saida2.app` com `s` e `n`; Ctrl+C durante a montagem apaga o temporário; senhas diferentes no `keygen` são recusadas. Não confirmado visualmente: Ctrl+C durante a digitação da senha devolve o eco.
-- Pendências de verificação: rodar `RUN_HARDLINK=1 make test` no notebook; conferir `git status` limpo.
+**Limpeza de Java [F]** (commit `dbbb466`): removidos `framework.jar`, `sdk/tools/buildapp`, app `Teste`, blocos Java do `build.sh`, flags Java do `buildconfig.py`/`build.config`. O `buildconfig.py` agora conhece `BUILD_CPP_FRAMEWORK` e `BUILD_SPLASH`. Build vivo validado depois da limpeza.
 
-**Não existe ainda:** `dds_test`, `appsd`, `inputd`, `installd`, `othinstalld`, `notifd`, `systemui`, `configuracoes`, `teclado`, launcher, `userdata.img`, verificador de PIN.
+**`sdk/app` (passos 1 a 7) [F]:** terceiros (zstd 1.5.7, Monocypher 4.0.2, hashes conferidos), SHA-256, leitor de manifesto 0.2, formato `.app` 0.3 com assinatura Ed25519 (rótulo `FSA`), verificação com zstd só depois da assinatura, chave secreta cifrada com senha (Argon2id 64 MiB/3 passadas, ~1 s no aparelho), `keygen`, `pack`, `verify`, registro de apps (uid 10000 a 19999, `state`), `install` transacional, `list`, `remove`. 17 binários de teste mais 4 scripts passam no Debian; os scripts passam no binário nativo do Termux. Detalhes nos docs.
+
+**DDS novo (`system/dds/`) — protocolo 0.6 [D]; código testado no Debian [F]**
+- `msg`: tabela única de 19 tipos (decode/encode/fuzzer saem dela). 75 casos de limite; fuzzer sem violar a invariante canônica; UBSan passou.
+- `core`: núcleo por eventos, sem sockets. 48 conexões (16 reservadas ao sistema, 32 de apps), 1 conexão por uid de app e 4 por uid de sistema, 8 janelas por uid, 1000 msg/s com rajada 200 (4000/800 para o sistema), `id_da_janela`, transações de até 16 mensagens, buffers triplos com posse/geração/mailbox, resize com buffer aposentado, snapshot de fundo por cópia, cota de memória em bytes, prazo de resposta (aviso em 5 s, desconexão em 15 s), TRIM. Fuzzers com invariantes e conferência de vazamento do alocador.
+- `memfd_alloc` e `server`: alocador `memfd` com selos SHRINK|GROW|SEAL, `epoll`, `SOCK_SEQPACKET`, `SO_PEERCRED`, `SCM_RIGHTS` com contagem exata, fila de saída limitada (cliente lento é desconectado). Teste com 16536 mensagens válidas sem derrubar ninguém e sem vazar fds.
+- Commits: `0b7f6a1` (3a), `07e35a5` (2b2).
+
+**Não existe ainda:** canal `dds-ctl` e temporizador (3b), composição e saída `fbdev` (4), adaptação do framework ao protocolo novo, `appsd`, `inputd`, `installd`, `othinstalld`, `notifd`, `systemui`, launcher, `userdata.img`, verificador de PIN, `dds_test` contra o `dds.c` antigo (nunca criado; o `dds.c` antigo será substituído).
+
+**Dívidas e problemas conhecidos**
+- Commit `3c7dda6` com testes falhando no histórico (corrigido depois).
+- Limites numéricos que inventei (dimensões 16384, posição ±65536, duração até 60000 ms etc.) estão no código e no doc 0.4 como **[P]**.
+- Cotas de 48 MB por uid e 256 MB globais, faixa provisória (300 apps, 500 sistema) e uid do `appsd` padrão 1001 são **palpites**; medir `MemAvailable` no aparelho.
+- ASan só no notebook; hardlink só com `RUN_HARDLINK=1` fora do proot.
+- `tools/.gitignore` não rastreado, origem desconhecida.
+- `bin/` (402 links busybox) e `system/framework/cpp/build/*.o` versionados; `bin/` precisa continuar (o rootfs o copia), os `.o` podem sair.
+- `docs` e `logs` entram no rootfs sem querer.
+- Fence (`eventfd`) do `COMMIT` é aceito e fechado; uso real fica para a composição.
+- `dds.c` antigo: leitura bloqueante, imagem de app fechado fica na tela, `z_order` do cliente, socket em `/tmp`, formato RGBA no fio vs BGRA no fb, `DDSClient.hpp` nunca testado.
 
 ## 4. Arquitetura decidida
 
-**Processos** (cada daemon com uid fixo, lista em `/etc` **[D]**)
+Processos (cada daemon com uid fixo) **[D]**: `init`, `dds`, `inputd`, `appsd`, `installd` (+ filho sem privilégio), `othinstalld`, `notifd`, `systemui`, launcher (app comum, ação `home`), `configuracoes`, `teclado`.
 
-| Peça | Papel |
-|---|---|
-| `init` | sobe os daemons e os reinicia se morrerem |
-| `dds` | compositor e gerente de janelas; não vê a entrada |
-| `inputd` | lê `/dev/input`, entrega eventos ao app por um canal por janela; consulta o `dds` na hora do toque |
-| `appsd` | inicia e encerra apps (uid, grupos, cgroup), decide o primeiro plano, resolve ações, fecha apps por pressão de memória |
-| `installd` | privilegiado; grava o app; um filho sem privilégio lê, descomprime e verifica |
-| `othinstalld` | pequeno, sem privilégio; recebe pedidos de instalação e mostra o popup |
-| `notifd` | notificações e agendamentos |
-| `systemui` | barras, cortina, bloqueio e PIN, recentes |
-| launcher | app comum com a ação `home` |
-| `configuracoes`, `teclado` | apps do sistema |
+**DDS [D]:** `SOCK_SEQPACKET` em `/dev/socket/dds` (modo 0666; defesa é identidade e cotas), uid por `SO_PEERCRED`, cliente nunca escolhe z-order; formato único BGRA pré-multiplicado (o `render.c` e o `DDSClient` precisam migrar de RGBA); buffers criados pelo DDS como `memfd` com selos; 3 buffers por janela; área suja e oclusão; nunca ler o framebuffer; primeiro plano decidido só pelo `appsd`, via canal `dds-ctl`; `BACKGROUND` gera snapshot por cópia e libera os buffers; `FOREGROUND` realoca e mostra o snapshot até o primeiro quadro novo; travamento detectado só depois de evento enviado (sem PING periódico); cursor sempre do sistema (faixa 900); captura de tela só pelo `systemui`, com janelas seguras; uma tela no v1; `SCREEN_CHANGED` reservado.
 
-**Janelas e `dds`** **[D]** salvo nota
-- Modelo do Android (buffers em memória compartilhada, dois por janela, selos do `memfd`), com ideias do iOS: transações atômicas, animação no `dds`, um envio por volta do laço.
-- Uma janela por app. Faixas 100 a 900 conforme o uid do cliente (100 fundo, 200 início, 300 apps, 400 teclado, 500 barras, 600 sobreposições, 700 bloqueio, 800 erros críticos, 900 cursor) **[P]**. Opções `modal`, `escurecer-fundo`, `sem-toque`, `sem-foco`, janela de partida e área útil **[P]**.
-- Protocolo com mensagens inteiras (`SOCK_SEQPACKET`), BGRA pré-multiplicado, socket em `/dev/socket/dds`, `fbdev` atrás de uma camada. Se o `dds` morrer, o `init` o reinicia e o `appsd` fecha os apps e relança o launcher.
-- Correções pendentes: limite de conexões por uid com vagas do sistema, e moldura de popup só do sistema.
+**Canal `dds-ctl` (proposto, 3b) [P]:** mesmo cabeçalho de 8 bytes, tabela própria. `appsd`→DDS: `BACKGROUND`, `FOREGROUND`, `CTL_BEGIN`, `CTL_END` (a troca de apps entra num quadro só). DDS→`appsd`: `UNRESPONSIVE`, `WINDOW_GONE`, `SNAPSHOT_READY`, `WINDOW_NEW`. Só o uid do `appsd`. `FRAME` só para janelas que pediram `REQUEST_FRAME`, a cada tique de `timerfd` na taxa da tela (o núcleo precisa guardar a pendência).
 
-**Ciclo de vida** **[D]**: tudo continua rodando fora da tela. O app recebe `frente`, `fundo` e `fechar` (com motivo) por um canal do `appsd`, com `SIGTERM` de reserva e **5 s** entre pedido e kill. Reservados: `foco`, `memoria-baixa`, `tela-mudou`, `tema-mudou`. **[P]**: fechar por memória (menos usado; nunca o da frente, os do sistema nem `background`), depois congelar; medição com `MemAvailable`, depois PSI.
+**Resto da arquitetura** (ciclo de vida de apps, ações entre apps, launcher, serviços básicos, fora do v1): como no documento de 08/11 e nos docs de manifesto e pacote; nada mudou. Fora do v1: temas/fontes como pacote, dependências, rotação/revogação de chave, permissão "essencial", `[component]`, `*/*`.
 
-**Comunicação entre apps** **[D]**: o app pede ao sistema uma ação com dados; quem atende vem das seções `[action.*]` do manifesto; o `appsd` resolve; com mais de um, lista com "sempre usar este"; só o app na frente pede. Fora do v1: broadcast, serviços entre apps, App Groups.
+## 5. Pacote, manifesto e instalação
 
-**Launcher** **[D]**: app comum em `/system/apps`; grade alfabética e dock de 4 favoritos no v1.
+Ver `docs/manifesto.md`, `docs/formato-app.md`. Pontos-chave **[D]**: manifesto estrito de forma canônica única, chaves em inglês; `.app` com magia `FSOAPPKG`, assinatura obrigatória sobre `"FSA" || SHA-256(cabeçalho||manifesto||índice)`; chave fixada na primeira instalação; `install` transacional com staging, limpeza de sobras e `flock`; `remove` apaga ou `--manter-dados`; `--downgrade` recusado se existir `data/system/pin` (sem verificador de PIN ainda); fora desta versão: popup do `othinstalld`, permissões concedidas, `chown`, encerrar app aberto.
 
-**Serviços básicos** **[D]**: ordem `systemui`, `configuracoes`, `notifd`, `teclado`, bloqueio/PIN. PIN com Argon2 do Monocypher, tentativas limitadas. O PIN só protege a interface (sem criptografia de `/data` por enquanto).
+## 6. Convenções de código
 
-**Fora do v1** **[D]**: temas e fontes como pacote **[P]**, dependências entre pacotes, variantes, endpoints de rede, rotação de chave, revogação, sucessor, receita de build, permissão "essencial", `[component]` no manifesto, curinga `*/*`.
-
-## 5. Manifesto, pacote `.app` e instalação
-
-**Manifesto** (`docs/manifesto.md`, 0.2) **[D]**: texto UTF-8, só `\n`, sem comentários, sem espaços sobrando, uma linha em branco antes de cada `[seção]` e em nenhum outro lugar, máximo 16 KiB. Forma canônica única: o leitor recusa qualquer outra. Chaves em inglês, ordem fixa:
-`format = 1`, `id`, `name`, `version`, `architecture = "aarch64"`, `type = "app"`, `api_min`, `api_target` (>= `api_min`, de 1 a 999999 **[P]**), `category`, `executable`, `icon` (opcional), `license`.
-- `id`: 2+ partes `a-z0-9_` separadas por `.`, cada uma começando por letra, sem `-`, 3 a 64 bytes.
-- `name`: 1 a 32 caracteres, sem controle, sem espaço nas pontas ou duplo, sem `"` nem `\`.
-- `version`: `N.N.N`, sem zero à esquerda, cada número de 0 a 2026810 (32 bits), até 23 bytes.
-- `category`: `games`, `tools`, `media`, `communication`, `productivity`, `other`.
-- `executable` e `icon`: caminho com `a-z0-9.-_/`, sem `/` no começo ou fim, sem `//`, sem `.` ou `..` como parte, até 128 bytes.
-- `license`: lista fechada de 20 valores SPDX (`0BSD`, `AGPL-3.0-only`/`-or-later`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `CC0-1.0`, `GPL-2.0-only`/`-or-later`, `GPL-3.0-only`/`-or-later`, `ISC`, `LGPL-2.1-only`/`-or-later`, `LGPL-3.0-only`/`-or-later`, `MIT`, `MPL-2.0`, `Unlicense`, `proprietary`); obrigatória; um identificador só. Os SPDX foram conferidos de memória **[?]**.
-- Seções (ordem fixa, todas opcionais, nunca vazias, exceto `[action.home]`): `[name]` (`ll-RR = "texto"`, ordem alfabética, até 16 idiomas), `[permission]` (só o nome, ordem canônica: `network`, `files.images`, `files.videos`, `files.audio`, `files.documents`, `files.downloads`, `notifications`, `background`, `files.all`, `install`), `[action.home]` (sem conteúdo), `[action.open]` e `[action.send]` (`types = [...]` em MIME minúsculo, curinga só `grupo/*`, ordem alfabética, sem repetidos nem redundância, até 32 itens de 64 bytes).
-
-**Pacote** (`docs/formato-app.md`, 0.3) **[D]**: `[Cabeçalho 64][Manifesto][Índice][Dados][Assinatura 96][Rodapé 64]`, *little-endian*, sem buracos.
-- Magia `FSOAPPKG` no começo e no fim. Cabeçalho: versão 1, flags 0, tamanho total, offsets e tamanhos, reservado zerado.
-- Índice: cabeçalho de 16 bytes (arquivos, chunks, bloco de nomes), tabela de arquivos (48 bytes cada), tabela de chunks (48 bytes cada, com SHA-256), bloco de nomes. Sem hash do arquivo inteiro.
-- Canônico: entradas ordenadas por bytes, sem repetidos; cada chunk de um arquivo tem 65536 bytes, menos o último; cada chunk é **um quadro zstd** com o tamanho declarado; diretório vazio não pode ser prefixo de outra entrada **[P]**; até 4096 entradas, 65536 chunks, nomes de 256 KiB, pacote de 2 GiB, arquivo de 1 GiB.
-- Assinatura: chave pública Ed25519 (32) + assinatura (64) sobre `"FSA" || SHA-256(cabeçalho || manifesto || índice)` (35 bytes); Ed25519 com SHA-512 (`monocypher-ed25519`). Os dados são cobertos pelos SHA-256 do índice. O formato **sempre** tem assinatura.
-- Ordem de verificação **[D]**: rodapé, cabeçalho e limites → manifesto → índice e canonicidade → conferência cruzada (`executable` é arquivo 0755; `icon`, se existir, é arquivo e diferente do `executable`) → assinatura → só então os chunks (o zstd nunca roda sem assinatura válida). `VerifiedPackage` tem construtor privado.
-- Teto de 16 MiB para o leitor sem privilégio via `setrlimit` (ainda a implementar no `installd`).
-
-**Chave secreta** **[D]**: arquivo de 140 bytes: magia `FSOAKEY\0`, versão 1, memória (KiB), passadas, sal (16), nonce (24), MAC (16), chave cifrada (64). Argon2id (padrão 64 MiB, 3 passadas) + XChaCha20-Poly1305; o MAC cobre os 60 primeiros bytes. Senha de 8 a 1024 bytes, digitada sem eco ou por `--senha-fd`. Formato inválido tem código próprio e é recusado antes do Argon2; senha errada e arquivo corrompido ficam juntos. Modo 0600, nunca sobrescreve. O `keygen` grava também `<arquivo>.pub` (hex de 64 caracteres). Senha esquecida = chave perdida.
-
-**`app pack <pasta> <chave> <saida.app> [--senha-fd N] [--nivel 1-19]`** **[D]**: a pasta tem um arquivo `manifest` na raiz (fora da tabela). Recusa tudo que não for arquivo regular 0644/0755 ou diretório vazio (symlink, hardlink, especiais, setuid, modos estranhos, nomes fora do conjunto), listando todos os problemas e não gravando nada. Nível zstd padrão 9. Saída existente: pergunta "Salvar como saida2.app?" (até 99; só `s` conta); sem terminal ou com `--senha-fd`, recusa e informa o nome livre. Grava num temporário `.saida.tmp-<pid>`, verifica (`verify_package` + leitura de todos os chunks), reserva o nome com `renameat2(RENAME_NOREPLACE)`. Ctrl+C apaga o temporário. O resultado é reprodutível.
-
-**`app verify <arquivo.app> [--full] [--chave-publica <hex64>]`**: sem `--full` só confere a assinatura e avisa que os chunks não foram lidos; códigos de saída 0, 1 e 2. Falha mostra "Pacote inválido" com região, índice, código e detalhe (e a linha do manifesto); a tela final terá o botão "Mais informações" **[D]**.
-
-**Instalação** (`install`, `list`, `remove`, com `--root <pasta>`; padrão `/`) **[D]**:
-- Modelo transacional do iOS, sem `journal` no v1: limpeza de sobras → `verify_package` → decisão (chave, versão) → extração em `data/system/staging/<pid>-<n>/` → releitura (tipo, tamanho, modo, SHA-256 dos chunks) → reserva do uid → mover para `apps/<id>/<versão>/` → gravar o registro (**ponto em que o app passa a existir**) → trocar o link relativo `current` → apagar a versão antiga. A limpeza (no início de `install` e `list`) apaga o staging e tudo em `apps/<id>/` que o registro não aponta, e conserta o `current`. Uma instalação por vez, com `flock` em `data/system/lock`.
-- Registro: `data/system/packages/<id>` (um arquivo por app: `format = 1`, `uid`, `version`, `key`, `state = "installed"|"removed"`), `data/system/next-uid` (só sobe). uids de 10000 a 19999, nunca reutilizados. Isso substitui o arquivo `keys` separado do desenho antigo.
-- Chave fixada na primeira instalação; outra chave é sempre recusada. Mesma versão: recusa. Versão menor: só com `--downgrade`, e se existir `data/system/pin` o downgrade é **recusado** até haver verificador de PIN (vale também para o root).
-- `remove <id>`: apaga app e dados, libera o id (chave esquecida, uid não reutilizado); pede confirmação com terminal, ou `--sim`. `--manter-dados`: marca `removed`, mantém `data/<id>`; reinstalar exige a mesma chave e devolve o mesmo uid.
-- Ainda fora desta versão: popup do `othinstalld`, permissões concedidas, `chown` para o uid do app, encerrar o app aberto, `grants`, `orfaos`.
-- Pastas: `/apps/<id>/<versão>/` e `current`, dados em `/data/<id>`; `/apps` com modo 711; partição `userdata` separada, precisa de `mke2fs -O quota` **[D]**. Grupos fixos: imagens 20001, vídeos 20002, áudio 20003, documentos 20004, downloads 20005, todos 20006.
-- Permissões (concedidas na instalação, tela estilo Jelly Bean com interruptor por permissão) **[D]**: normais `network`, `files.images`, `.videos`, `.audio`, `.documents`, `.downloads`, `notifications`, `background` (obriga notificação fixa); especiais `files.all` e `install` (desligadas por padrão; espera, digitar o nome do app, PIN se houver, lembrete semanal). `network` só vale de verdade com o app sem a permissão num *namespace* de rede vazio **[P]**.
-- Apps de sistema ficam em `/system/apps`, sem passar pelo instalador.
-
-## 6. Convenções de código (`sdk/app/`)
-
-- **C++17 enxuto**: sem exceções, sem RTTI, sem `iostream` **[D]**. Erros: o `Resultado<T>` decidido **não foi criado**; no lugar usei `bool` + struct de erro (`ParseError`, `PackageError`, `InstallResult`...) **[P]**.
-- Identificadores em inglês; comentários e mensagens ao usuário em português **[D]**. Primeira linha dos arquivos: `// SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD` **[D]**.
-- Pastas: `lib/`, `tool/`, `tests/`, `third_party/`; saída em `build/` (Debian) e `build-termux/` (ambos no `.gitignore`).
-- Makefile: `-Wall -Wextra -Werror` só no código próprio; terceiros sem `-Werror` e com `ZSTD_DISABLE_ASM`; zstd de descompressão no leitor e de compressão só no `pack` e nos testes. `CXX ?=`, `CC ?=`, `BUILD`, `CXXFLAGS_EXTRA` e `APP_LDFLAGS` podem ser sobrescritos; usa `.RECIPEPREFIX = >` (sem TAB). O `-static`/`-static-pie` previsto **não** é usado (o `app` nativo vem do `clang` do Termux).
-- Regra que aprendi: **checar o retorno de todo `snprintf`** (o `-Werror=format-truncation` do gcc barra o contrário) e usar `(void)` nos retornos ignorados.
-- Testes de resposta conhecida e de ponta a ponta via `make test` **[D]**. Convenção dos testes: sinais de funções do Monocypher confirmados na prática (`crypto_ed25519_check` e `crypto_aead_unlock` devolvem 0 em sucesso).
-- Licença do projeto: ainda não escolhida. O Root citou GPL v2 com licença dupla para fabricantes **[?]**; o perfil dele registra FOSS-Studio sob GPL v2.
+- C++17 enxuto, sem exceções nem RTTI **[D]**; erros por `bool` mais struct, não `Resultado<T>` **[P]**.
+- Identificadores em inglês; comentários e mensagens ao usuário em português **[D]**. Primeira linha: `// SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD` **[D]**.
+- `-Wall -Wextra -Werror` só no código próprio; checar o retorno de todo `snprintf`; `(void)` em retornos ignorados.
+- Scripts de patch com `assert` em cada troca. Commit só depois de `make test` passar.
+- Licença do projeto: não escolhida (GPL v2 com licença dupla foi citada **[?]**).
 
 ## 7. Roteiro
 
-**Feito:** passo 1 (Makefile), 2 (terceiros), 3 (SHA-256), 4 (manifesto), 5 (pacote: estrutura, índice, verificação, chunks), 6 (`keygen`, `pack`, `verify`, com chave cifrada por senha), 7 (`install`, `list`, `remove`).
-
-**Próximo, sem ordem decidida:**
-2. `installd` privilegiado com filho sem privilégio (`setrlimit` de 16 MiB), `othinstalld` (popup), `chown` e permissões concedidas.
-3. `userdata.img` com quota.
-4. Verificador de PIN (para o `--downgrade`).
-5. `appsd`; mudanças do `dds` (protocolo de janelas); `inputd`; launcher e `systemui`; serviços restantes. O `dds_test` e o teste de fumaça seguem adiados.
-
-**Cedric (Moto G5)** e o hardware próprio: outro kernel, só depois de haver launcher decente.
+1. **Fatia 3b do DDS:** `dds-ctl`, estado de `REQUEST_FRAME` no núcleo, `timerfd`, `WINDOW_NEW`. Aguardam as quatro respostas do Root (mensagens e números do canal, transação de controle, uid do `appsd`, `FRAME` só para quem pediu).
+2. **Fatia 4:** composição (back buffer em RAM, área suja, oclusão, NEON), saída `fbdev`, snapshots reais, fence.
+3. **Adaptar o framework:** `render.c` para BGRA pré-multiplicado (3 pontos: mistura de retângulos, de glifos, carregador de PNG), `DDSClient`/`Window.hpp:54`/`Canvas.hpp`; trocar o `dds.c` antigo e testar no QEMU.
+4. `appsd`, `inputd`, `installd` (com `setrlimit` de 16 MiB), `othinstalld`, `userdata.img` com quota, verificador de PIN, launcher e `systemui`.
+5. Limpezas: tirar `build/*.o` do git, excluir `docs` e `logs` do rootfs, rodar ASan e `RUN_HARDLINK=1` no notebook.
+6. Hardware próprio (Moto G5, Radxa) só depois de launcher decente.
 
 ## 8. Em aberto
 
-- Licença do projeto.
-- Textos das permissões na tela; códigos de erro finais da ferramenta `app` (hoje: 0 ok, 1 falha, 2 uso errado).
-- Ações padrão do sistema além de `home`, `open` e `send`, e o formato da mensagem de ação.
-- Se `background` terá tipos declarados.
-- Detalhes do protocolo de janelas e do evento de entrada.
-- Folga de 1024 bytes no tamanho comprimido de um chunk (palpite meu **[?]**); conferir quando houver dados reais.
-- Hardware (Moto G5 → Radxa CM3 → SoM próprio, tela Waveshare 5-DSI-TOUCH-B): registrado em outro lugar.
-- Tudo sobre como Android e iOS fazem veio de memória do Claude **[?]**; URLs e versões de bibliotecas também.
+- Licença do projeto; textos das permissões; ações padrão além de `home`, `open`, `send`; `background` com tipos.
+- Mapa uid→faixa de empilhamento e `/etc/dds-bands`; lista de uids de sistema.
+- Taxa real de atualização do fbdev (aparelho e QEMU); vsync real depende do driver **[?]**.
+- Cursor: quem desenha.
+- Tudo sobre como Android e iOS fazem veio de memória do Claude **[?]**.
 
 ## Como retomar
 
-1. `cd ~/os-audit/os && git status --short && git log --oneline | head -5`.
-2. Rodar a suíte no Debian (comando na seção 2) e conferir `rc=0`, sem `FALHOU`.
-3. Rodar o binário nativo: `cd sdk/app`, compilar com `clang` e testar os quatro scripts em `tests/e2e_*.sh`.
-4. No notebook, rodar `RUN_HARDLINK=1 make test` para cobrir o caso de hardlink.
-5. Seguir o roteiro da seção 7, uma decisão por vez, perguntando antes de escrever código.
+1. `cd ~/os-audit/os && git status --short && git log --oneline | head -8`.
+2. Rodar `make test` em `sdk/app` e em `system/dds` (comando na seção 2); esperar `rc=0` e nenhum `FALHOU`.
+3. Binário nativo: compilar `sdk/app` com `clang` e rodar os quatro `e2e_*.sh`.
+4. No notebook: `RUN_HARDLINK=1 make test` em `sdk/app` e `make test SAN=-fsanitize=address,undefined BUILD=build-san` em `system/dds`.
+5. Pedir ao Root as quatro respostas da 3b e seguir o roteiro, uma decisão por vez.
