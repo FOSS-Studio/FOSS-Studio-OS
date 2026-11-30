@@ -328,8 +328,11 @@ int main() {
 
     // ---- socket de escuta com SO_PEERCRED ----
     {
-        char dir[] = "/tmp/ddssrvXXXXXX";
-        if (!mkdtemp(dir)) { printf("mkdtemp falhou\n"); return 1; }
+        // TMPDIR: o /tmp do Termux nao e gravavel.
+        const char* tmp = getenv("TMPDIR");
+        char dir[96];
+        snprintf(dir, sizeof dir, "%s/ddssrvXXXXXX", tmp && *tmp ? tmp : "/tmp");
+        if (!mkdtemp(dir)) { printf("mkdtemp falhou em %s (defina TMPDIR para uma pasta gravavel)\n", dir); return 1; }
         char path[128];
         snprintf(path, sizeof path, "%s/dds.sock", dir);
         SRV.set_uid_fn(peercred_uid, nullptr);

@@ -804,8 +804,11 @@ static void test_real_socket() {
         printf("   socket real pulado: uid %u nao e de sistema (listen_ctl exige uid de sistema)\n", unsigned(getuid()));
         return;
     }
-    char dir[] = "/tmp/ddsctlXXXXXX";
-    if (!mkdtemp(dir)) { printf("mkdtemp falhou\n"); exit(1); }
+    // TMPDIR: o /tmp do Termux nao e gravavel.
+    const char* tmp = getenv("TMPDIR");
+    char dir[96];
+    snprintf(dir, sizeof dir, "%s/ddsctlXXXXXX", tmp && *tmp ? tmp : "/tmp");
+    if (!mkdtemp(dir)) { printf("mkdtemp falhou em %s (defina TMPDIR para uma pasta gravavel)\n", dir); exit(1); }
     char path[128];
     snprintf(path, sizeof path, "%s/ctl.sock", dir);
     SRV.set_uid_fn(peercred_uid, nullptr);
