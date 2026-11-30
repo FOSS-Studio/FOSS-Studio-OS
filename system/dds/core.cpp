@@ -58,7 +58,7 @@ uint32_t core_rule_type(size_t i) { return kRules[i].type; }
 bool core_has_rule(uint32_t type) { return find_rule(type) != nullptr; }
 
 Core::Core(const CoreConfig& cfg, BufferAllocator* alloc)
-    : cfg_(cfg), alloc_(alloc), nconns_(0), next_win_(1), next_group_(1), nq_(0), overflow_(false) {
+    : cfg_(cfg), alloc_(alloc), nconns_(0), next_win_(1), next_group_(1), frame_seq_(0), nq_(0), overflow_(false) {
     uidq_ = cfg.uid_quota ? cfg.uid_quota : kDefaultUidQuota;
     globq_ = cfg.global_quota ? cfg.global_quota : kDefaultGlobalQuota;
     memset(slots_, 0, sizeof slots_);
@@ -355,6 +355,7 @@ bool Core::on_background(uint32_t id) {
     Win& w = wins_[wi];
     if (w.wstate != kWinLive) return false;
     w.dl_on = false;
+    w.frame_req = false;  // janela no fundo nao recebe FRAME
     if (w.shown >= 0 && w.snap == 0 && fits(w.uid, w.buf_bytes, 0)) {
         const uint64_t h = alloc_->alloc(w.buf_bytes);
         if (h != 0) {
@@ -385,6 +386,9 @@ bool Core::on_snapshot_done(uint32_t id, uint64_t now) {
     drop_buffers(w);
     w.wstate = kWinReclaimed;
     send_reclaimed(w);
+    Action ready = blank(ActionKind::SnapshotReady, w.client, w.uid);
+    ready.win = w.id;
+    push(ready);
     if (w.fg_pending) {
         w.fg_pending = false;
         foreground_locked(wi, now);
@@ -425,6 +429,7 @@ bool Core::foreground_locked(int wi, uint64_t now) {
     w.pending = -1;
     w.shown = -1;
     w.wstate = kWinLive;
+    w.frame_req = false;
     w.dl_on = true;  // o app tem 5 s para dar COMMIT da geracao nova
     w.dl_start = now;
     w.dl_warned = false;
@@ -432,7 +437,7 @@ bool Core::foreground_locked(int wi, uint64_t now) {
     return true;
 }
 
-bool Core::on_frame(uint32_t id, uint32_t seq, uint64_t target_ns, uint64_t now) {
+bool Core::on_frame(uint32_t id, uint32_t seq, uint64_t target_ns, uint64_t /*now*/) {
     const int wi = find_by_id(id);
     if (wi < 0) return false;
     Win& w = wins_[wi];
@@ -444,12 +449,35 @@ bool Core::on_frame(uint32_t id, uint32_t seq, uint64_t target_ns, uint64_t now)
     a.msg.v[1] = seq;
     a.msg.v[2] = int64_t(target_ns & uint64_t(INT64_MAX));
     push(a);
-    if (!w.dl_on) {  // o segundo FRAME sem resposta nao reinicia o prazo
-        w.dl_on = true;
-        w.dl_start = now;
-        w.dl_warned = false;
+    return true;  // sem prazo: app sem nada novo para desenhar nao responde ao FRAME
+}
+
+uint32_t Core::on_vsync(uint64_t target_ns, uint64_t now) {
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < kMaxWindows; i++) {
+        Win& w = wins_[i];
+        if (!w.used || !w.frame_req) continue;
+        w.frame_req = false;  // o pedido vale por um quadro; para animar o app pede de novo
+        if (on_frame(w.id, ++frame_seq_, target_ns, now)) n++;
     }
-    return true;
+    return n;
+}
+
+bool Core::needs_tick() const {
+    for (const Win& w : wins_)
+        if (w.used && (w.dl_on || w.frame_req)) return true;
+    return false;
+}
+
+uint32_t Core::list_windows(uint32_t ids[], uint32_t uids[], uint32_t cap) const {
+    uint32_t n = 0;
+    for (const Win& w : wins_) {
+        if (!w.used || n >= cap) continue;
+        ids[n] = w.id;
+        uids[n] = w.uid;
+        n++;
+    }
+    return n;
 }
 
 void Core::on_tick(uint64_t now) {
@@ -626,7 +654,9 @@ void Core::on_message(int c, const Msg& m, uint64_t now) {
         return;
     }
     case kMsgRequestFrame: {
-        if (find_win(c, uint32_t(m.v[0])) < 0) return fail(c, kErrNotYours);
+        const int wi = find_win(c, uint32_t(m.v[0]));
+        if (wi < 0) return fail(c, kErrNotYours);
+        if (wins_[wi].wstate == kWinLive) wins_[wi].frame_req = true;  // recolhida: sem buffers, ignora
         return apply(c, m, 0);
     }
     case kMsgCommit:
@@ -703,6 +733,7 @@ bool Core::check_invariants() const {
         if (w.stride < 4 * w.w || w.stride % 64 != 0) return false;
         if (w.wstate > kWinReclaimed) return false;
         if (w.fg_pending && w.wstate != kWinReclaiming) return false;
+        if (w.frame_req && w.wstate != kWinLive) return false;
         if (w.snap != 0 && w.snap_bytes == 0) return false;
         if (w.wstate == kWinReclaiming && (w.snap == 0 || w.shown < 0)) return false;
         if (w.pending < -1 || w.pending >= int(kBuffers) || w.shown < -1 || w.shown >= int(kBuffers))

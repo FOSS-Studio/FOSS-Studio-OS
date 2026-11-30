@@ -1,4 +1,4 @@
-# Protocolo do DDS, rascunho 0.6
+# Protocolo do DDS, rascunho 0.7
 
 Compositor e gerente de janelas. Recebe buffers de apps, empilha por papel
 (uid) e compõe na tela. Não vê a entrada (toque e teclado são do inputd).
@@ -96,7 +96,7 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
 - Só o sistema desenha acima de apps. A moldura de popup é sempre do sistema.
 - Dentro da faixa 300, só a janela do app em primeiro plano é visível. Quem diz
   qual é o primeiro plano é sempre o appsd (o DDS nunca decide sozinho) [D], por um canal de controle (socket
-  `/dev/socket/dds-ctl`, só o uid do appsd; comandos e eventos: a definir) [P].
+  `/dev/socket/dds-ctl`, só o uid do appsd; formato em "Canal de controle (revisão 0.7)") [D].
 - Janelas de bloqueio e PIN não podem ser cobertas por apps nem capturadas [P].
 
 ## Composição e desempenho [P]
@@ -208,15 +208,16 @@ Quem decide é o sistema, não o app.
 - Saem RELEASE_UNUSED (13), PONG (11) e PING (105). Entra BUFFERS_RECLAIMED
   (109, DDS para app; corpo: id_da_janela).
 - O appsd manda ao DDS, pelo canal `/dev/socket/dds-ctl`, BACKGROUND(janela) ou
-  FOREGROUND(janela). O formato do canal fica para a fatia 3.
+  FOREGROUND(janela). O formato do canal está em "Canal de controle (revisão 0.7)".
 - BACKGROUND: o DDS guarda o último quadro exibido num snapshot de 1 buffer,
   libera os 3 buffers do app e envia BUFFERS_RECLAIMED. O app não precisa
   cooperar para a memória cair. Commit de janela recolhida é ignorado.
 - FOREGROUND: o DDS realoca os 3 buffers, sobe a geração, envia WINDOW_BUFFERS e
   mostra o snapshot até o primeiro quadro novo.
-- Travamento: depois de FOREGROUND ou de um REQUEST_FRAME, o app tem 5 s para
-  responder (COMMIT da geração nova). Sem resposta, o DDS avisa o appsd; após
-  15 s, desconecta. App ocioso não é incomodado.
+- Travamento: depois de FOREGROUND, o app tem 5 s para responder (COMMIT da
+  geração nova). Sem resposta, o DDS avisa o appsd; após 15 s, desconecta. App
+  ocioso não é incomodado. (Revisão 0.7: FRAME e REQUEST_FRAME não ligam prazo;
+  ver "Canal de controle".)
 - Cota de memória [P: números sem medir]: 48 MB por uid e 256 MB no total, em
   bytes de buffers vivos mais snapshots. Estouro: ERROR 7. TRIM (108) continua
   como aviso de pressão.
@@ -232,14 +233,64 @@ Quem decide é o sistema, não o app.
   o snapshot, libera os 3 buffers na hora, sem snapshot.
 - Cota do RESIZE: conta o estado depois da troca (buffers novos mais o exibido
   aposentado), não o pico físico.
-- Prazo de resposta: começa no FOREGROUND ou no FRAME enviado, e só um COMMIT da
-  geração atual o zera. Segundo FRAME não reinicia. Aos 5 s o appsd é avisado;
-  aos 15 s o DDS fecha a conexão sem ERROR. O FRAME é enviado pelo agendador de
-  vsync (Core::on_frame).
+- Prazo de resposta (substituído na 0.7: o FRAME deixou de ligar o prazo):
+  começa no FOREGROUND, e só um COMMIT da geração atual o zera. Aos 5 s o appsd
+  é avisado; aos 15 s o DDS fecha a conexão sem ERROR.
+
+## Canal de controle (revisão 0.7)
+
+Socket `SOCK_SEQPACKET` `/dev/socket/dds-ctl`, mesmo cabeçalho de 8 bytes, tabela
+própria (os números repetem os do canal dos apps; um tipo no canal errado cai em
+BadLength ou BadField). Nenhuma mensagem leva fd. Constantes em `msg.h` (CtlType),
+tabela em `msg.cpp`, lógica em `ctl.cpp`, socket em `server.cpp`.
+
+Mensagens [D, lista aceita pelo Root]:
+- appsd para DDS: BACKGROUND (1), FOREGROUND (2), CTL_BEGIN (3), CTL_END (4).
+  BACKGROUND e FOREGROUND levam id_da_janela; BEGIN e END não têm corpo.
+- DDS para appsd: UNRESPONSIVE (101), WINDOW_GONE (102), SNAPSHOT_READY (103),
+  todas com id_da_janela, e WINDOW_NEW (104) com id_da_janela e uid (0 a 19999).
+- O id_da_janela é único no DDS inteiro, então basta nos comandos.
+
+Conexão [P]:
+- Só o uid configurado do appsd (padrão 1001, palpite: ainda não há lista de uids
+  de sistema; o uid configurado deve ser de sistema, abaixo de 10000). Conferido
+  por SO_PEERCRED. Outro uid é recusado sem resposta. Uma conexão por vez; a
+  segunda é recusada e a primeira segue. O socket tem modo 0666, como o dos apps;
+  a defesa é a identidade.
+- Ao conectar, o appsd recebe um WINDOW_NEW por janela existente, sem perguntar
+  (serve para o appsd que reinicia).
+- Violação (mensagem inválida, fd anexado, datagrama vazio, tipo que não é
+  comando) derruba só o canal de controle, sem resposta; os apps não são
+  afetados e o appsd reconecta. Canal que não lê (fila cheia) também cai.
+
+Transação [P]:
+- Fora de transação o comando roda na hora. Entre CTL_BEGIN e CTL_END os comandos
+  ficam retidos, até 16, e no CTL_END rodam todos, na ordem, antes de o servidor
+  voltar ao laço (nenhuma apresentação no meio), para a troca de apps cair num
+  quadro só. BEGIN aninhado, END sem BEGIN e o 17o comando são violação; nada da
+  transação em curso é executado. Janela que não existe mais é ignorada.
+- Aberto: não há prazo para o CTL_END; transação esquecida só retém comandos.
+
+FRAME [P]:
+- O núcleo guarda a pendência de REQUEST_FRAME (só em janela viva; em janela
+  recolhida o pedido é ignorado, e BACKGROUND e FOREGROUND a limpam). A cada
+  tique do temporizador (timerfd na taxa da tela, Core::on_vsync) sai um FRAME
+  para cada janela viva com pedido pendente, e o pedido vale por um quadro: para
+  animar, o app pede de novo. Seq cresce a cada FRAME enviado.
+- O temporizador só fica armado enquanto há pedido pendente ou prazo correndo
+  (Core::needs_tick); sem isso nenhum tique acorda o aparelho.
+- FRAME não liga prazo de resposta: app sem nada novo para desenhar não responde
+  e não pode ser punido. O prazo (5 s aviso, 15 s desconexão) vale só depois de
+  FOREGROUND. Consequência: até existir detecção pela entrada (inputd manda
+  evento que ninguém consome), um app em primeiro plano que trava depois do
+  primeiro quadro não é detectado.
+- SNAPSHOT_READY sai quando Core::on_snapshot_done termina a cópia (a cópia em
+  si é da fatia 4).
 
 ## Em aberto
 
-- Formato do canal de controle com o appsd.
+- Detecção de app em primeiro plano travado, pela entrada (inputd).
+- Prazo para o CTL_END e lista de uids de sistema (uid do appsd).
 - Curvas de animação além das duas, e animação da janela de partida.
 - Mapeamento exato uid → faixa e onde mora /etc/dds-bands.
 - Cursor: quem desenha, e se entra neste protocolo.

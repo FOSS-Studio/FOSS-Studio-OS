@@ -1,12 +1,12 @@
 # FOSS Studio OS — estado do projeto e guia para continuar
 
-Atualizado em 27/11/2026 (versões anteriores: 08/11 e 19/11), no fim de uma conversa longa entre o Root (dono do projeto) e o Claude.
+Atualizado em 30/11/2026 (versões anteriores: 08/11, 19/11 e 27/11), no fim de uma conversa longa entre o Root (dono do projeto) e o Claude. A fatia 3b do DDS foi feita em 30/11 por uma segunda sessão (ver o roteiro e `docs/protocolo-dds.md` 0.7); o resto do texto ainda descreve 27/11.
 Este é o documento de devolução do handoff de 08/11: diz de onde parou e mostra o trabalho feito.
 Serve para outra IA ou pessoa assumir sem a conversa original.
 
 Marcas: **[D]** decidido pelo Root · **[P]** proposta minha, sem confirmação clara · **[?]** não conferido (memória do Claude ou pesquisa sem teste) · **[F]** feito e visto funcionando.
 
-Documentos que acompanham: `docs/manifesto.md` (0.2), `docs/formato-app.md` (0.3), `docs/protocolo-dds.md` (0.6), `docs/constituição.md` (só o começo).
+Documentos que acompanham: `docs/manifesto.md` (0.2), `docs/formato-app.md` (0.3), `docs/protocolo-dds.md` (0.7), `docs/constituição.md` (só o começo).
 
 ---
 
@@ -50,7 +50,7 @@ Documentos que acompanham: `docs/manifesto.md` (0.2), `docs/formato-app.md` (0.3
 - `memfd_alloc` e `server`: alocador `memfd` com selos SHRINK|GROW|SEAL, `epoll`, `SOCK_SEQPACKET`, `SO_PEERCRED`, `SCM_RIGHTS` com contagem exata, fila de saída limitada (cliente lento é desconectado). Teste com 16536 mensagens válidas sem derrubar ninguém e sem vazar fds.
 - Commits: `0b7f6a1` (3a), `07e35a5` (2b2).
 
-**Não existe ainda:** canal `dds-ctl` e temporizador (3b), composição e saída `fbdev` (4), adaptação do framework ao protocolo novo, `appsd`, `inputd`, `installd`, `othinstalld`, `notifd`, `systemui`, launcher, `userdata.img`, verificador de PIN, `dds_test` contra o `dds.c` antigo (nunca criado; o `dds.c` antigo será substituído).
+**Não existe ainda:** composição e saída `fbdev` (4), adaptação do framework ao protocolo novo, `appsd`, `inputd`, `installd`, `othinstalld`, `notifd`, `systemui`, launcher, `userdata.img`, verificador de PIN, `dds_test` contra o `dds.c` antigo (nunca criado; o `dds.c` antigo será substituído).
 
 **Dívidas e problemas conhecidos**
 - Commit `3c7dda6` com testes falhando no histórico (corrigido depois).
@@ -69,7 +69,7 @@ Processos (cada daemon com uid fixo) **[D]**: `init`, `dds`, `inputd`, `appsd`, 
 
 **DDS [D]:** `SOCK_SEQPACKET` em `/dev/socket/dds` (modo 0666; defesa é identidade e cotas), uid por `SO_PEERCRED`, cliente nunca escolhe z-order; formato único BGRA pré-multiplicado (o `render.c` e o `DDSClient` precisam migrar de RGBA); buffers criados pelo DDS como `memfd` com selos; 3 buffers por janela; área suja e oclusão; nunca ler o framebuffer; primeiro plano decidido só pelo `appsd`, via canal `dds-ctl`; `BACKGROUND` gera snapshot por cópia e libera os buffers; `FOREGROUND` realoca e mostra o snapshot até o primeiro quadro novo; travamento detectado só depois de evento enviado (sem PING periódico); cursor sempre do sistema (faixa 900); captura de tela só pelo `systemui`, com janelas seguras; uma tela no v1; `SCREEN_CHANGED` reservado.
 
-**Canal `dds-ctl` (proposto, 3b) [P]:** mesmo cabeçalho de 8 bytes, tabela própria. `appsd`→DDS: `BACKGROUND`, `FOREGROUND`, `CTL_BEGIN`, `CTL_END` (a troca de apps entra num quadro só). DDS→`appsd`: `UNRESPONSIVE`, `WINDOW_GONE`, `SNAPSHOT_READY`, `WINDOW_NEW`. Só o uid do `appsd`. `FRAME` só para janelas que pediram `REQUEST_FRAME`, a cada tique de `timerfd` na taxa da tela (o núcleo precisa guardar a pendência).
+**Canal `dds-ctl` (3b, feito em 30/11; ver protocolo 0.7) [F]:** lista de mensagens aceita pelo Root [D]; o resto, aceito de forma geral ("faça toda essa parte") [P]. mesmo cabeçalho de 8 bytes, tabela própria. `appsd`→DDS: `BACKGROUND`, `FOREGROUND`, `CTL_BEGIN`, `CTL_END` (a troca de apps entra num quadro só). DDS→`appsd`: `UNRESPONSIVE`, `WINDOW_GONE`, `SNAPSHOT_READY`, `WINDOW_NEW`. Só o uid do `appsd`. `FRAME` só para janelas que pediram `REQUEST_FRAME`, a cada tique de `timerfd` na taxa da tela (o núcleo precisa guardar a pendência).
 
 **Resto da arquitetura** (ciclo de vida de apps, ações entre apps, launcher, serviços básicos, fora do v1): como no documento de 08/11 e nos docs de manifesto e pacote; nada mudou. Fora do v1: temas/fontes como pacote, dependências, rotação/revogação de chave, permissão "essencial", `[component]`, `*/*`.
 
@@ -87,7 +87,7 @@ Ver `docs/manifesto.md`, `docs/formato-app.md`. Pontos-chave **[D]**: manifesto 
 
 ## 7. Roteiro
 
-1. **Fatia 3b do DDS:** `dds-ctl`, estado de `REQUEST_FRAME` no núcleo, `timerfd`, `WINDOW_NEW`. Aguardam as quatro respostas do Root (mensagens e números do canal, transação de controle, uid do `appsd`, `FRAME` só para quem pediu).
+1. **Fatia 3b do DDS: feita** (`ctl.*`, `Core::on_vsync`, `timerfd` no `Server`; 6 suítes, também com UBSan e ASan). Mudança de comportamento: FRAME não liga mais o prazo de resposta, só o FOREGROUND. Pendente de confirmação do Root, por serem [P]: uid do `appsd` (1001, palpite), limite de 16 comandos por transação, prazo só depois do FOREGROUND.
 2. **Fatia 4:** composição (back buffer em RAM, área suja, oclusão, NEON), saída `fbdev`, snapshots reais, fence.
 3. **Adaptar o framework:** `render.c` para BGRA pré-multiplicado (3 pontos: mistura de retângulos, de glifos, carregador de PNG), `DDSClient`/`Window.hpp:54`/`Canvas.hpp`; trocar o `dds.c` antigo e testar no QEMU.
 4. `appsd`, `inputd`, `installd` (com `setrlimit` de 16 MiB), `othinstalld`, `userdata.img` com quota, verificador de PIN, launcher e `systemui`.
@@ -100,7 +100,8 @@ Ver `docs/manifesto.md`, `docs/formato-app.md`. Pontos-chave **[D]**: manifesto 
 - Mapa uid→faixa de empilhamento e `/etc/dds-bands`; lista de uids de sistema.
 - Taxa real de atualização do fbdev (aparelho e QEMU); vsync real depende do driver **[?]**.
 - Cursor: quem desenha.
-- Tudo sobre como Android e iOS fazem veio de memória do Claude **[?]**.
+- Tudo sobre como Android e iOS fazem veio de memória do Claude **[?]**; exceção conferida em 30/11: o watchdog e o snapshot do iOS (documentação da Apple, páginas "Addressing watchdog terminations" e "Preparing your UI to run in the background").
+- Detecção de app em primeiro plano travado, pela entrada (`inputd`); prazo para o `CTL_END`.
 
 ## Como retomar
 
@@ -108,4 +109,4 @@ Ver `docs/manifesto.md`, `docs/formato-app.md`. Pontos-chave **[D]**: manifesto 
 2. Rodar `make test` em `sdk/app` e em `system/dds` (comando na seção 2); esperar `rc=0` e nenhum `FALHOU`.
 3. Binário nativo: compilar `sdk/app` com `clang` e rodar os quatro `e2e_*.sh`.
 4. No notebook: `RUN_HARDLINK=1 make test` em `sdk/app` e `make test SAN=-fsanitize=address,undefined BUILD=build-san` em `system/dds`.
-5. Pedir ao Root as quatro respostas da 3b e seguir o roteiro, uma decisão por vez.
+5. Confirmar com o Root as decisões [P] da 3b (seção 7, item 1) e seguir com a fatia 4, uma decisão por vez.

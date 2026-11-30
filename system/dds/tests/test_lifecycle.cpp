@@ -162,7 +162,9 @@ int main() {
         check("commit-ignorado-na-copia", NA == 0 && C.state(a) == CState::Active);
         check("present-ignorado-na-copia", !present(w));
         check("bg-duas-vezes", !bg(w));
-        check("copia-termina", done(w) && cnt_send(kMsgBuffersReclaimed) == 1 && NA == 1);
+        check("copia-termina", done(w) && cnt_send(kMsgBuffersReclaimed) == 1 &&
+                                   nk(ActionKind::SnapshotReady) == 1 && findk(ActionKind::SnapshotReady)->win == w &&
+                                   NA == 2);
         check("so-o-snapshot-fica", AL.live() == 1 && C.wstate_of(w) == kWinReclaimed && C.uid_mem(10000) == B && good());
         check("done-de-novo", !done(w));
         // volta ao primeiro plano
@@ -186,8 +188,9 @@ int main() {
         const uint32_t w = shown_win(a);
         bg(w);
         check("fg-durante-copia", fg(w) && NA == 0 && C.wstate_of(w) == kWinReclaiming);
-        check("copia-termina-e-restaura", done(w) && NA == 2 && A[0].msg.type == kMsgBuffersReclaimed &&
-                                              A[1].msg.type == kMsgWindowBuffers && A[1].msg.v[1] == 1 &&
+        check("copia-termina-e-restaura", done(w) && NA == 3 && A[0].msg.type == kMsgBuffersReclaimed &&
+                                              A[1].kind == ActionKind::SnapshotReady &&
+                                              A[2].msg.type == kMsgWindowBuffers && A[2].msg.v[1] == 1 &&
                                               sends_valid() && C.wstate_of(w) == kWinLive && AL.live() == 4 && good());
     }
 
@@ -302,6 +305,8 @@ int main() {
     }
 
     // ---- prazo de resposta ----
+    // O prazo so vale depois de FOREGROUND (o app e obrigado a desenhar a geracao nova).
+    // FRAME nao liga prazo: app sem nada novo para mostrar nao responde a ele.
     reset();
     {
         const int a = active(10000);
@@ -309,6 +314,18 @@ int main() {
         check("frame-enviado", frame(w, 7, 16666666, 0) && cnt_send(kMsgFrame) == 1 && sends_valid() &&
                                    sendof(kMsgFrame)->msg.v[0] == w && sendof(kMsgFrame)->msg.v[1] == 7 &&
                                    sendof(kMsgFrame)->msg.v[2] == 16666666);
+        frame(w, 8, 0, 4 * SEC);
+        tick(100 * SEC);
+        check("frame-nao-liga-prazo", NA == 0 && !closing(a) && !C.needs_tick());
+    }
+    reset();
+    {
+        const int a = active(10000);
+        const uint32_t w = mkwin(a);
+        bg(w);
+        T = 0;
+        fg(w);
+        check("fg-liga-o-prazo", C.needs_tick());
         tick(4 * SEC + 900000000ULL);
         check("antes-de-5s", NA == 0);
         tick(5 * SEC);
@@ -326,20 +343,13 @@ int main() {
     {
         const int a = active(10000);
         const uint32_t w = mkwin(a);
-        frame(w, 1, 0, 0);
+        bg(w);
+        T = 0;
+        fg(w);
         T = 3 * SEC;
-        snd(a, cm(w, 0, 0));
+        snd(a, cm(w, 1, 0));
         tick(100 * SEC);
-        check("commit-zera-o-prazo", NA == 0 && !closing(a));
-    }
-    reset();
-    {
-        const int a = active(10000);
-        const uint32_t w = mkwin(a);
-        frame(w, 1, 0, 0);
-        frame(w, 2, 0, 4 * SEC);
-        tick(5 * SEC);
-        check("segundo-frame-nao-reinicia", nk(ActionKind::Unresponsive) == 1);
+        check("commit-zera-o-prazo", NA == 0 && !closing(a) && !C.needs_tick());
     }
     reset();
     {
@@ -363,10 +373,13 @@ int main() {
     {
         const int a = active(10000), b = active(10001);
         const uint32_t wa = mkwin(a), wb = mkwin(b);
-        frame(wa, 1, 0, 0);
-        frame(wb, 1, 0, 0);
+        bg(wa);
+        bg(wb);
+        T = 0;
+        fg(wa);
+        fg(wb);
         T = SEC;
-        snd(b, cm(wb, 0, 0));
+        snd(b, cm(wb, 1, 0));
         tick(15 * SEC);
         check("so-o-mudo-cai", nk(ActionKind::Close) == 1 && closing(a) && !closing(b));
     }

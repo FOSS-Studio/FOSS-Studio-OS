@@ -40,6 +40,28 @@ const MsgSpec kSpecs[] = {
     {kMsgBuffersReclaimed, "BUFFERS_RECLAIMED", Dir::ToClient, 1, {W()}},
 };
 
+// Canal de controle (dds-ctl). Ver CtlType em msg.h.
+constexpr int64_t kUidMax = 19999;  // igual a kAppUidMax de core.h
+const MsgSpec kCtlSpecs[] = {
+    {kCtlBackground, "BACKGROUND", Dir::ToServer, 1, {W()}},
+    {kCtlForeground, "FOREGROUND", Dir::ToServer, 1, {W()}},
+    {kCtlBegin, "CTL_BEGIN", Dir::ToServer, 0, {}},
+    {kCtlEnd, "CTL_END", Dir::ToServer, 0, {}},
+    {kCtlUnresponsive, "UNRESPONSIVE", Dir::ToClient, 1, {W()}},
+    {kCtlWindowGone, "WINDOW_GONE", Dir::ToClient, 1, {W()}},
+    {kCtlSnapshotReady, "SNAPSHOT_READY", Dir::ToClient, 1, {W()}},
+    {kCtlWindowNew, "WINDOW_NEW", Dir::ToClient, 2, {W(), U(0, kUidMax)}},
+};
+
+const MsgSpec* table(Chan ch, size_t* n) {
+    if (ch == Chan::Ctl) {
+        *n = sizeof kCtlSpecs / sizeof kCtlSpecs[0];
+        return kCtlSpecs;
+    }
+    *n = sizeof kSpecs / sizeof kSpecs[0];
+    return kSpecs;
+}
+
 uint32_t le32(const uint8_t* p) {
     return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
 }
@@ -58,14 +80,27 @@ size_t fsize(FieldKind k) { return k == FieldKind::U64 ? 8 : 4; }
 
 }  // namespace
 
-size_t msg_spec_count() { return sizeof kSpecs / sizeof kSpecs[0]; }
-const MsgSpec* msg_spec_at(size_t i) { return i < msg_spec_count() ? &kSpecs[i] : nullptr; }
+size_t msg_spec_count(Chan ch) {
+    size_t n = 0;
+    table(ch, &n);
+    return n;
+}
+const MsgSpec* msg_spec_at(Chan ch, size_t i) {
+    size_t n = 0;
+    const MsgSpec* t = table(ch, &n);
+    return i < n ? &t[i] : nullptr;
+}
+size_t msg_spec_count() { return msg_spec_count(Chan::App); }
+const MsgSpec* msg_spec_at(size_t i) { return msg_spec_at(Chan::App, i); }
 
-const MsgSpec* msg_spec(uint32_t type, Dir dir) {
-    for (const MsgSpec& s : kSpecs)
-        if (s.type == type && s.dir == dir) return &s;
+const MsgSpec* msg_spec(Chan ch, uint32_t type, Dir dir) {
+    size_t n = 0;
+    const MsgSpec* t = table(ch, &n);
+    for (size_t i = 0; i < n; i++)
+        if (t[i].type == type && t[i].dir == dir) return &t[i];
     return nullptr;
 }
+const MsgSpec* msg_spec(uint32_t type, Dir dir) { return msg_spec(Chan::App, type, dir); }
 
 size_t msg_body_size(const MsgSpec& s) {
     size_t n = 0;
@@ -73,13 +108,14 @@ size_t msg_body_size(const MsgSpec& s) {
     return n;
 }
 
-bool msg_check(const Msg& m, Dir dir) {
-    const MsgSpec* s = msg_spec(m.type, dir);
+bool msg_check(Chan ch, const Msg& m, Dir dir) {
+    const MsgSpec* s = msg_spec(ch, m.type, dir);
     if (!s) return false;
     for (uint32_t i = 0; i < s->nfields; i++)
         if (m.v[i] < s->f[i].min || m.v[i] > s->f[i].max) return false;
     for (uint32_t i = s->nfields; i < kMsgMaxFields; i++)
         if (m.v[i] != 0) return false;
+    if (ch == Chan::Ctl) return true;
 
     switch (m.type) {
     case kMsgCommit:
@@ -100,6 +136,7 @@ bool msg_check(const Msg& m, Dir dir) {
     }
     return true;
 }
+bool msg_check(const Msg& m, Dir dir) { return msg_check(Chan::App, m, dir); }
 
 uint32_t msg_required_fds(const Msg& m) {
     if (m.type == kMsgCommit) return (m.v[kCommitFlags] & kCommitFence) ? 1 : 0;
@@ -107,12 +144,12 @@ uint32_t msg_required_fds(const Msg& m) {
     return 0;
 }
 
-DecodeError msg_decode(const uint8_t* p, size_t n, uint32_t nfds, Dir dir, Msg* out) {
+DecodeError msg_decode(Chan ch, const uint8_t* p, size_t n, uint32_t nfds, Dir dir, Msg* out) {
     memset(out, 0, sizeof *out);
     if (n < kMsgHeader) return DecodeError::TooShort;
     const uint32_t type = le32(p), size = le32(p + 4);
     if (size != n || size < kMsgHeader || size > kMsgMaxSize) return DecodeError::BadLength;
-    const MsgSpec* s = msg_spec(type, dir);
+    const MsgSpec* s = msg_spec(ch, type, dir);
     if (!s) return DecodeError::UnknownType;
     if (size != kMsgHeader + msg_body_size(*s)) return DecodeError::BadLength;
 
@@ -133,16 +170,19 @@ DecodeError msg_decode(const uint8_t* p, size_t n, uint32_t nfds, Dir dir, Msg* 
         }
         off += fsize(s->f[i].kind);
     }
-    if (!msg_check(m, dir)) return DecodeError::BadField;
-    if (nfds != msg_required_fds(m)) return DecodeError::BadFds;
+    if (!msg_check(ch, m, dir)) return DecodeError::BadField;
+    if (nfds != (ch == Chan::Ctl ? 0u : msg_required_fds(m))) return DecodeError::BadFds;
     *out = m;
     return DecodeError::Ok;
 }
+DecodeError msg_decode(const uint8_t* p, size_t n, uint32_t nfds, Dir dir, Msg* out) {
+    return msg_decode(Chan::App, p, n, nfds, dir, out);
+}
 
-bool msg_encode(const Msg& m, Dir dir, uint8_t* out, size_t cap, size_t* n) {
+bool msg_encode(Chan ch, const Msg& m, Dir dir, uint8_t* out, size_t cap, size_t* n) {
     *n = 0;
-    if (!msg_check(m, dir)) return false;
-    const MsgSpec* s = msg_spec(m.type, dir);
+    if (!msg_check(ch, m, dir)) return false;
+    const MsgSpec* s = msg_spec(ch, m.type, dir);
     const size_t total = kMsgHeader + msg_body_size(*s);
     if (cap < total) return false;
     put32(out, m.type);
@@ -158,4 +198,7 @@ bool msg_encode(const Msg& m, Dir dir, uint8_t* out, size_t cap, size_t* n) {
     }
     *n = total;
     return true;
+}
+bool msg_encode(const Msg& m, Dir dir, uint8_t* out, size_t cap, size_t* n) {
+    return msg_encode(Chan::App, m, dir, out, cap, n);
 }

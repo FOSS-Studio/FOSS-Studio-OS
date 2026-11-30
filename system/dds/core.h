@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 // Nucleo do DDS, orientado a eventos (docs/protocolo-dds.md). Sem sockets.
-// Fatia 2b2: sessoes, cotas, janelas, buffers, snapshot de fundo, cota de
-// memoria em bytes e prazo de resposta. O chamador entrega eventos e le/limpa
-// a fila de acoes depois de cada chamada.
+// Fatia 3b: alem de sessoes, cotas, janelas, buffers, snapshot de fundo e cota
+// de memoria, guarda a pendencia de REQUEST_FRAME (FRAME so para quem pediu) e
+// avisa o appsd. O prazo de resposta (5 s aviso, 15 s desconexao) so vale depois
+// de FOREGROUND, onde o app e obrigado a responder; FRAME nao liga prazo.
+// O chamador entrega eventos e le/limpa a fila de acoes depois de cada chamada.
 #pragma once
 #include "msg.h"
 
@@ -28,7 +30,10 @@ enum class CState : uint8_t { Free = 0, Connected, Active, Closing };
 enum class ConnectResult : uint8_t { Ok, NoSlot, UidLimit, BadUid };
 // SnapshotCopy: handles[0] = origem (buffer exibido), handles[1] = destino.
 // Unresponsive: aviso ao appsd (client, win).
-enum class ActionKind : uint8_t { Send, Close, WindowCreated, WindowDestroyed, Apply, SnapshotCopy, Unresponsive };
+// SnapshotReady: a copia pedida por SnapshotCopy terminou (client = dono, win).
+enum class ActionKind : uint8_t {
+    Send, Close, WindowCreated, WindowDestroyed, Apply, SnapshotCopy, Unresponsive, SnapshotReady,
+};
 enum BufOwner : uint8_t { kOwnApp = 0, kOwnPending = 1, kOwnShown = 2 };
 enum WState : uint8_t { kWinLive = 0, kWinReclaiming = 1, kWinReclaimed = 2 };
 
@@ -74,9 +79,19 @@ public:
     bool on_foreground(uint32_t win, uint64_t now_ns);
     // Compositor: terminou a copia pedida por SnapshotCopy.
     bool on_snapshot_done(uint32_t win, uint64_t now_ns);
-    // Agendador de vsync: envia FRAME ao dono da janela e inicia o prazo.
+    // Envia FRAME ao dono da janela (viva). Nao liga prazo de resposta.
     bool on_frame(uint32_t win, uint32_t seq, uint64_t target_ns, uint64_t now_ns);
+    // Tique de vsync: FRAME para toda janela viva que pediu REQUEST_FRAME desde o
+    // ultimo tique (o pedido vale por um quadro). Devolve quantos FRAME saiu.
+    uint32_t on_vsync(uint64_t target_ns, uint64_t now_ns);
+    // Confere os prazos (aviso em 5 s, desconexao em 15 s).
     void on_tick(uint64_t now_ns);
+    // true se ha pedido de FRAME ou prazo correndo: o servidor so mantem o
+    // temporizador armado enquanto isso for verdade (bateria).
+    bool needs_tick() const;
+    uint32_t refresh_mhz() const { return cfg_.refresh_mhz; }
+    // Janelas existentes (para o WINDOW_NEW que o appsd recebe ao conectar).
+    uint32_t list_windows(uint32_t ids[], uint32_t uids[], uint32_t cap) const;
     // Pressao de memoria: avisa o cliente (TRIM).
     void on_trim(int client);
 
@@ -122,6 +137,7 @@ private:
         uint64_t retired, retired_bytes;
         uint8_t wstate;
         bool fg_pending;
+        bool frame_req;  // REQUEST_FRAME pendente (so em janela viva)
         uint64_t snap, snap_bytes;
         bool dl_on, dl_warned;
         uint64_t dl_start;
@@ -150,7 +166,7 @@ private:
     Slot slots_[kMaxConns];
     Win wins_[kMaxWindows];
     uint32_t nconns_;
-    uint32_t next_win_, next_group_;
+    uint32_t next_win_, next_group_, frame_seq_;
     Action q_[kMaxActions];
     size_t nq_;
     bool overflow_;
