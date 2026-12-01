@@ -24,9 +24,10 @@ enum Permission : uint16_t {
     PermFilesDocuments = 1 << 4,
     PermFilesDownloads = 1 << 5,
     PermNotifications  = 1 << 6,
-    PermBackground     = 1 << 7,
-    PermFilesAll       = 1 << 8,
-    PermInstall        = 1 << 9,
+    PermBackgroundAudio    = 1 << 7,
+    PermBackgroundTransfer = 1 << 8,
+    PermFilesAll       = 1 << 9,
+    PermInstall        = 1 << 10,
 };
 
 enum class ActionKind : uint8_t { Home, Open, Send };

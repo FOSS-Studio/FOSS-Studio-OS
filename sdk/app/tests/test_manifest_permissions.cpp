@@ -73,9 +73,12 @@ int main() {
     run(with("\n[permission]\nnetwork\nfiles.images\n"), &e);
     check("bits-duas", m.permissions == (PermNetwork | PermFilesImages));
     run(with("\n[permission]\nnetwork\nfiles.images\nfiles.videos\nfiles.audio\n"
-             "files.documents\nfiles.downloads\nnotifications\nbackground\n"
-             "files.all\ninstall\n"), &e);
-    check("bits-todas-10", m.permissions == 0x3FF);
+             "files.documents\nfiles.downloads\nnotifications\nbackground.audio\n"
+             "background.transfer\nfiles.all\ninstall\n"), &e);
+    check("bits-todas-11", m.permissions == 0x7FF);
+    run(with("\n[permission]\nbackground.audio\nbackground.transfer\n"), &e);
+    check("bits-background-audio-e-transfer",
+          m.permissions == (PermBackgroundAudio | PermBackgroundTransfer));
     run(with("\n[permission]\ninstall\n"), &e);
     check("bits-so-install", m.permissions == PermInstall);
     run(kBase, &e);
@@ -94,8 +97,16 @@ int main() {
     bad("repetida", with("\n[permission]\nnetwork\nnetwork\n"), ErrorCode::DuplicatePermission, 16);
     bad("fora-de-ordem", with("\n[permission]\nfiles.images\nnetwork\n"),
         ErrorCode::PermissionOutOfOrder, 16);
-    bad("especial-antes-de-normal", with("\n[permission]\nfiles.all\nbackground\n"),
+    bad("especial-antes-de-normal", with("\n[permission]\nfiles.all\nbackground.audio\n"),
         ErrorCode::PermissionOutOfOrder, 16);
+    bad("background-sozinho-nao-existe-mais", with("\n[permission]\nbackground\n"),
+        ErrorCode::UnknownPermission, 15);
+    bad("background-tipo-desconhecido", with("\n[permission]\nbackground.location\n"),
+        ErrorCode::UnknownPermission, 15);
+    bad("transfer-antes-de-audio", with("\n[permission]\nbackground.transfer\nbackground.audio\n"),
+        ErrorCode::PermissionOutOfOrder, 16);
+    bad("background-audio-repetida", with("\n[permission]\nbackground.audio\nbackground.audio\n"),
+        ErrorCode::DuplicatePermission, 16);
     bad("vazia-fim", with("\n[permission]\n"), ErrorCode::BadSyntax, 14);
     bad("vazia-meio", with("\n[permission]\n\n[action.open]\n"), ErrorCode::BadSyntax, 14);
     bad("permission-antes-de-name",

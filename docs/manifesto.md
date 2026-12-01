@@ -41,7 +41,10 @@ instalador recusa qualquer outra. [D]
    cima é o padrão e obrigatório.
 2. `[permission]`: só o nome, uma por linha, sem repetidas, na ordem:
    network, files.images, files.videos, files.audio, files.documents,
-   files.downloads, notifications, background, files.all, install.
+   files.downloads, notifications, background.audio, background.transfer,
+   files.all, install. `background.audio` e `background.transfer` são os
+   tipos de trabalho em segundo plano da v1 [D]; o nome `background`
+   sozinho não existe mais.
    O `app pack` ordena sozinho.
 3. `[action.*]`: cada ação que o app atende. [P] ordem: home, open, send.
    `home` não leva `types`.
@@ -97,5 +100,5 @@ repetidas, até 16 idiomas.
 
 - ações: até 3 (`home`, `open`, `send`), sem repetidas
 - `types` por ação: até 32 itens, cada um até 64 bytes
-- permissões: as 10 da lista, sem repetidas
+- permissões: as 11 da lista, sem repetidas
 - manifesto inteiro: 16 KiB

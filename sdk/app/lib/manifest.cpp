@@ -178,10 +178,10 @@ bool check_name(Span v, char* dst, uint32_t ln, ParseError* e) {
     return true;
 }
 
-const char* const kPerms[10] = {
+const char* const kPerms[11] = {
     "network", "files.images", "files.videos", "files.audio",
-    "files.documents", "files.downloads", "notifications", "background",
-    "files.all", "install"};
+    "files.documents", "files.downloads", "notifications", "background.audio",
+    "background.transfer", "files.all", "install"};
 
 int cmp_span(Span a, Span b) {
     size_t n = a.n < b.n ? a.n : b.n;
@@ -322,7 +322,7 @@ bool parse_sections(const uint8_t* data, size_t size, size_t pos, uint32_t ln,
                 while (data[e2] != '\n') e2++;
                 Span l{data + pos, e2 - pos};
                 pos = e2 + 1;
-                int k = find(kPerms, 10, l);
+                int k = find(kPerms, 11, l);
                 if (k < 0) return failn(err, ErrorCode::UnknownPermission, cur, l.p, l.n);
                 if (k == prev) return failn(err, ErrorCode::DuplicatePermission, cur, l.p, l.n);
                 if (k < prev) return failn(err, ErrorCode::PermissionOutOfOrder, cur, l.p, l.n);
