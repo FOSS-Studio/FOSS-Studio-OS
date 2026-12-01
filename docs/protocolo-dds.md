@@ -121,8 +121,10 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
   apps de terceiros fica fora do v1.
 - Uma tela só no v1; o id_da_tela do WELCOME vale 0 e as mensagens de janela não
   têm campo de saída (estender exige versão nova).
-- Memória de buffers: cota por uid de 48 MB e global de 256 MB (palpites, medir
-  MemAvailable no aparelho antes de fixar [?]); CREATE_WINDOW acima disso dá
+- Memória de buffers: cota por uid = o maior entre 48 MB e 4 telas cheias
+  (largura × altura × 4 × 4) mais 10% (3 buffers + 1 de snapshot ou troca de
+  tamanho; 1080×2400 fica em 48 MB, 1440×3200 em ~77 MB) [D]; global de 256 MB
+  (palpite, medir MemAvailable no aparelho antes de fixar [?]); CREATE_WINDOW acima disso dá
   erro 7. Janela de fundo pode devolver 2 dos 3 buffers (RELEASE_UNUSED); o
   appsd com memoria-baixa pode pedir TRIM.
 
@@ -219,7 +221,8 @@ Quem decide é o sistema, não o app.
   geração nova). Sem resposta, o DDS avisa o appsd; após 15 s, desconecta. App
   ocioso não é incomodado. (Revisão 0.7: FRAME e REQUEST_FRAME não ligam prazo;
   ver "Canal de controle".)
-- Cota de memória [P: números sem medir]: 48 MB por uid e 256 MB no total, em
+- Cota de memória: por uid, o maior entre 48 MB e 4 telas cheias + 10% (calculada
+  da tela, ver `core_default_uid_quota`) [D]; global de 256 MB [P: sem medir], em
   bytes de buffers vivos mais snapshots. Estouro: ERROR 7. TRIM (108) continua
   como aviso de pressão.
 

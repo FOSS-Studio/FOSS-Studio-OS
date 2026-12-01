@@ -55,7 +55,7 @@ Documentos que acompanham: `docs/uids.md` (0.1), `docs/manifesto.md` (0.2), `doc
 **Dívidas e problemas conhecidos**
 - Commit `3c7dda6` com testes falhando no histórico (corrigido depois).
 - Limites numéricos que inventei (dimensões 16384, posição ±65536, duração até 60000 ms etc.) estão no código e no doc 0.4 como **[P]**.
-- Cotas de 48 MB por uid e 256 MB globais, e a faixa provisória (300 apps, 500 sistema) são **palpites**; o uid do `appsd` deixou de ser palpite: 1002, ver `docs/uids.md`; medir `MemAvailable` no aparelho.
+- Cota por uid decidida: o maior entre 48 MB e 4 telas cheias + 10% (calculada da tela; 1440×3200 ≈ 77 MB). A global de 256 MB e a faixa provisória (300 apps, 500 sistema) são **palpites**; o uid do `appsd` deixou de ser palpite: 1002, ver `docs/uids.md`; medir `MemAvailable` no aparelho.
 - ASan só no notebook; hardlink só com `RUN_HARDLINK=1` fora do proot.
 - `tools/.gitignore` não rastreado, origem desconhecida.
 - `bin/` (402 links busybox) e `system/framework/cpp/build/*.o` versionados; `bin/` precisa continuar (o rootfs o copia), os `.o` podem sair.

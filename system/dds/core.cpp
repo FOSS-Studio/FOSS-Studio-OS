@@ -59,7 +59,7 @@ bool core_has_rule(uint32_t type) { return find_rule(type) != nullptr; }
 
 Core::Core(const CoreConfig& cfg, BufferAllocator* alloc)
     : cfg_(cfg), alloc_(alloc), nconns_(0), next_win_(1), next_group_(1), frame_seq_(0), nq_(0), overflow_(false) {
-    uidq_ = cfg.uid_quota ? cfg.uid_quota : kDefaultUidQuota;
+    uidq_ = cfg.uid_quota ? cfg.uid_quota : core_default_uid_quota(cfg.screen_w, cfg.screen_h);
     globq_ = cfg.global_quota ? cfg.global_quota : kDefaultGlobalQuota;
     memset(slots_, 0, sizeof slots_);
     memset(wins_, 0, sizeof wins_);

@@ -274,6 +274,21 @@ int main() {
         check("resize-tela-cheia-cabe", C.state(a) == CState::Active && C.uid_mem(10000) == 41779200ull &&
                                             C.retired_count() == 1 && good());
     }
+    // cota padrao calculada da tela: 4 telas + 10%, piso de 48 MB
+    check("cota-1080x2400-fica-no-piso", core_default_uid_quota(1080, 2400) == (48ull << 20));
+    check("cota-tela-minuscula-no-piso", core_default_uid_quota(100, 100) == (48ull << 20));
+    check("cota-1440x3200", core_default_uid_quota(1440, 3200) == 81100800ull);
+    check("cota-nao-estoura-com-tela-absurda",
+          core_default_uid_quota(0xFFFFFFFFu, 0xFFFFFFFFu) == 4724464025ull && core_default_uid_quota(0, 0) == (48ull << 20));
+    {
+        const CoreConfig big = {1440, 3200, 60000};
+        reset_with(big);
+        const int a = active(10000);
+        const uint32_t w = mkwin(a, 1440, 3200);  // 55,3 MB: nao cabia nos 48 MB fixos
+        check("tela-cheia-1440x3200-cabe", w != 0 && C.uid_mem(10000) == 55296000ull);
+        snd(a, mk(kMsgCreateWindow, {1440, 3200, 0}));
+        check("segunda-tela-cheia-1440x3200-estoura", errc() == kErrQuota && closing(a));
+    }
     reset();
     {
         const int a = active(10000);

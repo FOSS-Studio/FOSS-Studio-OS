@@ -54,9 +54,18 @@ struct Action {
     uint64_t handles[kBuffers];
 };
 
+// Cota padrao por uid: 4 telas cheias (3 buffers + 1 de snapshot ou troca de
+// tamanho) mais 10% de folga, com piso de kDefaultUidQuota. [D] decisao do Root;
+// os numeros nao vem de Android nem de iOS (nao achei fonte), vem da tela.
+inline uint64_t core_default_uid_quota(uint32_t w, uint32_t h) {
+    const uint64_t cw = w > 16384 ? 16384 : w, ch = h > 16384 ? 16384 : h;  // evita estouro
+    const uint64_t q = cw * ch * 4 * 44 / 10;  // 4 telas x 1,10
+    return q > kDefaultUidQuota ? q : kDefaultUidQuota;
+}
+
 struct CoreConfig {
     uint32_t screen_w, screen_h, refresh_mhz;
-    uint64_t uid_quota = 0;     // 0 = padrao (48 MB)
+    uint64_t uid_quota = 0;     // 0 = padrao (core_default_uid_quota da tela, piso 48 MB)
     uint64_t global_quota = 0;  // 0 = padrao (256 MB)
 };
 
