@@ -1,12 +1,12 @@
 # FOSS Studio OS — estado do projeto e guia para continuar
 
-Atualizado em 30/11/2026 (versões anteriores: 08/11, 19/11 e 27/11), no fim de uma conversa longa entre o Root (dono do projeto) e o Claude. A fatia 3b do DDS foi feita em 30/11 por uma segunda sessão (ver o roteiro e `docs/protocolo-dds.md` 0.7); o resto do texto ainda descreve 27/11.
+Atualizado em 01/12/2026 (versões anteriores: 08/11, 19/11, 27/11 e 30/11), no fim de uma conversa longa entre o Root (dono do projeto) e o Claude. A fatia 3b do DDS foi feita em 30/11 por uma segunda sessão (ver o roteiro e `docs/protocolo-dds.md` 0.7); o resto do texto ainda descreve 27/11. Em 01/12 foram decididos a cota de memória, o desenho do `appsd` e os tipos de `background` (seção 9, `docs/appsd.md` e `docs/numeros.md`).
 Este é o documento de devolução do handoff de 08/11: diz de onde parou e mostra o trabalho feito.
 Serve para outra IA ou pessoa assumir sem a conversa original.
 
 Marcas: **[D]** decidido pelo Root · **[P]** proposta minha, sem confirmação clara · **[?]** não conferido (memória do Claude ou pesquisa sem teste) · **[F]** feito e visto funcionando.
 
-Documentos que acompanham: `docs/uids.md` (0.1), `docs/manifesto.md` (0.2), `docs/formato-app.md` (0.3), `docs/protocolo-dds.md` (0.7), `docs/constituição.md` (só o começo).
+Documentos que acompanham: `docs/uids.md` (0.1), `docs/manifesto.md` (0.2), `docs/formato-app.md` (0.3), `docs/protocolo-dds.md` (0.7), `docs/appsd.md` (0.1), `docs/numeros.md` (0.1), `docs/constituição.md` (só o começo).
 
 ---
 
@@ -32,7 +32,7 @@ Documentos que acompanham: `docs/uids.md` (0.1), `docs/manifesto.md` (0.2), `doc
   `make CXX=clang++ CC=clang BUILD=build-termux CXXFLAGS_EXTRA=--target=aarch64-linux-android28 build-termux/app`, e testar com `sh tests/e2e_*.sh build-termux/app`.
 - Build do sistema (init, dds antigo, framework C++, ramdisk): `tools/build.sh` no Debian (rodado com `sudo` simulado e `EUID=0`; `rc=0`, 183 s). `tools/build.config` atual: `BUILD_SPLASH=false`, `BUILD_INIT`, `BUILD_DDS`, `BUILD_CPP_FRAMEWORK`, `BUILD_RAMDISK` true; `BUILD_ROOTFS` e `BUILD_BOOTIMG` false.
 - QEMU: `tools/run-cli.sh` (`-nographic`, sair com `Ctrl+A` e `X`).
-- **Armadilhas do Termux [F]:** `/tmp` do Termux não é gravável (dentro do Debian funciona); `/sdcard` sem symlinks; proot cai com `signal 11` em `lstat` de arquivo com hardlink; Termux não cria hardlink; glibc estática do Debian dá `Bad system call` (use `clang` do Termux); `getrandom` exige API 28 (`--target=aarch64-linux-android28`); `renameat2` só via `syscall`; ASan não roda no proot (UBSan roda); `memfd_create` com selos funciona no Termux.
+- **Armadilhas do Termux [F]:** `/tmp` do Termux não é gravável (dentro do Debian funciona); `/sdcard` sem symlinks; proot cai com `signal 11` em `lstat` de arquivo com hardlink; Termux não cria hardlink; glibc estática do Debian dá `Bad system call` (use `clang` do Termux); `getrandom` exige API 28 (`--target=aarch64-linux-android28`); `renameat2` só via `syscall`; ASan não roda no proot (UBSan roda); `memfd_create` com selos funciona no Termux. `sdk/app` só testa no Debian via proot: o `make` direto no Termux mistura objetos de duas toolchains (`__errno_location` x `__errno`) e falha na ligação; a cura é `rm -rf sdk/app/build` (a pasta não é versionada) e rodar de novo no proot; o `make test` inteiro leva alguns minutos por causa dos scripts `e2e_*`, então não interromper com Ctrl+C.
 - Notebook: Arch x86_64, kernel 6.6.21 em `tools/linux-6.6.21` (`~/kernel-build.sh`). Não instalar `libelf`. Pendente nele: `RUN_HARDLINK=1 make test` em `sdk/app` e ASan em `system/dds`.
 - Esta IA não acessa o aparelho: tudo depende do que o Root cola.
 
@@ -90,18 +90,31 @@ Ver `docs/manifesto.md`, `docs/formato-app.md`. Pontos-chave **[D]**: manifesto 
 1. **Fatia 3b do DDS: feita** (`ctl.*`, `Core::on_vsync`, `timerfd` no `Server`; 6 suítes, também com UBSan e ASan). Mudança de comportamento: FRAME não liga mais o prazo de resposta, só o FOREGROUND. Uids decididos em 30/11 (`etc/uids`, `docs/uids.md`, `uidtab.*`; `appsd` = 1002). Pendente de confirmação do Root, por serem [P]: limite de 16 comandos por transação e prazo só depois do FOREGROUND.
 2. **Fatia 4:** composição (back buffer em RAM, área suja, oclusão, NEON), saída `fbdev`, snapshots reais, fence.
 3. **Adaptar o framework:** `render.c` para BGRA pré-multiplicado (3 pontos: mistura de retângulos, de glifos, carregador de PNG), `DDSClient`/`Window.hpp:54`/`Canvas.hpp`; trocar o `dds.c` antigo e testar no QEMU.
-4. `appsd`, `inputd`, `installd` (com `setrlimit` de 16 MiB), `othinstalld`, `userdata.img` com quota, verificador de PIN, launcher e `systemui`.
+4. `appsd` (desenho em `docs/appsd.md`), `inputd`, `installd` (com `setrlimit` de 16 MiB), `othinstalld`, `userdata.img` com quota, verificador de PIN, launcher e `systemui`.
 5. Limpezas: tirar `build/*.o` do git, excluir `docs` e `logs` do rootfs, rodar ASan e `RUN_HARDLINK=1` no notebook.
 6. Hardware próprio (Moto G5, Radxa) só depois de launcher decente.
 
 ## 8. Em aberto
 
-- Licença do projeto; textos das permissões; ações padrão além de `home`, `open`, `send`; `background` com tipos.
+- Licença do projeto; textos das permissões; ações padrão além de `home`, `open`, `send`. (`background` com tipos: decidido em 01/12, ver seção 9; falta como o app avisa o `appsd`, ver `docs/appsd.md`.)
 - Mapa uid→faixa de empilhamento e `/etc/dds-bands`. A lista de uids de sistema está decidida em `etc/uids` e `docs/uids.md` (30/11).
 - Taxa real de atualização do fbdev (aparelho e QEMU); vsync real depende do driver **[?]**.
 - Cursor: quem desenha.
-- Tudo sobre como Android e iOS fazem veio de memória do Claude **[?]**; exceção conferida em 30/11: o watchdog e o snapshot do iOS (documentação da Apple, páginas "Addressing watchdog terminations" e "Preparing your UI to run in the background").
+- Tudo sobre como Android e iOS fazem veio de memória do Claude **[?]**; exceção conferida em 30/11: o watchdog e o snapshot do iOS (documentação da Apple, páginas "Addressing watchdog terminations" e "Preparing your UI to run in the background"). Conferidos em 01/12 nas páginas oficiais: prazos de ANR, `lmkd`, ordem de encerramento e ciclo de vida de processos do Android, tipos de foreground service, modos de segundo plano do iOS, `beginBackgroundTask` e transferências em segundo plano (lista e fontes em `docs/numeros.md`).
 - Detecção de app em primeiro plano travado, pela entrada (`inputd`); prazo para o `CTL_END`.
+
+## 9. Decisões de 01/12/2026
+
+Todas do Root, uma por vez, com as fontes em `docs/numeros.md`.
+
+- **Prazos mantidos [D]:** 5 s de aviso e 15 s de desconexão, depois do `FOREGROUND`. O 5 s bate com o ANR do Android.
+- **Cota por uid [D, feito]:** o maior entre 48 MB e 4 telas cheias + 10% (1080×2400 fica em 48 MB, 1440×3200 em ≈ 77 MiB). `core_default_uid_quota` em `system/dds/core.h`; commit `417eca2`.
+- **Sem teto global de memória [D, feito]:** Android e iOS não têm cota global fixa nas páginas lidas. Pior caso até a reação existir: 32 apps × a cota por uid, de ≈ 1,5 a ≈ 2,4 GiB. `CoreConfig::global_quota` continua valendo se definido; commit `b0382e2`.
+- **Pressão de memória no `appsd` [D]:** ele lê o `/proc/pressure/memory` como o `lmkd`; o DDS e o `dds-ctl` não mudam; commit `8878582` (só documentação). A validar no QEMU **[?]**.
+- **Três classes de app na v1 [D]:** primeiro plano, segundo plano com trabalho, segundo plano em cache.
+- **`background` com tipos [D, feito]:** `background.audio` e `background.transfer` na seção `[permission]` do manifesto (11 permissões, bits 0x7FF); o nome `background` sozinho não existe mais; commit `431f030`.
+- **Testes:** DDS, 7 suítes, 429 `ok`, `rc=0`, também com UBSan; no Termux 420 `ok` (o teste do socket real do `dds-ctl` pula quando o uid não é de sistema, 9 checks). `sdk/app`, no Debian via proot: 570 `ok`, `rc=0`.
+- **Aberto (ver `docs/appsd.md`):** como o app avisa o `appsd` que começou ou parou um trabalho em segundo plano (opções A e B, sem decisão), notificação obrigatória, prazos por tipo, limiares de pressão e ordem de encerramento.
 
 ## Como retomar
 
