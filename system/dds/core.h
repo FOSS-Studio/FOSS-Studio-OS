@@ -18,7 +18,11 @@ constexpr uint32_t kSystemRate = 4000, kSystemBurst = 800;
 constexpr uint32_t kMaxActions = 256;
 constexpr uint32_t kProtocolVersion = 2;
 constexpr uint32_t kBuffers = 3;
-constexpr uint64_t kDefaultUidQuota = 48ull << 20, kDefaultGlobalQuota = 256ull << 20;
+constexpr uint64_t kDefaultUidQuota = 48ull << 20;
+// Sem teto global por padrao [D]: Android e iOS nao tem cota global fixa; reagem
+// a pressao de memoria (lmkd/jetsam). Essa reacao (PSI -> appsd) ainda nao existe;
+// ate la o pior caso e kAppSlots x cota por uid. CoreConfig::global_quota ainda vale.
+constexpr uint64_t kNoGlobalQuota = ~0ull;
 constexpr uint64_t kWarnNs = 5000000000ull, kKillNs = 15000000000ull;
 
 enum ErrCode : uint32_t {
@@ -66,7 +70,7 @@ inline uint64_t core_default_uid_quota(uint32_t w, uint32_t h) {
 struct CoreConfig {
     uint32_t screen_w, screen_h, refresh_mhz;
     uint64_t uid_quota = 0;     // 0 = padrao (core_default_uid_quota da tela, piso 48 MB)
-    uint64_t global_quota = 0;  // 0 = padrao (256 MB)
+    uint64_t global_quota = 0;  // 0 = sem teto global (kNoGlobalQuota)
 };
 
 size_t core_rule_count();

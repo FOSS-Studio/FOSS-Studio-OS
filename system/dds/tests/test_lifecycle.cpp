@@ -289,6 +289,12 @@ int main() {
         snd(a, mk(kMsgCreateWindow, {1440, 3200, 0}));
         check("segunda-tela-cheia-1440x3200-estoura", errc() == kErrQuota && closing(a));
     }
+    {  // sem teto global por padrao: 9 apps com janela cheia (~282 MB) passam dos antigos 256 MB
+        reset();
+        bool ok = true;
+        for (uint32_t u = 10000; u < 10009; u++) ok = ok && mkwin(active(u), 1080, 2400) != 0;
+        check("sem-teto-global-por-padrao", ok && C.total_mem() > (256ull << 20) && good());
+    }
     reset();
     {
         const int a = active(10000);

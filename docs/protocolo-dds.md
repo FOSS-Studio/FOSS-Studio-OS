@@ -123,9 +123,10 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
   têm campo de saída (estender exige versão nova).
 - Memória de buffers: cota por uid = o maior entre 48 MB e 4 telas cheias
   (largura × altura × 4 × 4) mais 10% (3 buffers + 1 de snapshot ou troca de
-  tamanho; 1080×2400 fica em 48 MB, 1440×3200 em ~77 MB) [D]; global de 256 MB
-  (palpite, medir MemAvailable no aparelho antes de fixar [?]); CREATE_WINDOW acima disso dá
-  erro 7. Janela de fundo pode devolver 2 dos 3 buffers (RELEASE_UNUSED); o
+  tamanho; 1080×2400 fica em 48 MB, 1440×3200 em ~77 MB) [D]; sem teto
+  global por padrão [D] (Android e iOS não têm cota global fixa; reagem à pressão
+  de memória, e essa reação ainda não existe aqui: ver estado do projeto);
+  CREATE_WINDOW acima da cota por uid dá erro 7. Janela de fundo pode devolver 2 dos 3 buffers (RELEASE_UNUSED); o
   appsd com memoria-baixa pode pedir TRIM.
 
 ## Segurança do processo [P]
@@ -222,7 +223,7 @@ Quem decide é o sistema, não o app.
   ocioso não é incomodado. (Revisão 0.7: FRAME e REQUEST_FRAME não ligam prazo;
   ver "Canal de controle".)
 - Cota de memória: por uid, o maior entre 48 MB e 4 telas cheias + 10% (calculada
-  da tela, ver `core_default_uid_quota`) [D]; global de 256 MB [P: sem medir], em
+  da tela, ver `core_default_uid_quota`) [D]; sem teto global por padrão [D], em
   bytes de buffers vivos mais snapshots. Estouro: ERROR 7. TRIM (108) continua
   como aviso de pressão.
 
