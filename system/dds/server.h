@@ -22,7 +22,7 @@ public:
 
 constexpr uint32_t kOutQueue = 32;
 constexpr uint32_t kRecvPerEvent = 64;
-constexpr uint32_t kDefaultAppsdUid = 1001;  // palpite [P]: ainda nao ha lista de uids de sistema
+constexpr uint32_t kDefaultAppsdUid = 1002;  // [D] igual a etc/uids; quem monta o daemon deve ler a tabela (uidtab.h)
 constexpr int kCtlIdx = int(kMaxConns);       // posicao do canal de controle em cl_
 
 class Server {

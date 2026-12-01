@@ -1,0 +1,15 @@
+# FOSS Studio OS: uids dos processos de sistema. Formato: nome uid
+# 0 = root; 1000 a 1999 = sistema, um uid fixo por programa; 2000 a 9999 =
+# reservado; 10000 a 19999 = apps (dados pelo registro de apps, nao entram aqui).
+# Numeros fixos: nunca renumerar. Ver docs/uids.md.
+init 0
+dds 1000
+inputd 1001
+appsd 1002
+installd 1003
+installd-child 1004
+othinstalld 1005
+notifd 1006
+systemui 1007
+teclado 1008
+configuracoes 1009

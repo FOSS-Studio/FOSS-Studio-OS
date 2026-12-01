@@ -6,7 +6,7 @@ Serve para outra IA ou pessoa assumir sem a conversa original.
 
 Marcas: **[D]** decidido pelo Root · **[P]** proposta minha, sem confirmação clara · **[?]** não conferido (memória do Claude ou pesquisa sem teste) · **[F]** feito e visto funcionando.
 
-Documentos que acompanham: `docs/manifesto.md` (0.2), `docs/formato-app.md` (0.3), `docs/protocolo-dds.md` (0.7), `docs/constituição.md` (só o começo).
+Documentos que acompanham: `docs/uids.md` (0.1), `docs/manifesto.md` (0.2), `docs/formato-app.md` (0.3), `docs/protocolo-dds.md` (0.7), `docs/constituição.md` (só o começo).
 
 ---
 
@@ -55,7 +55,7 @@ Documentos que acompanham: `docs/manifesto.md` (0.2), `docs/formato-app.md` (0.3
 **Dívidas e problemas conhecidos**
 - Commit `3c7dda6` com testes falhando no histórico (corrigido depois).
 - Limites numéricos que inventei (dimensões 16384, posição ±65536, duração até 60000 ms etc.) estão no código e no doc 0.4 como **[P]**.
-- Cotas de 48 MB por uid e 256 MB globais, faixa provisória (300 apps, 500 sistema) e uid do `appsd` padrão 1001 são **palpites**; medir `MemAvailable` no aparelho.
+- Cotas de 48 MB por uid e 256 MB globais, e a faixa provisória (300 apps, 500 sistema) são **palpites**; o uid do `appsd` deixou de ser palpite: 1002, ver `docs/uids.md`; medir `MemAvailable` no aparelho.
 - ASan só no notebook; hardlink só com `RUN_HARDLINK=1` fora do proot.
 - `tools/.gitignore` não rastreado, origem desconhecida.
 - `bin/` (402 links busybox) e `system/framework/cpp/build/*.o` versionados; `bin/` precisa continuar (o rootfs o copia), os `.o` podem sair.
@@ -87,7 +87,7 @@ Ver `docs/manifesto.md`, `docs/formato-app.md`. Pontos-chave **[D]**: manifesto 
 
 ## 7. Roteiro
 
-1. **Fatia 3b do DDS: feita** (`ctl.*`, `Core::on_vsync`, `timerfd` no `Server`; 6 suítes, também com UBSan e ASan). Mudança de comportamento: FRAME não liga mais o prazo de resposta, só o FOREGROUND. Pendente de confirmação do Root, por serem [P]: uid do `appsd` (1001, palpite), limite de 16 comandos por transação, prazo só depois do FOREGROUND.
+1. **Fatia 3b do DDS: feita** (`ctl.*`, `Core::on_vsync`, `timerfd` no `Server`; 6 suítes, também com UBSan e ASan). Mudança de comportamento: FRAME não liga mais o prazo de resposta, só o FOREGROUND. Uids decididos em 30/11 (`etc/uids`, `docs/uids.md`, `uidtab.*`; `appsd` = 1002). Pendente de confirmação do Root, por serem [P]: limite de 16 comandos por transação e prazo só depois do FOREGROUND.
 2. **Fatia 4:** composição (back buffer em RAM, área suja, oclusão, NEON), saída `fbdev`, snapshots reais, fence.
 3. **Adaptar o framework:** `render.c` para BGRA pré-multiplicado (3 pontos: mistura de retângulos, de glifos, carregador de PNG), `DDSClient`/`Window.hpp:54`/`Canvas.hpp`; trocar o `dds.c` antigo e testar no QEMU.
 4. `appsd`, `inputd`, `installd` (com `setrlimit` de 16 MiB), `othinstalld`, `userdata.img` com quota, verificador de PIN, launcher e `systemui`.
@@ -97,7 +97,7 @@ Ver `docs/manifesto.md`, `docs/formato-app.md`. Pontos-chave **[D]**: manifesto 
 ## 8. Em aberto
 
 - Licença do projeto; textos das permissões; ações padrão além de `home`, `open`, `send`; `background` com tipos.
-- Mapa uid→faixa de empilhamento e `/etc/dds-bands`; lista de uids de sistema.
+- Mapa uid→faixa de empilhamento e `/etc/dds-bands`. A lista de uids de sistema está decidida em `etc/uids` e `docs/uids.md` (30/11).
 - Taxa real de atualização do fbdev (aparelho e QEMU); vsync real depende do driver **[?]**.
 - Cursor: quem desenha.
 - Tudo sobre como Android e iOS fazem veio de memória do Claude **[?]**; exceção conferida em 30/11: o watchdog e o snapshot do iOS (documentação da Apple, páginas "Addressing watchdog terminations" e "Preparing your UI to run in the background").

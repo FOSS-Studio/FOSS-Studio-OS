@@ -5,8 +5,8 @@ BUILD ?= build
 SAN ?=
 CXXFLAGS := -std=c++17 -O2 -g -fno-exceptions -fno-rtti -Wall -Wextra -Werror -MMD -MP $(SAN) -I.
 
-LIB_OBJ := $(BUILD)/msg.o $(BUILD)/core.o $(BUILD)/ctl.o $(BUILD)/memfd_alloc.o $(BUILD)/server.o
-TESTS := $(BUILD)/test_msg $(BUILD)/test_core $(BUILD)/test_buffers $(BUILD)/test_lifecycle $(BUILD)/test_server $(BUILD)/test_ctl
+LIB_OBJ := $(BUILD)/msg.o $(BUILD)/core.o $(BUILD)/ctl.o $(BUILD)/uidtab.o $(BUILD)/memfd_alloc.o $(BUILD)/server.o
+TESTS := $(BUILD)/test_msg $(BUILD)/test_core $(BUILD)/test_buffers $(BUILD)/test_lifecycle $(BUILD)/test_server $(BUILD)/test_ctl $(BUILD)/test_uids
 
 all: $(LIB_OBJ)
 

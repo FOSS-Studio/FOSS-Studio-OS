@@ -92,7 +92,8 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
 
 - Faixas (de /etc/dds-bands, `uid faixa`; apps de 10000 a 19999 = 300) [P]:
   100 fundo, 200 início, 300 apps, 400 teclado, 500 barras, 600 sobreposições do
-  sistema, 700 bloqueio, 800 erros críticos, 900 cursor.
+  sistema, 700 bloqueio, 800 erros críticos, 900 cursor. O launcher é app comum
+  (faixa 300, [D] 30/11); a faixa 200 fica sem dono por enquanto.
 - Só o sistema desenha acima de apps. A moldura de popup é sempre do sistema.
 - Dentro da faixa 300, só a janela do app em primeiro plano é visível. Quem diz
   qual é o primeiro plano é sempre o appsd (o DDS nunca decide sozinho) [D], por um canal de controle (socket
@@ -252,8 +253,8 @@ Mensagens [D, lista aceita pelo Root]:
 - O id_da_janela é único no DDS inteiro, então basta nos comandos.
 
 Conexão [P]:
-- Só o uid configurado do appsd (padrão 1001, palpite: ainda não há lista de uids
-  de sistema; o uid configurado deve ser de sistema, abaixo de 10000). Conferido
+- Só o uid configurado do appsd (padrão 1002, de `etc/uids` [D]; ver `docs/uids.md`;
+  o uid configurado deve ser de sistema, abaixo de 10000). Conferido
   por SO_PEERCRED. Outro uid é recusado sem resposta. Uma conexão por vez; a
   segunda é recusada e a primeira segue. O socket tem modo 0666, como o dos apps;
   a defesa é a identidade.
@@ -290,7 +291,7 @@ FRAME [P]:
 ## Em aberto
 
 - Detecção de app em primeiro plano travado, pela entrada (inputd).
-- Prazo para o CTL_END e lista de uids de sistema (uid do appsd).
+- Prazo para o CTL_END.
 - Curvas de animação além das duas, e animação da janela de partida.
 - Mapeamento exato uid → faixa e onde mora /etc/dds-bands.
 - Cursor: quem desenha, e se entra neste protocolo.
