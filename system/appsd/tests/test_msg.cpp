@@ -23,8 +23,15 @@ static BgMsg mk(uint32_t type, uint32_t kind, uint32_t code) {
     m.code = code;
     return m;
 }
-static bool same(const BgMsg& a, const BgMsg& b) { return a.type == b.type && a.kind == b.kind && a.code == b.code; }
-static BgDir dir_of(uint32_t type) { return type == kBgResult ? BgDir::ToClient : BgDir::ToServer; }
+static bool same(const BgMsg& a, const BgMsg& b) { return a.type == b.type && a.kind == b.kind && a.uid == b.uid && a.code == b.code; }
+static BgDir dir_of(uint32_t type) { return (type == kBgResult || type == kBgOpenResult) ? BgDir::ToClient : BgDir::ToServer; }
+static bool is_open(uint32_t t) { return t == kBgOpen || t == kBgOpenResult; }
+// v vai para uid nas mensagens de OPEN e para kind nas demais
+static BgMsg mkv(uint32_t type, uint32_t v, uint32_t code) {
+    BgMsg m = mk(type, 0, code);
+    if (is_open(type)) m.uid = v; else m.kind = v;
+    return m;
+}
 
 static void put32(uint8_t* p, uint32_t v) { for (int i = 0; i < 4; i++) p[i] = uint8_t(v >> (8 * i)); }
 
@@ -44,16 +51,23 @@ int main() {
         const uint8_t res[] = {101, 0, 0, 0, 16, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0};
         check("fio-result-transfer-codigo-2", bg_encode(mk(kBgResult, kBgTransfer, kBgNotAllowed), BgDir::ToClient, buf, sizeof buf, &n) &&
                                                   n == sizeof res && memcmp(buf, res, n) == 0);
+        const uint8_t op[] = {3, 0, 0, 0, 12, 0, 0, 0, 0x10, 0x27, 0, 0};  // uid 10000
+        check("fio-open-uid-10000", bg_encode(mkv(kBgOpen, 10000, 0), BgDir::ToServer, buf, sizeof buf, &n) &&
+                                        n == sizeof op && memcmp(buf, op, n) == 0);
+        const uint8_t opr[] = {102, 0, 0, 0, 16, 0, 0, 0, 0x11, 0x27, 0, 0, 3, 0, 0, 0};  // uid 10001, codigo 3
+        check("fio-open-result-uid-10001-codigo-3", bg_encode(mkv(kBgOpenResult, 10001, kOpenNotInstalled), BgDir::ToClient, buf, sizeof buf, &n) &&
+                                                        n == sizeof opr && memcmp(buf, opr, n) == 0);
     }
 
     // ida e volta de todas as mensagens validas
     {
         const uint32_t kinds[] = {0, 1, 2, 7, 0x7FFFFFFFu, 0xFFFFFFFFu};
         bool ok = true;
-        for (uint32_t type : {uint32_t(kBgBegin), uint32_t(kBgEnd), uint32_t(kBgResult)}) {
+        for (uint32_t type : {uint32_t(kBgBegin), uint32_t(kBgEnd), uint32_t(kBgResult), uint32_t(kBgOpen), uint32_t(kBgOpenResult)}) {
+            const uint32_t cmax = type == kBgResult ? kBgCodeMax : type == kBgOpenResult ? kOpenCodeMax : 0u;
             for (uint32_t k : kinds) {
-                for (uint32_t code = 0; code <= (type == kBgResult ? kBgCodeMax : 0u); code++) {
-                    const BgMsg m = mk(type, k, code);
+                for (uint32_t code = 0; code <= cmax; code++) {
+                    const BgMsg m = mkv(type, k, code);
                     size_t len = 0;
                     ok = ok && bg_encode(m, dir_of(type), buf, sizeof buf, &len) && len == bg_msg_size(type, dir_of(type));
                     BgMsg d;
@@ -98,7 +112,7 @@ int main() {
     // tipos e direcao
     {
         bool all = true;
-        for (uint32_t t : {0u, 3u, 4u, 100u, 102u, 1000u, 0xFFFFFFFFu}) {
+        for (uint32_t t : {0u, 4u, 100u, 103u, 1000u, 0xFFFFFFFFu}) {
             uint8_t b[12];
             memset(b, 0, sizeof b);
             put32(b, t);
@@ -109,6 +123,10 @@ int main() {
         check("tipos-desconhecidos", all);
         bg_encode(mk(kBgResult, 0, 0), BgDir::ToClient, buf, sizeof buf, &n);
         check("result-nao-vale-do-app-para-o-appsd", bg_decode(buf, n, 0, BgDir::ToServer, &out) == BgDecodeError::UnknownType);
+        bg_encode(mkv(kBgOpenResult, 10000, 0), BgDir::ToClient, buf, sizeof buf, &n);
+        check("open-result-nao-vale-do-app-para-o-appsd", bg_decode(buf, n, 0, BgDir::ToServer, &out) == BgDecodeError::UnknownType);
+        bg_encode(mkv(kBgOpen, 10000, 0), BgDir::ToServer, buf, sizeof buf, &n);
+        check("open-nao-vale-do-appsd-para-o-app", bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::UnknownType);
         bg_encode(mk(kBgBegin, 0, 0), BgDir::ToServer, buf, sizeof buf, &n);
         check("begin-nao-vale-do-appsd-para-o-app", bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::UnknownType);
         bg_encode(mk(kBgEnd, 0, 0), BgDir::ToServer, buf, sizeof buf, &n);
@@ -119,13 +137,36 @@ int main() {
     {
         bg_encode(mk(kBgBegin, 0, 0), BgDir::ToServer, buf, sizeof buf, &n);
         check("fd-anexado-recusado", bg_decode(buf, n, 1, BgDir::ToServer, &out) == BgDecodeError::BadFds);
-        check("saida-zerada-em-erro", out.type == 0 && out.kind == 0 && out.code == 0);
+        check("saida-zerada-em-erro", out.type == 0 && out.kind == 0 && out.uid == 0 && out.code == 0);
         bg_encode(mk(kBgResult, 1, 3), BgDir::ToClient, buf, sizeof buf, &n);
         check("codigo-3-vale", bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::Ok && out.code == 3);
         put32(buf + 12, 4);
         check("codigo-4-recusado", bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::BadField);
         put32(buf + 12, 0xFFFFFFFFu);
         check("codigo-enorme-recusado", bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::BadField);
+        // OPEN: qualquer uid e aceito no fio (a regra de faixa e do open.h)
+        {
+            bool ok = true;
+            for (uint32_t u : {0u, 1u, 9999u, 10000u, 19999u, 20000u, 0xFFFFFFFFu}) {
+                bg_encode(mkv(kBgOpen, u, 0), BgDir::ToServer, buf, sizeof buf, &n);
+                ok = ok && bg_decode(buf, n, 0, BgDir::ToServer, &out) == BgDecodeError::Ok && out.uid == u && out.kind == 0 && out.code == 0;
+            }
+            check("open-aceita-qualquer-uid", ok);
+        }
+        bg_encode(mkv(kBgOpenResult, 10000, 3), BgDir::ToClient, buf, sizeof buf, &n);
+        check("open-result-codigo-3-vale", bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::Ok && out.code == 3 && out.uid == 10000);
+        put32(buf + 12, 4);
+        check("open-result-codigo-4-recusado", bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::BadField);
+        bg_encode(mkv(kBgOpen, 10000, 0), BgDir::ToServer, buf, sizeof buf, &n);
+        check("open-fd-anexado-recusado", bg_decode(buf, n, 1, BgDir::ToServer, &out) == BgDecodeError::BadFds);
+        {
+            bool all = true;
+            for (size_t k = 0; k < n; k++) {
+                const BgDecodeError e = bg_decode(buf, k, 0, BgDir::ToServer, &out);
+                all = all && (e == BgDecodeError::TooShort || e == BgDecodeError::BadLength);
+            }
+            check("open-truncada-nunca-passa", all);
+        }
     }
 
     // encode recusa o que nao vale
@@ -136,11 +177,27 @@ int main() {
         check("encode-begin-com-codigo", !bg_encode(mk(kBgBegin, 0, 1), BgDir::ToServer, buf, sizeof buf, &len));
         check("encode-end-com-codigo", !bg_encode(mk(kBgEnd, 0, 1), BgDir::ToServer, buf, sizeof buf, &len));
         check("encode-codigo-4", !bg_encode(mk(kBgResult, 0, 4), BgDir::ToClient, buf, sizeof buf, &len));
+        check("encode-open-com-kind", !bg_encode(mk(kBgOpen, 1, 0), BgDir::ToServer, buf, sizeof buf, &len));
+        check("encode-open-com-codigo", !bg_encode(mk(kBgOpen, 0, 1), BgDir::ToServer, buf, sizeof buf, &len));
+        check("encode-open-direcao-errada", !bg_encode(mkv(kBgOpen, 10000, 0), BgDir::ToClient, buf, sizeof buf, &len));
+        check("encode-open-result-com-kind", !bg_encode(mk(kBgOpenResult, 1, 0), BgDir::ToClient, buf, sizeof buf, &len));
+        check("encode-open-result-codigo-4", !bg_encode(mkv(kBgOpenResult, 10000, 4), BgDir::ToClient, buf, sizeof buf, &len));
+        check("encode-open-result-direcao-errada", !bg_encode(mkv(kBgOpenResult, 10000, 0), BgDir::ToServer, buf, sizeof buf, &len));
+        {
+            BgMsg b = mk(kBgBegin, 0, 0);
+            b.uid = 1;
+            check("encode-begin-com-uid", !bg_encode(b, BgDir::ToServer, buf, sizeof buf, &len));
+            BgMsg r = mk(kBgResult, 0, 0);
+            r.uid = 1;
+            check("encode-result-com-uid", !bg_encode(r, BgDir::ToClient, buf, sizeof buf, &len));
+        }
         check("encode-buffer-pequeno", !bg_encode(mk(kBgBegin, 0, 0), BgDir::ToServer, buf, 11, &len) && len == 0);
         check("encode-buffer-exato", bg_encode(mk(kBgBegin, 0, 0), BgDir::ToServer, buf, 12, &len) && len == 12);
         check("tamanhos-por-tipo", bg_msg_size(kBgBegin, BgDir::ToServer) == 12 && bg_msg_size(kBgEnd, BgDir::ToServer) == 12 &&
                                        bg_msg_size(kBgResult, BgDir::ToClient) == 16 && bg_msg_size(kBgResult, BgDir::ToServer) == 0 &&
-                                       bg_msg_size(kBgBegin, BgDir::ToClient) == 0);
+                                       bg_msg_size(kBgBegin, BgDir::ToClient) == 0 &&
+                                       bg_msg_size(kBgOpen, BgDir::ToServer) == 12 && bg_msg_size(kBgOpen, BgDir::ToClient) == 0 &&
+                                       bg_msg_size(kBgOpenResult, BgDir::ToClient) == 16 && bg_msg_size(kBgOpenResult, BgDir::ToServer) == 0);
     }
 
     // fuzzer: nunca quebra; o que for aceito e canonico (reescreve os mesmos bytes)
@@ -151,7 +208,8 @@ int main() {
             uint8_t b[40];
             size_t len;
             if (rnd() % 2) {  // quase valida: mensagem boa com bytes trocados
-                const uint32_t type = (rnd() % 3 == 0) ? kBgResult : ((rnd() & 1) ? kBgBegin : kBgEnd);
+                static const uint32_t types[] = {kBgBegin, kBgEnd, kBgOpen, kBgResult, kBgOpenResult};
+                const uint32_t type = types[rnd() % 5];
                 len = bg_msg_size(type, dir_of(type));
                 put32(b, type);
                 put32(b + 4, uint32_t(len));
@@ -166,7 +224,7 @@ int main() {
                 BgMsg m;
                 const BgDecodeError e = bg_decode(b, len, uint32_t(rnd() % 4 == 0), d, &m);
                 if (e != BgDecodeError::Ok) {
-                    ok = ok && m.type == 0 && m.kind == 0 && m.code == 0;
+                    ok = ok && m.type == 0 && m.kind == 0 && m.uid == 0 && m.code == 0;
                     continue;
                 }
                 accepted++;

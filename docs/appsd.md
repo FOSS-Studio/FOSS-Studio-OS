@@ -15,7 +15,12 @@ Fatia 1, feita em 02/12 [F]: biblioteca sem socket em `system/appsd/`.
 classes de app, `bg_handle` que diz se responde ou derruba a conexão). Testes em
 `system/appsd/tests/` (`make test` em `system/appsd`): formato no fio, todas as
 truncagens, fuzzer que confere que o aceito é canônico, e um modelo de referência
-com operações aleatórias; também com UBSan e ASan. Falta: socket, `main`, leitura
+com operações aleatórias; também com UBSan e ASan.
+
+Fatia 2, parte 1, feita em 02/12 [F]: mensagens `OPEN` e `OPEN_RESULT` em
+`msg.*` e a regra de quem pode abrir em `open.h`/`open.cpp` (decisão pura:
+`open_decide` e `open_handle`), com `tests/test_open.cpp`. Falta, na parte 2, o
+plano da troca de primeiro plano. Falta também: socket, `main`, leitura
 do manifesto e de `etc/uids`, criação do processo e o estado de primeiro plano
 vindo do DDS.
 
@@ -136,6 +141,8 @@ O app que não declarou tipo nunca entra na classe 2.
 | `BG_BEGIN` (1) | app → `appsd` | tipo: 0 `audio`, 1 `transfer` |
 | `BG_END` (2) | app → `appsd` | tipo |
 | `BG_RESULT` (101) | `appsd` → app | tipo, código |
+| `OPEN` (3) | launcher ou sistema → `appsd` | uid do app de destino |
+| `OPEN_RESULT` (102) | `appsd` → quem pediu | uid, código |
 
 - Códigos de `BG_RESULT`: 0 aceito; 1 tipo não declarado no manifesto; 2 sem
   direito de iniciar (app em cache e sem trabalho ativo); 3 tipo desconhecido.
@@ -144,6 +151,30 @@ O app que não declarou tipo nunca entra na classe 2.
   ignorado, sem erro; mensagem malformada ou de tipo que o app não deveria mandar
   derruba só a conexão daquele app, como no DDS; Parar e pressão de memória não
   geram mensagem para o app, que é encerrado sem aviso.
+
+## Primeiro plano e `OPEN` [D, 02/12]
+
+- **Só um pedido explícito muda o primeiro plano.** Uma janela nova
+  (`WINDOW_NEW`) não muda [D].
+- **Quem pode pedir `OPEN`:** só o launcher (o app que atende a ação `home`) e os
+  uids de sistema (uid < 10000). Um app comum em primeiro plano não pode: dois apps
+  poderiam ficar abrindo um ao outro sem fim [D].
+- **Consequência em aberto:** `open` e `send` entre apps precisam passar por um
+  caminho do sistema, que ainda não foi desenhado.
+- **O app de destino é identificado pelo uid** (10000 a 19999) [D].
+- Códigos de `OPEN_RESULT`: 0 aceito; 1 negado (quem pede não pode); 2 uid fora de
+  10000 a 19999; 3 uid sem app instalado. Ordem das checagens: direito, faixa,
+  instalado (quem não pode não descobre quais apps existem) [P].
+- Padrões [P]: `OPEN` do app que já está em primeiro plano responde 0 e não muda
+  nada; pedido negado responde 1 e não derruba a conexão; mensagem que não é
+  `OPEN` derruba só aquela conexão. O decodificador aceita qualquer uid e deixa a
+  faixa para o `open.cpp`.
+- Quando aceito, o `appsd` manda `BACKGROUND` para as janelas do app antigo e
+  `FOREGROUND` para as do novo, numa transação `CTL_BEGIN`/`CTL_END`; se o app
+  não está rodando, o `appsd` o inicia (a criação do processo ainda não foi
+  desenhada). Isso é a parte 2.
+- Atenção à parte 2: a transação do `dds-ctl` tem no máximo 16 comandos e são 8
+  janelas por uid; 8 do app antigo mais 8 do novo dá exatamente 16.
 
 ## Em aberto
 

@@ -10,8 +10,10 @@
 constexpr uint32_t kBgHeader = 8;
 constexpr uint32_t kBgMaxSize = 64;
 
-// app -> appsd: 1 e 2. appsd -> app: 101.
-enum BgType : uint32_t { kBgBegin = 1, kBgEnd = 2, kBgResult = 101 };
+// app -> appsd: 1 (BG_BEGIN), 2 (BG_END) e 3 (OPEN). appsd -> app: 101 (BG_RESULT)
+// e 102 (OPEN_RESULT). OPEN so e aceito do launcher e de uids de sistema; quem
+// decide isso e open.h, nao o decodificador.
+enum BgType : uint32_t { kBgBegin = 1, kBgEnd = 2, kBgOpen = 3, kBgResult = 101, kBgOpenResult = 102 };
 
 // Tipos de trabalho em segundo plano da v1. O decodificador aceita qualquer u32
 // no campo "tipo": tipo desconhecido nao e mensagem malformada, o appsd responde
@@ -27,13 +29,24 @@ enum BgCode : uint32_t {
 };
 constexpr uint32_t kBgCodeMax = kBgUnknownKind;
 
+// Codigos do OPEN_RESULT. O decodificador aceita qualquer u32 no campo uid: uid
+// fora da faixa nao e mensagem malformada, o appsd responde kOpenBadUid.
+enum OpenCode : uint32_t {
+    kOpenOk = 0,
+    kOpenDenied = 1,        // quem pede nao e o launcher nem uid de sistema
+    kOpenBadUid = 2,        // fora de 10000 a 19999
+    kOpenNotInstalled = 3,  // uid de app sem app instalado
+};
+constexpr uint32_t kOpenCodeMax = kOpenNotInstalled;
+
 enum class BgDir : uint8_t { ToServer, ToClient };  // ToServer = app -> appsd
 
-// Campos alem dos usados ficam 0.
+// Campos que a mensagem nao tem ficam 0 (o codificador recusa se nao estiverem).
 struct BgMsg {
     uint32_t type;
-    uint32_t kind;  // BEGIN, END e RESULT
-    uint32_t code;  // so RESULT
+    uint32_t kind;  // BG_BEGIN, BG_END e BG_RESULT
+    uint32_t uid;   // OPEN e OPEN_RESULT: uid do app de destino
+    uint32_t code;  // BG_RESULT (BgCode) e OPEN_RESULT (OpenCode)
 };
 
 enum class BgDecodeError : uint8_t { Ok, TooShort, BadLength, UnknownType, BadField, BadFds };
