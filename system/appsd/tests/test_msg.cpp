@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
+// Formato das mensagens do canal dos apps com o appsd (msg.h).
+#include "msg.h"
+
+#include <initializer_list>
+#include <stdio.h>
+#include <string.h>
+
+static int failures = 0;
+static void check(const char* name, bool cond) {
+    if (cond) printf("ok %s\n", name);
+    else { printf("FALHOU %s\n", name); failures++; }
+}
+
+static uint64_t rs = 0x9E3779B97F4A7C15ull;
+static uint64_t rnd() { rs ^= rs << 13; rs ^= rs >> 7; rs ^= rs << 17; return rs; }
+
+static BgMsg mk(uint32_t type, uint32_t kind, uint32_t code) {
+    BgMsg m;
+    memset(&m, 0, sizeof m);
+    m.type = type;
+    m.kind = kind;
+    m.code = code;
+    return m;
+}
+static bool same(const BgMsg& a, const BgMsg& b) { return a.type == b.type && a.kind == b.kind && a.code == b.code; }
+static BgDir dir_of(uint32_t type) { return type == kBgResult ? BgDir::ToClient : BgDir::ToServer; }
+
+static void put32(uint8_t* p, uint32_t v) { for (int i = 0; i < 4; i++) p[i] = uint8_t(v >> (8 * i)); }
+
+int main() {
+    uint8_t buf[kBgMaxSize + 8];
+    size_t n = 99;
+    BgMsg out;
+
+    // bytes exatos no fio (little endian)
+    {
+        const uint8_t want[] = {1, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0};
+        check("fio-begin-audio", bg_encode(mk(kBgBegin, kBgAudio, 0), BgDir::ToServer, buf, sizeof buf, &n) &&
+                                     n == sizeof want && memcmp(buf, want, n) == 0);
+        const uint8_t end_t[] = {2, 0, 0, 0, 12, 0, 0, 0, 1, 0, 0, 0};
+        check("fio-end-transfer", bg_encode(mk(kBgEnd, kBgTransfer, 0), BgDir::ToServer, buf, sizeof buf, &n) &&
+                                      n == sizeof end_t && memcmp(buf, end_t, n) == 0);
+        const uint8_t res[] = {101, 0, 0, 0, 16, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0};
+        check("fio-result-transfer-codigo-2", bg_encode(mk(kBgResult, kBgTransfer, kBgNotAllowed), BgDir::ToClient, buf, sizeof buf, &n) &&
+                                                  n == sizeof res && memcmp(buf, res, n) == 0);
+    }
+
+    // ida e volta de todas as mensagens validas
+    {
+        const uint32_t kinds[] = {0, 1, 2, 7, 0x7FFFFFFFu, 0xFFFFFFFFu};
+        bool ok = true;
+        for (uint32_t type : {uint32_t(kBgBegin), uint32_t(kBgEnd), uint32_t(kBgResult)}) {
+            for (uint32_t k : kinds) {
+                for (uint32_t code = 0; code <= (type == kBgResult ? kBgCodeMax : 0u); code++) {
+                    const BgMsg m = mk(type, k, code);
+                    size_t len = 0;
+                    ok = ok && bg_encode(m, dir_of(type), buf, sizeof buf, &len) && len == bg_msg_size(type, dir_of(type));
+                    BgMsg d;
+                    ok = ok && bg_decode(buf, len, 0, dir_of(type), &d) == BgDecodeError::Ok && same(d, m);
+                }
+            }
+        }
+        check("ida-e-volta", ok);
+        check("tipo-desconhecido-e-aceito-no-fio", bg_decode(buf, 0, 0, BgDir::ToServer, &out) == BgDecodeError::TooShort);
+    }
+    {
+        bg_encode(mk(kBgBegin, 7, 0), BgDir::ToServer, buf, sizeof buf, &n);
+        check("begin-com-tipo-7-decodifica", bg_decode(buf, n, 0, BgDir::ToServer, &out) == BgDecodeError::Ok && out.kind == 7);
+    }
+
+    // tamanhos
+    {
+        bg_encode(mk(kBgBegin, 0, 0), BgDir::ToServer, buf, sizeof buf, &n);
+        bool all = true;
+        for (size_t k = 0; k < n; k++) {
+            const BgDecodeError e = bg_decode(buf, k, 0, BgDir::ToServer, &out);
+            all = all && (e == BgDecodeError::TooShort || e == BgDecodeError::BadLength);
+        }
+        check("truncada-nunca-passa", all);
+        buf[n] = 0;
+        check("byte-a-mais", bg_decode(buf, n + 1, 0, BgDir::ToServer, &out) == BgDecodeError::BadLength);
+        uint8_t b2[16];
+        memcpy(b2, buf, n);
+        put32(b2 + 4, 16);
+        check("tamanho-do-cabecalho-mente", bg_decode(b2, n, 0, BgDir::ToServer, &out) == BgDecodeError::BadLength);
+        put32(b2 + 4, 8);
+        check("tamanho-8-e-so-cabecalho", bg_decode(b2, 8, 0, BgDir::ToServer, &out) == BgDecodeError::BadLength);
+        put32(b2 + 4, 0xFFFFFFFFu);
+        check("tamanho-enorme", bg_decode(b2, n, 0, BgDir::ToServer, &out) == BgDecodeError::BadLength);
+        uint8_t big[kBgMaxSize + 8];
+        memset(big, 0, sizeof big);
+        put32(big, kBgBegin);
+        put32(big + 4, kBgMaxSize + 8);
+        check("acima-do-maximo", bg_decode(big, kBgMaxSize + 8, 0, BgDir::ToServer, &out) == BgDecodeError::BadLength);
+    }
+
+    // tipos e direcao
+    {
+        bool all = true;
+        for (uint32_t t : {0u, 3u, 4u, 100u, 102u, 1000u, 0xFFFFFFFFu}) {
+            uint8_t b[12];
+            memset(b, 0, sizeof b);
+            put32(b, t);
+            put32(b + 4, 12);
+            all = all && bg_decode(b, 12, 0, BgDir::ToServer, &out) == BgDecodeError::UnknownType;
+            all = all && bg_decode(b, 12, 0, BgDir::ToClient, &out) == BgDecodeError::UnknownType;
+        }
+        check("tipos-desconhecidos", all);
+        bg_encode(mk(kBgResult, 0, 0), BgDir::ToClient, buf, sizeof buf, &n);
+        check("result-nao-vale-do-app-para-o-appsd", bg_decode(buf, n, 0, BgDir::ToServer, &out) == BgDecodeError::UnknownType);
+        bg_encode(mk(kBgBegin, 0, 0), BgDir::ToServer, buf, sizeof buf, &n);
+        check("begin-nao-vale-do-appsd-para-o-app", bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::UnknownType);
+        bg_encode(mk(kBgEnd, 0, 0), BgDir::ToServer, buf, sizeof buf, &n);
+        check("end-nao-vale-do-appsd-para-o-app", bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::UnknownType);
+    }
+
+    // fds, codigos e saida zerada em erro
+    {
+        bg_encode(mk(kBgBegin, 0, 0), BgDir::ToServer, buf, sizeof buf, &n);
+        check("fd-anexado-recusado", bg_decode(buf, n, 1, BgDir::ToServer, &out) == BgDecodeError::BadFds);
+        check("saida-zerada-em-erro", out.type == 0 && out.kind == 0 && out.code == 0);
+        bg_encode(mk(kBgResult, 1, 3), BgDir::ToClient, buf, sizeof buf, &n);
+        check("codigo-3-vale", bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::Ok && out.code == 3);
+        put32(buf + 12, 4);
+        check("codigo-4-recusado", bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::BadField);
+        put32(buf + 12, 0xFFFFFFFFu);
+        check("codigo-enorme-recusado", bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::BadField);
+    }
+
+    // encode recusa o que nao vale
+    {
+        size_t len = 5;
+        check("encode-tipo-desconhecido", !bg_encode(mk(9, 0, 0), BgDir::ToServer, buf, sizeof buf, &len) && len == 0);
+        check("encode-direcao-errada", !bg_encode(mk(kBgResult, 0, 0), BgDir::ToServer, buf, sizeof buf, &len));
+        check("encode-begin-com-codigo", !bg_encode(mk(kBgBegin, 0, 1), BgDir::ToServer, buf, sizeof buf, &len));
+        check("encode-end-com-codigo", !bg_encode(mk(kBgEnd, 0, 1), BgDir::ToServer, buf, sizeof buf, &len));
+        check("encode-codigo-4", !bg_encode(mk(kBgResult, 0, 4), BgDir::ToClient, buf, sizeof buf, &len));
+        check("encode-buffer-pequeno", !bg_encode(mk(kBgBegin, 0, 0), BgDir::ToServer, buf, 11, &len) && len == 0);
+        check("encode-buffer-exato", bg_encode(mk(kBgBegin, 0, 0), BgDir::ToServer, buf, 12, &len) && len == 12);
+        check("tamanhos-por-tipo", bg_msg_size(kBgBegin, BgDir::ToServer) == 12 && bg_msg_size(kBgEnd, BgDir::ToServer) == 12 &&
+                                       bg_msg_size(kBgResult, BgDir::ToClient) == 16 && bg_msg_size(kBgResult, BgDir::ToServer) == 0 &&
+                                       bg_msg_size(kBgBegin, BgDir::ToClient) == 0);
+    }
+
+    // fuzzer: nunca quebra; o que for aceito e canonico (reescreve os mesmos bytes)
+    {
+        bool ok = true;
+        size_t accepted = 0;
+        for (int i = 0; i < 300000; i++) {
+            uint8_t b[40];
+            size_t len;
+            if (rnd() % 2) {  // quase valida: mensagem boa com bytes trocados
+                const uint32_t type = (rnd() % 3 == 0) ? kBgResult : ((rnd() & 1) ? kBgBegin : kBgEnd);
+                len = bg_msg_size(type, dir_of(type));
+                put32(b, type);
+                put32(b + 4, uint32_t(len));
+                for (size_t k = 8; k < len; k++) b[k] = uint8_t(rnd());
+                if (rnd() % 3 == 0) b[rnd() % len] = uint8_t(rnd());
+                if (rnd() % 8 == 0) len = rnd() % (sizeof b);
+            } else {
+                len = rnd() % sizeof b;
+                for (size_t k = 0; k < len; k++) b[k] = uint8_t(rnd());
+            }
+            for (BgDir d : {BgDir::ToServer, BgDir::ToClient}) {
+                BgMsg m;
+                const BgDecodeError e = bg_decode(b, len, uint32_t(rnd() % 4 == 0), d, &m);
+                if (e != BgDecodeError::Ok) {
+                    ok = ok && m.type == 0 && m.kind == 0 && m.code == 0;
+                    continue;
+                }
+                accepted++;
+                uint8_t again[kBgMaxSize];
+                size_t k2 = 0;
+                ok = ok && bg_encode(m, d, again, sizeof again, &k2) && k2 == len && memcmp(again, b, len) == 0;
+            }
+        }
+        printf("   fuzzer: %zu aceitas\n", accepted);
+        check("fuzzer-msg", ok && accepted > 10000);
+    }
+
+    if (failures) {
+        printf("%d teste(s) falharam\n", failures);
+        return 1;
+    }
+    printf("todos os testes passaram\n");
+    return 0;
+}

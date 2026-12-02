@@ -7,6 +7,18 @@ O `appsd` ainda não existe. Este documento junta o que já foi decidido sobre e
 e deixa claro o que está aberto. Os números e as fontes de Android e iOS estão em
 `docs/numeros.md`.
 
+## Código
+
+Fatia 1, feita em 02/12 [F]: biblioteca sem socket em `system/appsd/`.
+`msg.h`/`msg.cpp` (formato das três mensagens, decodificador e codificador) e
+`bg.h`/`bg.cpp` (regras de `BG_BEGIN` e `BG_END`, tipos declarados e ativos,
+classes de app, `bg_handle` que diz se responde ou derruba a conexão). Testes em
+`system/appsd/tests/` (`make test` em `system/appsd`): formato no fio, todas as
+truncagens, fuzzer que confere que o aceito é canônico, e um modelo de referência
+com operações aleatórias; também com UBSan e ASan. Falta: socket, `main`, leitura
+do manifesto e de `etc/uids`, criação do processo e o estado de primeiro plano
+vindo do DDS.
+
 ## Papel
 
 - Inicia e encerra os apps; cada app roda com o seu uid, de 10000 a 19999, dado

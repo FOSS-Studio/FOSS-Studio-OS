@@ -90,7 +90,7 @@ Ver `docs/manifesto.md`, `docs/formato-app.md`. Pontos-chave **[D]**: manifesto 
 1. **Fatia 3b do DDS: feita** (`ctl.*`, `Core::on_vsync`, `timerfd` no `Server`; 6 suítes, também com UBSan e ASan). Mudança de comportamento: FRAME não liga mais o prazo de resposta, só o FOREGROUND. Uids decididos em 30/11 (`etc/uids`, `docs/uids.md`, `uidtab.*`; `appsd` = 1002). Pendente de confirmação do Root, por serem [P]: limite de 16 comandos por transação e prazo só depois do FOREGROUND.
 2. **Fatia 4:** composição (back buffer em RAM, área suja, oclusão, NEON), saída `fbdev`, snapshots reais, fence.
 3. **Adaptar o framework:** `render.c` para BGRA pré-multiplicado (3 pontos: mistura de retângulos, de glifos, carregador de PNG), `DDSClient`/`Window.hpp:54`/`Canvas.hpp`; trocar o `dds.c` antigo e testar no QEMU.
-4. `appsd` (desenho em `docs/appsd.md`), `inputd`, `installd` (com `setrlimit` de 16 MiB), `othinstalld`, `userdata.img` com quota, verificador de PIN, launcher e `systemui`.
+4. `appsd` (desenho em `docs/appsd.md`; fatia 1, a biblioteca de mensagens e regras, feita em 02/12), `inputd`, `installd` (com `setrlimit` de 16 MiB), `othinstalld`, `userdata.img` com quota, verificador de PIN, launcher e `systemui`.
 5. Limpezas: tirar `build/*.o` do git, excluir `docs` e `logs` do rootfs, rodar ASan e `RUN_HARDLINK=1` no notebook.
 6. Hardware próprio (Moto G5, Radxa) só depois de launcher decente.
 
@@ -120,6 +120,7 @@ Todas do Root, uma por vez, com as fontes em `docs/numeros.md`.
 - **Início e duração [D]:** o aviso de início só é aceito de app em primeiro plano ou que já tem trabalho ativo; sem tempo máximo na v1.
 - **Ordem de encerramento sob pressão [D]:** cache (menos recente primeiro, app anterior e launcher por último), depois trabalho em segundo plano, e o primeiro plano só em pressão crítica.
 - **Canal dos apps com o `appsd` [D]:** socket `SOCK_SEQPACKET` em `/dev/socket/appsd`, `SO_PEERCRED` e o formato do DDS; mensagens `BG_BEGIN`, `BG_END` e `BG_RESULT` (códigos 0 a 3), com padrões idempotentes. Detalhes em `docs/appsd.md`.
+- **Fatia 1 do `appsd` [F]:** `system/appsd/` (`msg.*`, `bg.*`, testes e `Makefile`); 69 `ok`, também com UBSan e ASan; os testes pegaram 7 de 7 mutações feitas no código em uma cópia.
 - **Aberto (ver `docs/appsd.md`):** limiares de pressão, o canal do `appsd` com o `systemui` e o `configuracoes`, como ele cria o processo, detecção de primeiro plano travado, o popup de instalação e quem reinicia o `appsd`.
 
 ## Como retomar
