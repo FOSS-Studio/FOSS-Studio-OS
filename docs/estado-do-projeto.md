@@ -96,7 +96,7 @@ Ver `docs/manifesto.md`, `docs/formato-app.md`. Pontos-chave **[D]**: manifesto 
 
 ## 8. Em aberto
 
-- Licença do projeto; textos das permissões; ações padrão além de `home`, `open`, `send`. (`background` com tipos: decidido em 01/12, ver seção 9; falta como o app avisa o `appsd`, ver `docs/appsd.md`.)
+- Licença do projeto; textos das permissões; ações padrão além de `home`, `open`, `send`. (`background` com tipos, aviso, visibilidade e concessão: decididos em 01/12, ver seção 9.)
 - Mapa uid→faixa de empilhamento e `/etc/dds-bands`. A lista de uids de sistema está decidida em `etc/uids` e `docs/uids.md` (30/11).
 - Taxa real de atualização do fbdev (aparelho e QEMU); vsync real depende do driver **[?]**.
 - Cursor: quem desenha.
@@ -114,7 +114,9 @@ Todas do Root, uma por vez, com as fontes em `docs/numeros.md`.
 - **Três classes de app na v1 [D]:** primeiro plano, segundo plano com trabalho, segundo plano em cache.
 - **`background` com tipos [D, feito]:** `background.audio` e `background.transfer` na seção `[permission]` do manifesto (11 permissões, bits 0x7FF); o nome `background` sozinho não existe mais; commit `431f030`.
 - **Testes:** DDS, 7 suítes, 429 `ok`, `rc=0`, também com UBSan; no Termux 420 `ok` (o teste do socket real do `dds-ctl` pula quando o uid não é de sistema, 9 checks). `sdk/app`, no Debian via proot: 570 `ok`, `rc=0`.
-- **Aberto (ver `docs/appsd.md`):** como o app avisa o `appsd` que começou ou parou um trabalho em segundo plano (opções A e B, sem decisão), notificação obrigatória, prazos por tipo, limiares de pressão e ordem de encerramento.
+- **Aviso de início e fim [D]:** o app avisa o `appsd` por tipo; o `appsd` confere o manifesto e recusa o que não foi declarado (modelo do Android). Descartado: serviço do sistema executando a transferência (iOS).
+- **Visibilidade [D]:** sem notificação obrigatória do app. Dois níveis de concessão por app e por tipo ("só em uso", padrão, e "sempre"); com "sempre" o app escolhe se mostra o indicador da barra (regra do iOS); a lista de apps ativos com botão Parar (Android 13) mostra sempre todos. Quem concede: só o `configuracoes`.
+- **Aberto (ver `docs/appsd.md`):** valor padrão do indicador para apps com "sempre", prazos por tipo, se o app pode iniciar trabalho em segundo plano estando em segundo plano, limiares de pressão e ordem de encerramento, os canais do `appsd` (com os apps, o `systemui` e o `configuracoes`) e como ele cria o processo.
 
 ## Como retomar
 

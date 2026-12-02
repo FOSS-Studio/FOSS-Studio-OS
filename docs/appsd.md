@@ -51,29 +51,57 @@ O app que não declarou tipo nunca entra na classe 2.
 - Tipo novo entra depois sem quebrar os atuais, desde que o manifesto aceite só
   nomes conhecidos na versão do sistema.
 
+## Aviso de início e de fim [D, 01/12]
+
+- O app manda ao `appsd` um aviso de início e outro de fim por tipo (`audio` ou
+  `transfer`). O `appsd` confere o manifesto, mantém o app na classe 2 enquanto
+  houver pelo menos um tipo ativo e recusa o tipo que não foi declarado. É o
+  modelo do Android, onde `startForeground(id, notificação, tipo)` falha se o tipo
+  não está no manifesto ou falta a permissão [F].
+- Descartada: um serviço do sistema executar a transferência e o app poder ser
+  suspenso, como nas sessões de transferência em segundo plano do iOS [F]. Exige
+  um serviço que não existe e não cobre `audio`. Pode entrar depois por cima do
+  aviso, sem quebrá-lo.
+
+## Visibilidade para o usuário [D, 01/12]
+
+- **Sem notificação obrigatória do app.** A do Android foi descartada.
+- **Dois níveis de concessão por app e por tipo:** "só em uso" (padrão) e "sempre".
+  Regra do iOS [F]: com "sempre", o app escolhe se mostra o indicador na barra (no
+  iOS o padrão é desligado e a Apple pede para ligar "por transparência"); com
+  "só em uso", o sistema mostra o indicador e o app não decide.
+- **Lista de apps ativos com botão Parar**, como o Gerenciador de Tarefas do
+  Android 13 [F]. Mostra **sempre todos** os apps com trabalho em segundo plano,
+  inclusive os que esconderam o indicador da barra. Parar encerra o app inteiro e o
+  app não recebe aviso (como no Android [F]); quem encerra é o `appsd`.
+- **Quem concede:** só o app `configuracoes` (uid 1009). Todo tipo começa em "só
+  em uso"; o usuário sobe para "sempre", por app e por tipo, nas configurações.
+  Sem popup na instalação e sem pergunta na hora (o popup do `othinstalld` segue
+  fora da versão atual).
+- O indicador da barra e a lista são desenhados pelo `systemui` (uid 1007) a
+  partir do estado que o `appsd` publica [P].
+- O iOS só tem indicador para recursos sensíveis (localização, microfone,
+  câmera); para `audio` e `transfer` não achei nenhum descrito [?]. Aqui o
+  indicador vai além do que o iOS faz.
+
 ## Em aberto
 
-1. **Como o app avisa o `appsd`, em tempo de execução, que começou ou parou o
-   trabalho de um tipo.** Duas opções, nenhuma decidida:
-   - **A [P, recomendada]:** o app manda ao `appsd` um aviso de início e outro de
-     fim por tipo. O `appsd` confere o manifesto, mantém o app na classe 2
-     enquanto houver tipo ativo e recusa o que não foi declarado. É o modelo do
-     Android: `startForeground(id, notificação, tipo)`, que falha se o tipo não
-     está no manifesto ou falta a permissão [F].
-   - **B:** um serviço do sistema executa a transferência e o app pode ser
-     suspenso, como as sessões de transferência em segundo plano do iOS [F].
-     Exigiria um serviço de transferência que não existe e não serve para `audio`.
-2. Se iniciar trabalho em segundo plano exige notificação visível (o Android
-   exige; já existem `notifd` na tabela de uids e a permissão `notifications`).
-3. Prazos: tempo máximo por tipo e prazo para o app avisar depois de iniciar (o
+1. O valor padrão do indicador da barra para apps com "sempre" (o iOS usa
+   desligado).
+2. Prazos: tempo máximo por tipo e prazo para o app avisar depois de iniciar (o
    Android usa 5 s para `startForeground()` [F]).
-4. Se o app pode iniciar trabalho em segundo plano estando em segundo plano (o
+3. Se o app pode iniciar trabalho em segundo plano estando em segundo plano (o
    Android recusa desde a versão 12, com exceções [F]).
-5. Limiares de pressão e ordem de encerramento (ver acima).
-6. O canal entre os apps e o `appsd`: nome do socket, mensagens e identidade
-   (`SO_PEERCRED`, como no DDS).
+4. Limiares de pressão de memória e ordem de encerramento (ver acima).
+5. O canal entre os apps e o `appsd`: nome do socket, mensagens (início e fim com
+   o tipo) e identidade (`SO_PEERCRED`, como no DDS).
+6. O canal entre o `appsd` e o `systemui` e o `configuracoes`: como o estado
+   (apps ativos, indicador) é publicado e como chegam o pedido de Parar e a
+   mudança de nível de concessão.
 7. Como o `appsd` cria o processo do app: o Android usa o Zygote por socket e
    ajusta PID e cgroup [F]; o que o `appsd` faz com uid, `setuid` e limites ainda
    não foi desenhado.
 8. Detecção de app em primeiro plano travado pela entrada, que depende do
    `inputd` (ver `docs/estado-do-projeto.md`).
+9. Textos das permissões e o popup de instalação do `othinstalld`, fora da versão
+   atual; até lá a concessão é só pelo `configuracoes`.
