@@ -110,18 +110,41 @@ O app que não declarou tipo nunca entra na classe 2.
 - O prazo de 5 s do Android para `startForeground()` não se aplica: o nosso aviso
   de início é uma mensagem só, sem os dois passos do Android.
 
+## Canal entre os apps e o `appsd` [D, 01/12]
+
+- Mesmo desenho do DDS: socket `SOCK_SEQPACKET` em `/dev/socket/appsd` (modo 0666),
+  identidade por `SO_PEERCRED` (o app nunca informa o uid), cabeçalho de 8 bytes
+  (tipo e tamanho) e tabelas de campos fixos, com o mesmo estilo de decodificador
+  e de teste de fuzzer. No Android o canal é o Binder e no iOS é o XPC; o que as
+  páginas oficiais confirmam sobre os dois está em `docs/numeros.md`.
+- Mensagens da v1:
+
+| Mensagem | Sentido | Campos |
+|---|---|---|
+| `BG_BEGIN` (1) | app → `appsd` | tipo: 0 `audio`, 1 `transfer` |
+| `BG_END` (2) | app → `appsd` | tipo |
+| `BG_RESULT` (101) | `appsd` → app | tipo, código |
+
+- Códigos de `BG_RESULT`: 0 aceito; 1 tipo não declarado no manifesto; 2 sem
+  direito de iniciar (app em cache e sem trabalho ativo); 3 tipo desconhecido.
+- Padrões: `BG_BEGIN` de tipo já ativo responde 0 e não muda nada (cada tipo é
+  ligado ou desligado, sem contador); `BG_END` de tipo que não está ativo é
+  ignorado, sem erro; mensagem malformada ou de tipo que o app não deveria mandar
+  derruba só a conexão daquele app, como no DDS; Parar e pressão de memória não
+  geram mensagem para o app, que é encerrado sem aviso.
+
 ## Em aberto
 
 1. Limiares de pressão de memória (ordem de encerramento já decidida, acima).
-2. O canal entre os apps e o `appsd`: nome do socket, mensagens (início e fim com
-   o tipo) e identidade (`SO_PEERCRED`, como no DDS).
-3. O canal entre o `appsd` e o `systemui` e o `configuracoes`: como o estado
+2. O canal entre o `appsd` e o `systemui` e o `configuracoes`: como o estado
    (apps ativos, indicador) é publicado e como chegam o pedido de Parar e a
    mudança de nível de concessão.
-4. Como o `appsd` cria o processo do app: o Android usa o Zygote por socket e
+3. Como o `appsd` cria o processo do app: o Android usa o Zygote por socket e
    ajusta PID e cgroup [F]; o que o `appsd` faz com uid, `setuid` e limites ainda
    não foi desenhado.
-5. Detecção de app em primeiro plano travado pela entrada, que depende do
+4. Detecção de app em primeiro plano travado pela entrada, que depende do
    `inputd` (ver `docs/estado-do-projeto.md`).
-6. Textos das permissões e o popup de instalação do `othinstalld`, fora da versão
+5. Textos das permissões e o popup de instalação do `othinstalld`, fora da versão
    atual; até lá a concessão é só pelo `configuracoes`.
+6. Quem reinicia o `appsd` se ele cair: o `launchd` do Apple reinicia serviços que
+   travam [F, macOS]; no nosso OS seria o `init`, ainda sem desenho.

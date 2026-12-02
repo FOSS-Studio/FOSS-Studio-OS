@@ -119,7 +119,8 @@ Todas do Root, uma por vez, com as fontes em `docs/numeros.md`.
 - **Indicador [D]:** para apps com "sempre", o padrão é ligado; o app só o desliga se pedir.
 - **Início e duração [D]:** o aviso de início só é aceito de app em primeiro plano ou que já tem trabalho ativo; sem tempo máximo na v1.
 - **Ordem de encerramento sob pressão [D]:** cache (menos recente primeiro, app anterior e launcher por último), depois trabalho em segundo plano, e o primeiro plano só em pressão crítica.
-- **Aberto (ver `docs/appsd.md`):** limiares de pressão, os canais do `appsd` (com os apps, o `systemui` e o `configuracoes`), como ele cria o processo, detecção de primeiro plano travado e o popup de instalação.
+- **Canal dos apps com o `appsd` [D]:** socket `SOCK_SEQPACKET` em `/dev/socket/appsd`, `SO_PEERCRED` e o formato do DDS; mensagens `BG_BEGIN`, `BG_END` e `BG_RESULT` (códigos 0 a 3), com padrões idempotentes. Detalhes em `docs/appsd.md`.
+- **Aberto (ver `docs/appsd.md`):** limiares de pressão, o canal do `appsd` com o `systemui` e o `configuracoes`, como ele cria o processo, detecção de primeiro plano travado, o popup de instalação e quem reinicia o `appsd`.
 
 ## Como retomar
 
