@@ -25,9 +25,15 @@ e deixa claro o que está aberto. Os números e as fontes de Android e iOS estã
 - O kernel do OS (`tools/kernel-6.6.21.config`) tem `CONFIG_PSI=y` e não desliga
   o PSI por padrão [F]. Se a leitura funciona no kernel em execução só se sabe no
   QEMU [?].
-- Não decidido: os limiares de pressão e a ordem de encerramento. Referência do
-  Android: apps em segundo plano primeiro, depois o app anterior, o launcher,
-  serviços etc. (números e fonte em `docs/numeros.md`).
+- **Ordem de encerramento [D, 01/12]:**
+  1. apps em cache (classe 3), o menos recentemente usado primeiro, **deixando
+     por último o app anterior e o launcher** (como o Android: segundo plano, app
+     anterior, launcher [F]);
+  2. apps com trabalho em segundo plano (classe 2);
+  3. o app em primeiro plano, só em pressão crítica (o Android o mata quase por
+     último [F]).
+- Não decidido: os limiares de pressão (referência: os números do `lmkd` em
+  `docs/numeros.md`).
 
 ## Três classes de app na v1 [D, 01/12]
 
@@ -70,6 +76,10 @@ O app que não declarou tipo nunca entra na classe 2.
   Regra do iOS [F]: com "sempre", o app escolhe se mostra o indicador na barra (no
   iOS o padrão é desligado e a Apple pede para ligar "por transparência"); com
   "só em uso", o sistema mostra o indicador e o app não decide.
+- **Padrão do indicador para apps com "sempre" [D]: ligado.** O app só o
+  desliga se pedir de propósito. O iOS usa desligado por padrão [F], mas lá o
+  indicador existe para recursos sensíveis; para `audio` e `transfer` o padrão
+  visível protege melhor o usuário.
 - **Lista de apps ativos com botão Parar**, como o Gerenciador de Tarefas do
   Android 13 [F]. Mostra **sempre todos** os apps com trabalho em segundo plano,
   inclusive os que esconderam o indicador da barra. Parar encerra o app inteiro e o
@@ -84,24 +94,34 @@ O app que não declarou tipo nunca entra na classe 2.
   câmera); para `audio` e `transfer` não achei nenhum descrito [?]. Aqui o
   indicador vai além do que o iOS faz.
 
+## Início e duração do trabalho em segundo plano [D, 01/12]
+
+- **Início:** o `appsd` só aceita o aviso de início de um app que está em
+  primeiro plano ou que já tem trabalho ativo (um segundo tipo, ou o próximo item
+  da fila). O aviso de um app em cache e sem trabalho é recusado. Modelo do
+  Android, que recusa iniciar serviço em primeiro plano a partir do segundo plano
+  nos apps com alvo da versão 12 ou mais, com exceções [F]; o conjunto de
+  exceções fica para depois. O que o iOS faz aqui não foi conferido [?].
+- **Duração:** sem tempo máximo na v1. O trabalho dura enquanto o app o declarar
+  ativo e só termina por aviso de fim do app, por Parar do usuário ou por pressão
+  de memória. O Android tem limites a partir da versão 15 para `dataSync` e
+  `mediaProcessing` (valores não achados na página) [F]; um limite pode entrar
+  depois, se algum app abusar, e exigiria um aviso novo do `appsd` para o app.
+- O prazo de 5 s do Android para `startForeground()` não se aplica: o nosso aviso
+  de início é uma mensagem só, sem os dois passos do Android.
+
 ## Em aberto
 
-1. O valor padrão do indicador da barra para apps com "sempre" (o iOS usa
-   desligado).
-2. Prazos: tempo máximo por tipo e prazo para o app avisar depois de iniciar (o
-   Android usa 5 s para `startForeground()` [F]).
-3. Se o app pode iniciar trabalho em segundo plano estando em segundo plano (o
-   Android recusa desde a versão 12, com exceções [F]).
-4. Limiares de pressão de memória e ordem de encerramento (ver acima).
-5. O canal entre os apps e o `appsd`: nome do socket, mensagens (início e fim com
+1. Limiares de pressão de memória (ordem de encerramento já decidida, acima).
+2. O canal entre os apps e o `appsd`: nome do socket, mensagens (início e fim com
    o tipo) e identidade (`SO_PEERCRED`, como no DDS).
-6. O canal entre o `appsd` e o `systemui` e o `configuracoes`: como o estado
+3. O canal entre o `appsd` e o `systemui` e o `configuracoes`: como o estado
    (apps ativos, indicador) é publicado e como chegam o pedido de Parar e a
    mudança de nível de concessão.
-7. Como o `appsd` cria o processo do app: o Android usa o Zygote por socket e
+4. Como o `appsd` cria o processo do app: o Android usa o Zygote por socket e
    ajusta PID e cgroup [F]; o que o `appsd` faz com uid, `setuid` e limites ainda
    não foi desenhado.
-8. Detecção de app em primeiro plano travado pela entrada, que depende do
+5. Detecção de app em primeiro plano travado pela entrada, que depende do
    `inputd` (ver `docs/estado-do-projeto.md`).
-9. Textos das permissões e o popup de instalação do `othinstalld`, fora da versão
+6. Textos das permissões e o popup de instalação do `othinstalld`, fora da versão
    atual; até lá a concessão é só pelo `configuracoes`.

@@ -116,7 +116,10 @@ Todas do Root, uma por vez, com as fontes em `docs/numeros.md`.
 - **Testes:** DDS, 7 suítes, 429 `ok`, `rc=0`, também com UBSan; no Termux 420 `ok` (o teste do socket real do `dds-ctl` pula quando o uid não é de sistema, 9 checks). `sdk/app`, no Debian via proot: 570 `ok`, `rc=0`.
 - **Aviso de início e fim [D]:** o app avisa o `appsd` por tipo; o `appsd` confere o manifesto e recusa o que não foi declarado (modelo do Android). Descartado: serviço do sistema executando a transferência (iOS).
 - **Visibilidade [D]:** sem notificação obrigatória do app. Dois níveis de concessão por app e por tipo ("só em uso", padrão, e "sempre"); com "sempre" o app escolhe se mostra o indicador da barra (regra do iOS); a lista de apps ativos com botão Parar (Android 13) mostra sempre todos. Quem concede: só o `configuracoes`.
-- **Aberto (ver `docs/appsd.md`):** valor padrão do indicador para apps com "sempre", prazos por tipo, se o app pode iniciar trabalho em segundo plano estando em segundo plano, limiares de pressão e ordem de encerramento, os canais do `appsd` (com os apps, o `systemui` e o `configuracoes`) e como ele cria o processo.
+- **Indicador [D]:** para apps com "sempre", o padrão é ligado; o app só o desliga se pedir.
+- **Início e duração [D]:** o aviso de início só é aceito de app em primeiro plano ou que já tem trabalho ativo; sem tempo máximo na v1.
+- **Ordem de encerramento sob pressão [D]:** cache (menos recente primeiro, app anterior e launcher por último), depois trabalho em segundo plano, e o primeiro plano só em pressão crítica.
+- **Aberto (ver `docs/appsd.md`):** limiares de pressão, os canais do `appsd` (com os apps, o `systemui` e o `configuracoes`), como ele cria o processo, detecção de primeiro plano travado e o popup de instalação.
 
 ## Como retomar
 
