@@ -19,8 +19,10 @@ com operações aleatórias; também com UBSan e ASan.
 
 Fatia 2, parte 1, feita em 02/12 [F]: mensagens `OPEN` e `OPEN_RESULT` em
 `msg.*` e a regra de quem pode abrir em `open.h`/`open.cpp` (decisão pura:
-`open_decide` e `open_handle`), com `tests/test_open.cpp`. Falta, na parte 2, o
-plano da troca de primeiro plano. Falta também: socket, `main`, leitura
+`open_decide` e `open_handle`), com `tests/test_open.cpp`.
+
+Fatia 2, parte 2, feita em 02/12 [F]: `plan.h`/`plan.cpp` (`FgPlan`), o plano da
+troca de primeiro plano, com `tests/test_plan.cpp`. Falta: socket, `main`, leitura
 do manifesto e de `etc/uids`, criação do processo e o estado de primeiro plano
 vindo do DDS.
 
@@ -173,8 +175,20 @@ O app que não declarou tipo nunca entra na classe 2.
   `FOREGROUND` para as do novo, numa transação `CTL_BEGIN`/`CTL_END`; se o app
   não está rodando, o `appsd` o inicia (a criação do processo ainda não foi
   desenhada). Isso é a parte 2.
-- Atenção à parte 2: a transação do `dds-ctl` tem no máximo 16 comandos e são 8
-  janelas por uid; 8 do app antigo mais 8 do novo dá exatamente 16.
+- **Janela que nasce depois do `OPEN` [D, 02/12]:** quando o `appsd` recebe um
+  `WINDOW_NEW` de um app que já é o da vez, manda `FOREGROUND` para ela sozinho,
+  fora de transação. Isso não muda o primeiro plano; só mostra a janela de quem já
+  está nele. Janela de outro app não gera comando.
+- **O plano (`FgPlan`) [F]:** guarda as janelas (id e uid) vindas de `WINDOW_NEW` e
+  `WINDOW_GONE`; só entram janelas de apps (10000 a 19999). A troca devolve
+  `BACKGROUND` para cada janela do app antigo e depois `FOREGROUND` para cada uma
+  do novo, na ordem em que foram conhecidas, para ir entre `CTL_BEGIN` e `CTL_END`.
+  `WINDOW_NEW` repetido não muda nada (o `appsd` que reconecta recebe um por
+  janela); a nona janela de um uid é recusada.
+- **Limite de 16 comandos por transação [D, 02/12]:** fica como está no DDS. O
+  pior caso, 8 janelas do app antigo mais 8 do novo, dá exatamente 16 e o teste
+  confere; como o plano recusa a nona janela de um uid, nunca passa disso. Os
+  números do plano (16, 8 e 384 janelas) são conferidos contra os do DDS no teste.
 
 ## Em aberto
 
