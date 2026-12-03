@@ -21,6 +21,13 @@ Fatia 2, parte 1, feita em 02/12 [F]: mensagens `OPEN` e `OPEN_RESULT` em
 `msg.*` e a regra de quem pode abrir em `open.h`/`open.cpp` (decisão pura:
 `open_decide` e `open_handle`), com `tests/test_open.cpp`.
 
+Fatia 1 do `spawnd`, feita em 03/12 [F]: biblioteca sem socket em
+`system/spawnd/`. `msg.*` (as quatro mensagens, decodificador e codificador) e
+`spawn.*` (`spawn_decide`, `spawn_handle`, `kill_handle`, `exited_msg` e a tabela
+do que está rodando), com testes de formato, de regra e de modelo, também com
+UBSan e ASan. Falta: socket, `main`, leitura do registro, `fork`, troca de uid,
+Landlock e `exec`.
+
 Fatia 2, parte 2, feita em 02/12 [F]: `plan.h`/`plan.cpp` (`FgPlan`), o plano da
 troca de primeiro plano, com `tests/test_plan.cpp`. Falta: socket, `main`, leitura
 do manifesto e de `etc/uids`, criação do processo e o estado de primeiro plano
@@ -214,10 +221,33 @@ O app que não declarou tipo nunca entra na classe 2.
   cria o processo depois do pedido do `RunningBoard`), nada sobre iOS, sandbox ou
   uid por app [?]. Um molde no estilo do Zygote não ajuda aqui: os apps são
   executáveis nativos, não há classes para pré-carregar [P].
-- **Ainda não decidido:** o formato do canal `appsd` e `spawnd`; limites do
-  processo (`setrlimit`, cgroup de memória); ambiente e descritores que o app
-  herda; a linha do `spawnd` em `etc/uids` (uid 0); como o `spawnd` avisa o
-  `appsd` de que o app terminou; o que o `spawnd` faz se o registro não tem o uid.
+- **Canal do `appsd` com o `spawnd` [D, 03/12]:** socket `SOCK_SEQPACKET`,
+  identidade por `SO_PEERCRED`, só o uid 1002 conecta, o mesmo formato dos outros
+  canais (cabeçalho de 8 bytes e campos de 4 bytes).
+
+| Mensagem | Sentido | Campos |
+|---|---|---|
+| `SPAWN` (1) | `appsd` → `spawnd` | uid |
+| `KILL` (2) | `appsd` → `spawnd` | uid |
+| `SPAWN_RESULT` (101) | `spawnd` → `appsd` | uid, código |
+| `EXITED` (102) | `spawnd` → `appsd` | uid, como terminou, valor |
+
+  Códigos do `SPAWN_RESULT`: 0 criado (só depois de o programa do app ter sido
+  executado de fato); 1 uid fora de 10000 a 19999; 2 sem app instalado; 3 falha ao
+  criar (`fork`, `setuid`, Landlock ou `exec`); 4 o app já está rodando. Ordem das
+  checagens: faixa, instalado, já rodando [P]. `EXITED`: como = 0 saiu sozinho,
+  1 morto por sinal; valor = código de saída ou número do sinal.
+- **Por que `KILL` e `EXITED` existem [D]:** o `appsd` não tem privilégio e no
+  Linux um processo sem privilégio só mata processos do mesmo uid. O Parar e a
+  pressão de memória passam pelo `spawnd`, que mata o app inteiro sem aviso a ele.
+  O `spawnd` é o pai dos apps, então avisa o `appsd` com `EXITED` sempre que um app
+  termina, por qualquer motivo; isso resolve o aviso de fim do processo.
+- Padrões [P]: `KILL` de app que não roda é ignorado, sem erro e sem resposta;
+  o `spawnd` recusa um segundo processo para o mesmo uid (código 4); mensagem
+  malformada derruba só a conexão. Código: `system/spawnd/` (fatia 1, abaixo).
+- **Ainda não decidido:** limites do processo (`setrlimit`, cgroup de memória);
+  ambiente e descritores que o app herda; a linha do `spawnd` em `etc/uids`
+  (uid 0); o que o `spawnd` faz com um app que não responde ao `KILL`.
 
 ## Em aberto
 
@@ -225,8 +255,8 @@ O app que não declarou tipo nunca entra na classe 2.
 2. O canal entre o `appsd` e o `systemui` e o `configuracoes`: como o estado
    (apps ativos, indicador) é publicado e como chegam o pedido de Parar e a
    mudança de nível de concessão.
-3. Criação do processo do app: o desenho geral está decidido (seção acima, `spawnd`);
-   faltam o canal, os limites e o aviso de fim do processo.
+3. Criação do processo do app: o desenho geral e o canal estão decididos (seção
+   acima, `spawnd`); faltam os limites do processo e o código com `fork`.
 4. Detecção de app em primeiro plano travado pela entrada, que depende do
    `inputd` (ver `docs/estado-do-projeto.md`).
 5. Textos das permissões e o popup de instalação do `othinstalld`, fora da versão
