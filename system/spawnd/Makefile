@@ -5,8 +5,8 @@ BUILD ?= build
 SAN ?=
 CXXFLAGS := -std=c++17 -O2 -g -fno-exceptions -fno-rtti -Wall -Wextra -Werror -MMD -MP $(SAN) -I.
 
-LIB_OBJ := $(BUILD)/msg.o $(BUILD)/spawn.o
-TESTS := $(BUILD)/test_msg $(BUILD)/test_spawn
+LIB_OBJ := $(BUILD)/msg.o $(BUILD)/spawn.o $(BUILD)/limits.o
+TESTS := $(BUILD)/test_msg $(BUILD)/test_spawn $(BUILD)/test_limits
 
 all: $(LIB_OBJ)
 

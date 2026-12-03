@@ -15,7 +15,7 @@ static void check(const char* name, bool cond) {
 static uint64_t rs = 0x9E3779B97F4A7C15ull;
 static uint64_t rnd() { rs ^= rs << 13; rs ^= rs >> 7; rs ^= rs << 17; return rs; }
 
-static SpMsg mk(uint32_t type, uint32_t uid, uint32_t code = 0, uint32_t how = 0, uint32_t value = 0) {
+static SpMsg mk(uint32_t type, uint32_t uid, uint32_t code = 0, uint32_t how = 0, uint32_t value = 0, uint32_t state = 0) {
     SpMsg m;
     memset(&m, 0, sizeof m);
     m.type = type;
@@ -23,12 +23,13 @@ static SpMsg mk(uint32_t type, uint32_t uid, uint32_t code = 0, uint32_t how = 0
     m.code = code;
     m.how = how;
     m.value = value;
+    m.state = state;
     return m;
 }
 static bool same(const SpMsg& a, const SpMsg& b) {
-    return a.type == b.type && a.uid == b.uid && a.code == b.code && a.how == b.how && a.value == b.value;
+    return a.type == b.type && a.uid == b.uid && a.code == b.code && a.how == b.how && a.value == b.value && a.state == b.state;
 }
-static bool zero(const SpMsg& m) { return m.type == 0 && m.uid == 0 && m.code == 0 && m.how == 0 && m.value == 0; }
+static bool zero(const SpMsg& m) { return m.type == 0 && m.uid == 0 && m.code == 0 && m.how == 0 && m.value == 0 && m.state == 0; }
 static SpDir dir_of(uint32_t type) { return (type == kSpResult || type == kSpExited) ? SpDir::ToClient : SpDir::ToServer; }
 static void put32(uint8_t* p, uint32_t v) { for (int i = 0; i < 4; i++) p[i] = uint8_t(v >> (8 * i)); }
 
@@ -43,6 +44,9 @@ int main() {
         check("fio-spawn-uid-10000", sp_encode(mk(kSpSpawn, 10000), SpDir::ToServer, buf, sizeof buf, &n) && n == sizeof sp && memcmp(buf, sp, n) == 0);
         const uint8_t kl[] = {2, 0, 0, 0, 12, 0, 0, 0, 0x11, 0x27, 0, 0};  // uid 10001
         check("fio-kill-uid-10001", sp_encode(mk(kSpKill, 10001), SpDir::ToServer, buf, sizeof buf, &n) && n == sizeof kl && memcmp(buf, kl, n) == 0);
+        const uint8_t st[] = {3, 0, 0, 0, 16, 0, 0, 0, 0x10, 0x27, 0, 0, 1, 0, 0, 0};  // uid 10000, segundo plano
+        check("fio-set-state-uid-10000-segundo-plano", sp_encode(mk(kSpSetState, 10000, 0, 0, 0, kSpBackground), SpDir::ToServer, buf, sizeof buf, &n) &&
+                                                          n == sizeof st && memcmp(buf, st, n) == 0);
         const uint8_t rs_[] = {101, 0, 0, 0, 16, 0, 0, 0, 0x12, 0x27, 0, 0, 4, 0, 0, 0};  // uid 10002, codigo 4
         check("fio-result-uid-10002-codigo-4", sp_encode(mk(kSpResult, 10002, kSpRunning), SpDir::ToClient, buf, sizeof buf, &n) &&
                                                    n == sizeof rs_ && memcmp(buf, rs_, n) == 0);
@@ -56,15 +60,17 @@ int main() {
         const uint32_t uids[] = {0, 1, 9999, 10000, 19999, 20000, 0x7FFFFFFFu, 0xFFFFFFFFu};
         const uint32_t vals[] = {0, 1, 9, 255, 0xFFFFFFFFu};
         bool ok = true;
-        for (uint32_t type : {uint32_t(kSpSpawn), uint32_t(kSpKill), uint32_t(kSpResult), uint32_t(kSpExited)}) {
+        for (uint32_t type : {uint32_t(kSpSpawn), uint32_t(kSpKill), uint32_t(kSpSetState), uint32_t(kSpResult), uint32_t(kSpExited)}) {
             for (uint32_t u : uids) {
                 const uint32_t cmax = type == kSpResult ? kSpCodeMax : 0u;
                 const uint32_t hmax = type == kSpExited ? kSpHowMax : 0u;
+                const uint32_t smax = type == kSpSetState ? kSpStateMax : 0u;
                 for (uint32_t code = 0; code <= cmax; code++)
                     for (uint32_t how = 0; how <= hmax; how++)
+                        for (uint32_t st = 0; st <= smax; st++)
                         for (uint32_t v : vals) {
                             if (type != kSpExited && v != 0) continue;
-                            const SpMsg m = mk(type, u, code, how, v);
+                            const SpMsg m = mk(type, u, code, how, v, st);
                             size_t len = 0;
                             ok = ok && sp_encode(m, dir_of(type), buf, sizeof buf, &len) && len == sp_msg_size(type, dir_of(type));
                             SpMsg d;
@@ -77,7 +83,7 @@ int main() {
     }
 
     // tamanhos, para cada tipo
-    for (uint32_t type : {uint32_t(kSpSpawn), uint32_t(kSpKill), uint32_t(kSpResult), uint32_t(kSpExited)}) {
+    for (uint32_t type : {uint32_t(kSpSpawn), uint32_t(kSpKill), uint32_t(kSpSetState), uint32_t(kSpResult), uint32_t(kSpExited)}) {
         const SpDir d = dir_of(type);
         sp_encode(mk(type, 10000), d, buf, sizeof buf, &n);
         bool all = true;
@@ -115,7 +121,7 @@ int main() {
     // tipos e direcao
     {
         bool all = true;
-        for (uint32_t t : {0u, 3u, 4u, 100u, 103u, 1000u, 0xFFFFFFFFu}) {
+        for (uint32_t t : {0u, 4u, 5u, 100u, 103u, 1000u, 0xFFFFFFFFu}) {
             uint8_t b[12];
             memset(b, 0, sizeof b);
             put32(b, t);
@@ -124,7 +130,7 @@ int main() {
             all = all && sp_decode(b, 12, 0, SpDir::ToClient, &out) == SpDecodeError::UnknownType;
         }
         check("tipos-desconhecidos", all);
-        for (uint32_t t : {uint32_t(kSpSpawn), uint32_t(kSpKill), uint32_t(kSpResult), uint32_t(kSpExited)}) {
+        for (uint32_t t : {uint32_t(kSpSpawn), uint32_t(kSpKill), uint32_t(kSpSetState), uint32_t(kSpResult), uint32_t(kSpExited)}) {
             const SpDir right = dir_of(t), wrong = right == SpDir::ToServer ? SpDir::ToClient : SpDir::ToServer;
             sp_encode(mk(t, 10000), right, buf, sizeof buf, &n);
             char name[64];
@@ -139,6 +145,13 @@ int main() {
         check("fd-anexado-recusado", sp_decode(buf, n, 1, SpDir::ToServer, &out) == SpDecodeError::BadFds && zero(out));
         sp_encode(mk(kSpExited, 10000, 0, 0, 7), SpDir::ToClient, buf, sizeof buf, &n);
         check("exited-fd-anexado-recusado", sp_decode(buf, n, 2, SpDir::ToClient, &out) == SpDecodeError::BadFds && zero(out));
+        sp_encode(mk(kSpSetState, 10000, 0, 0, 0, kSpBackground), SpDir::ToServer, buf, sizeof buf, &n);
+        check("set-state-fd-anexado-recusado", sp_decode(buf, n, 1, SpDir::ToServer, &out) == SpDecodeError::BadFds && zero(out));
+        check("set-state-segundo-plano-vale", sp_decode(buf, n, 0, SpDir::ToServer, &out) == SpDecodeError::Ok && out.state == 1 && out.uid == 10000);
+        put32(buf + 12, 2);
+        check("set-state-estado-2-recusado", sp_decode(buf, n, 0, SpDir::ToServer, &out) == SpDecodeError::BadField && zero(out));
+        put32(buf + 12, 0xFFFFFFFFu);
+        check("set-state-estado-enorme-recusado", sp_decode(buf, n, 0, SpDir::ToServer, &out) == SpDecodeError::BadField);
         sp_encode(mk(kSpResult, 10000, 4), SpDir::ToClient, buf, sizeof buf, &n);
         check("codigo-4-vale", sp_decode(buf, n, 0, SpDir::ToClient, &out) == SpDecodeError::Ok && out.code == 4);
         put32(buf + 12, 5);
@@ -159,6 +172,14 @@ int main() {
         check("encode-kill-direcao-errada", !sp_encode(mk(kSpKill, 10000), SpDir::ToClient, buf, sizeof buf, &len));
         check("encode-result-direcao-errada", !sp_encode(mk(kSpResult, 10000), SpDir::ToServer, buf, sizeof buf, &len));
         check("encode-exited-direcao-errada", !sp_encode(mk(kSpExited, 10000), SpDir::ToServer, buf, sizeof buf, &len));
+        check("encode-set-state-direcao-errada", !sp_encode(mk(kSpSetState, 10000), SpDir::ToClient, buf, sizeof buf, &len));
+        check("encode-set-state-estado-2", !sp_encode(mk(kSpSetState, 10000, 0, 0, 0, 2), SpDir::ToServer, buf, sizeof buf, &len));
+        check("encode-set-state-com-codigo", !sp_encode(mk(kSpSetState, 10000, 1), SpDir::ToServer, buf, sizeof buf, &len));
+        check("encode-set-state-com-valor", !sp_encode(mk(kSpSetState, 10000, 0, 0, 1), SpDir::ToServer, buf, sizeof buf, &len));
+        check("encode-spawn-com-estado", !sp_encode(mk(kSpSpawn, 10000, 0, 0, 0, 1), SpDir::ToServer, buf, sizeof buf, &len));
+        check("encode-kill-com-estado", !sp_encode(mk(kSpKill, 10000, 0, 0, 0, 1), SpDir::ToServer, buf, sizeof buf, &len));
+        check("encode-result-com-estado", !sp_encode(mk(kSpResult, 10000, 0, 0, 0, 1), SpDir::ToClient, buf, sizeof buf, &len));
+        check("encode-exited-com-estado", !sp_encode(mk(kSpExited, 10000, 0, 0, 0, 1), SpDir::ToClient, buf, sizeof buf, &len));
         check("encode-spawn-com-codigo", !sp_encode(mk(kSpSpawn, 10000, 1), SpDir::ToServer, buf, sizeof buf, &len));
         check("encode-spawn-com-como", !sp_encode(mk(kSpSpawn, 10000, 0, 1), SpDir::ToServer, buf, sizeof buf, &len));
         check("encode-kill-com-valor", !sp_encode(mk(kSpKill, 10000, 0, 0, 1), SpDir::ToServer, buf, sizeof buf, &len));
@@ -173,6 +194,7 @@ int main() {
         check("encode-exited-buffer-20-aceita", sp_encode(mk(kSpExited, 10000), SpDir::ToClient, buf, 20, &len) && len == 20);
         check("tamanhos-por-tipo", sp_msg_size(kSpSpawn, SpDir::ToServer) == 12 && sp_msg_size(kSpKill, SpDir::ToServer) == 12 &&
                                        sp_msg_size(kSpResult, SpDir::ToClient) == 16 && sp_msg_size(kSpExited, SpDir::ToClient) == 20 &&
+                                       sp_msg_size(kSpSetState, SpDir::ToServer) == 16 && sp_msg_size(kSpSetState, SpDir::ToClient) == 0 &&
                                        sp_msg_size(kSpSpawn, SpDir::ToClient) == 0 && sp_msg_size(kSpKill, SpDir::ToClient) == 0 &&
                                        sp_msg_size(kSpResult, SpDir::ToServer) == 0 && sp_msg_size(kSpExited, SpDir::ToServer) == 0);
     }
@@ -181,12 +203,12 @@ int main() {
     {
         bool ok = true;
         size_t accepted = 0;
-        static const uint32_t types[] = {kSpSpawn, kSpKill, kSpResult, kSpExited};
+        static const uint32_t types[] = {kSpSpawn, kSpKill, kSpSetState, kSpResult, kSpExited};
         for (int i = 0; i < 300000; i++) {
             uint8_t b[40];
             size_t len;
             if (rnd() % 2) {  // quase valida: mensagem boa com bytes trocados
-                const uint32_t type = types[rnd() % 4];
+                const uint32_t type = types[rnd() % 5];
                 len = sp_msg_size(type, dir_of(type));
                 put32(b, type);
                 put32(b + 4, uint32_t(len));

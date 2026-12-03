@@ -57,6 +57,13 @@ bool kill_handle(const SpMsg& in, bool running, bool* do_kill) {
     return true;
 }
 
+bool state_handle(const SpMsg& in, bool running, bool* do_apply) {
+    *do_apply = false;
+    if (in.type != kSpSetState) return false;
+    *do_apply = in_range(in.uid) && running;
+    return true;
+}
+
 bool exited_msg(uint32_t uid, uint32_t how, uint32_t value, SpMsg* out) {
     memset(out, 0, sizeof *out);
     if (how > kSpHowMax) return false;

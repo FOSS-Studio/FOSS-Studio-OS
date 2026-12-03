@@ -69,6 +69,23 @@ int main() {
         check("kill-spawn-derruba", !kill_handle(msg(kSpSpawn, 10001), true, &k) && !k);
     }
 
+    // state_handle
+    {
+        bool a = true;
+        SpMsg s = msg(kSpSetState, 10001);
+        s.state = kSpBackground;
+        check("state-rodando-aplica", state_handle(s, true, &a) && a);
+        check("state-nao-rodando-e-ignorado", state_handle(s, false, &a) && !a);
+        SpMsg s2 = msg(kSpSetState, 1000);
+        check("state-uid-de-sistema-nunca-aplica", state_handle(s2, true, &a) && !a);
+        SpMsg s3 = msg(kSpSetState, 20000);
+        check("state-uid-20000-nunca-aplica", state_handle(s3, true, &a) && !a);
+        a = true;
+        check("state-kill-derruba", !state_handle(msg(kSpKill, 10001), true, &a) && !a);
+        a = true;
+        check("state-spawn-derruba", !state_handle(msg(kSpSpawn, 10001), true, &a) && !a);
+    }
+
     // EXITED
     {
         SpMsg m;

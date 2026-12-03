@@ -17,6 +17,7 @@ void put32(uint8_t* p, uint32_t v) {
 size_t sp_msg_size(uint32_t type, SpDir dir) {
     if (dir == SpDir::ToServer) {
         if (type == kSpSpawn || type == kSpKill) return kSpHeader + 4;  // uid
+        if (type == kSpSetState) return kSpHeader + 8;                  // uid, estado
     } else {
         if (type == kSpResult) return kSpHeader + 8;  // uid, codigo
         if (type == kSpExited) return kSpHeader + 12;  // uid, como, valor
@@ -40,6 +41,10 @@ SpDecodeError sp_decode(const uint8_t* p, size_t n, uint32_t nfds, SpDir dir, Sp
     switch (type) {
     case kSpSpawn:
     case kSpKill:
+        break;
+    case kSpSetState:
+        m.state = le32(p + kSpHeader + 4);
+        if (m.state > kSpStateMax) return SpDecodeError::BadField;
         break;
     case kSpResult:
         m.code = le32(p + kSpHeader + 4);
@@ -65,13 +70,16 @@ bool sp_encode(const SpMsg& m, SpDir dir, uint8_t* out, size_t cap, size_t* n) {
     switch (m.type) {
     case kSpSpawn:
     case kSpKill:
-        if (m.code != 0 || m.how != 0 || m.value != 0) return false;  // campo que a mensagem nao tem deve ser 0
+        if (m.code != 0 || m.how != 0 || m.value != 0 || m.state != 0) return false;  // campo que a mensagem nao tem deve ser 0
+        break;
+    case kSpSetState:
+        if (m.code != 0 || m.how != 0 || m.value != 0 || m.state > kSpStateMax) return false;
         break;
     case kSpResult:
-        if (m.how != 0 || m.value != 0 || m.code > kSpCodeMax) return false;
+        if (m.how != 0 || m.value != 0 || m.state != 0 || m.code > kSpCodeMax) return false;
         break;
     case kSpExited:
-        if (m.code != 0 || m.how > kSpHowMax) return false;
+        if (m.code != 0 || m.state != 0 || m.how > kSpHowMax) return false;
         break;
     default:
         return false;
@@ -79,6 +87,7 @@ bool sp_encode(const SpMsg& m, SpDir dir, uint8_t* out, size_t cap, size_t* n) {
     put32(out, m.type);
     put32(out + 4, uint32_t(total));
     put32(out + kSpHeader, m.uid);
+    if (m.type == kSpSetState) put32(out + kSpHeader + 4, m.state);
     if (m.type == kSpResult) put32(out + kSpHeader + 4, m.code);
     if (m.type == kSpExited) {
         put32(out + kSpHeader + 4, m.how);

@@ -22,11 +22,12 @@ Fatia 2, parte 1, feita em 02/12 [F]: mensagens `OPEN` e `OPEN_RESULT` em
 `open_decide` e `open_handle`), com `tests/test_open.cpp`.
 
 Fatia 1 do `spawnd`, feita em 03/12 [F]: biblioteca sem socket em
-`system/spawnd/`. `msg.*` (as quatro mensagens, decodificador e codificador) e
-`spawn.*` (`spawn_decide`, `spawn_handle`, `kill_handle`, `exited_msg` e a tabela
-do que está rodando), com testes de formato, de regra e de modelo, também com
-UBSan e ASan. Falta: socket, `main`, leitura do registro, `fork`, troca de uid,
-Landlock e `exec`.
+`system/spawnd/`. `msg.*` (as cinco mensagens, decodificador e codificador),
+`spawn.*` (`spawn_decide`, `spawn_handle`, `kill_handle`, `state_handle`,
+`exited_msg` e a tabela do que está rodando) e `limits.*` (`mem_limits`, os
+limites de memória do cgroup), com testes de formato, de regra e de modelo,
+também com UBSan e ASan. Falta: socket, `main`, leitura do registro, `fork`,
+troca de uid, cgroup, Landlock e `exec`.
 
 Fatia 2, parte 2, feita em 02/12 [F]: `plan.h`/`plan.cpp` (`FgPlan`), o plano da
 troca de primeiro plano, com `tests/test_plan.cpp`. Falta: socket, `main`, leitura
@@ -229,6 +230,7 @@ O app que não declarou tipo nunca entra na classe 2.
 |---|---|---|
 | `SPAWN` (1) | `appsd` → `spawnd` | uid |
 | `KILL` (2) | `appsd` → `spawnd` | uid |
+| `SET_STATE` (3) | `appsd` → `spawnd` | uid, estado (0 primeiro plano, 1 segundo plano) |
 | `SPAWN_RESULT` (101) | `spawnd` → `appsd` | uid, código |
 | `EXITED` (102) | `spawnd` → `appsd` | uid, como terminou, valor |
 
@@ -245,8 +247,35 @@ O app que não declarou tipo nunca entra na classe 2.
 - Padrões [P]: `KILL` de app que não roda é ignorado, sem erro e sem resposta;
   o `spawnd` recusa um segundo processo para o mesmo uid (código 4); mensagem
   malformada derruba só a conexão. Código: `system/spawnd/` (fatia 1, abaixo).
-- **Ainda não decidido:** limites do processo (`setrlimit`, cgroup de memória);
-  ambiente e descritores que o app herda; a linha do `spawnd` em `etc/uids`
+- **Limites de memória do app [D, 03/12]:**
+  - **Mecanismo:** cgroup v2 por app, como o Android; não `setrlimit`. O Android
+    aplica o limite ao cgroup do uid do app (todos os processos juntos), com
+    `memory.high` (mole: o kernel segura as alocações e devolve páginas) e
+    `memory.max` (duro: o kernel mata) [F,
+    https://source.android.com/docs/core/perf/memory-limiter]; a página não diz
+    desde que versão. O `RLIMIT_AS` mede memória virtual, não a usada, e não soma
+    os processos filhos. No iOS o limite depende do aparelho e quem passa dele é
+    encerrado; a Apple vigia também CPU, escrita em disco e despertares, mas as
+    páginas não dão números [F, https://developer.apple.com/documentation/xcode/exc_resource.md].
+    O kernel do OS tem `MEMCG`, `CGROUP_PIDS`, `CFS_BANDWIDTH` e `CGROUP_FREEZER`
+    ligados (`tools/kernel-6.6.21.config`) [F]; funcionamento só no QEMU [?].
+  - **Dois limites, como o Android [D]:** o do app em primeiro plano e o do app em
+    segundo plano. Diferença minha: o teto duro é o mesmo nos dois estados, só o
+    mole muda, para o kernel nunca matar um app só porque ele saiu de cena.
+  - **Valores [D]**, em fração do `MemTotal` (lido de `/proc/meminfo` pelo
+    `spawnd`), copiando as proporções do Android no aparelho de 8 GB: `memory.max`
+    = 62,5% (5/8); `memory.high` em primeiro plano = 90% do duro (56,25%);
+    `memory.high` em segundo plano = 90% de 3/8 (33,75%). Em MiB: 4096 dá 2560,
+    2304 e 1382; 8192 dá 5120, 4608 e 2764; 16384 dá 10240, 9216 e 5529. Os de
+    8 GB batem com o exemplo da página do Android (5120, 4608 e 2765; o Android
+    arredonda). Com `MemTotal` abaixo de 64 MiB [P] nenhum app inicia.
+  - **`SET_STATE` [D]:** o `appsd` manda uma mensagem para o app antigo (segundo
+    plano) e outra para o novo (primeiro plano) a cada `OPEN` aceito que muda o
+    primeiro plano. Sem resposta; app que não roda é ignorado; estado que não é 0
+    nem 1 derruba só a conexão. O app recém-criado nasce em primeiro plano, porque
+    só um `OPEN` cria app.
+- **Ainda não decidido:** limite de processos (`pids`), de arquivos abertos e de
+  CPU; ambiente e descritores que o app herda; a linha do `spawnd` em `etc/uids`
   (uid 0); o que o `spawnd` faz com um app que não responde ao `KILL`.
 
 ## Em aberto
@@ -256,7 +285,7 @@ O app que não declarou tipo nunca entra na classe 2.
    (apps ativos, indicador) é publicado e como chegam o pedido de Parar e a
    mudança de nível de concessão.
 3. Criação do processo do app: o desenho geral e o canal estão decididos (seção
-   acima, `spawnd`); faltam os limites do processo e o código com `fork`.
+   acima, `spawnd`); faltam os limites de processos, arquivos e CPU e o código com `fork`.
 4. Detecção de app em primeiro plano travado pela entrada, que depende do
    `inputd` (ver `docs/estado-do-projeto.md`).
 5. Textos das permissões e o popup de instalação do `othinstalld`, fora da versão

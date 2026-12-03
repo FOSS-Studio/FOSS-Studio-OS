@@ -39,5 +39,10 @@ bool spawn_handle(const SpMsg& in, bool installed, bool running, SpMsg* reply, b
 // resposta (o EXITED chega quando o app morre).
 bool kill_handle(const SpMsg& in, bool running, bool* do_kill);
 
+// Trata um SET_STATE. false = derrubar a conexao (nao e SET_STATE). *do_apply = true
+// so se o uid esta na faixa e rodando; para app que nao roda e ignorado, sem erro
+// e sem resposta. O estado a aplicar e in.state.
+bool state_handle(const SpMsg& in, bool running, bool* do_apply);
+
 // Monta o EXITED. false se how invalido; *out fica zerado.
 bool exited_msg(uint32_t uid, uint32_t how, uint32_t value, SpMsg* out);
