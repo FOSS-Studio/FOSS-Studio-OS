@@ -190,15 +190,43 @@ O app que não declarou tipo nunca entra na classe 2.
   confere; como o plano recusa a nona janela de um uid, nunca passa disso. Os
   números do plano (16, 8 e 384 janelas) são conferidos contra os do DDS no teste.
 
+## Criação do processo do app [D, 03/12]
+
+- **Quem cria:** o `spawnd`, um processo próprio que roda como root, iniciado e
+  reiniciado pelo `init` [D]. O `appsd` (uid 1002) continua sem privilégio e pede
+  ao `spawnd` por socket [D]. Motivo: o `appsd` lê mensagens de apps (`OPEN`,
+  `BG_BEGIN`); quem lê entrada de apps não deve poder virar qualquer uid. É o
+  mesmo padrão do `installd` com o filho sem privilégio. Descartados: o `appsd`
+  guardar `CAP_SETUID` e `CAP_SETGID`, e o `init` fazer o trabalho (se o processo
+  1 cair, o kernel para).
+- **O pedido leva só o uid do app [D].** O `spawnd` acha o app no registro de
+  instalados e executa o `executable` que o manifesto declara; o `appsd` nunca diz
+  o caminho. Se o `appsd` for comprometido, o pior que consegue é abrir um app que
+  já está instalado, com o uid certo dele.
+- **Como o app nasce [D]:** uid próprio, `no_new_privs` e Landlock: leitura do app
+  instalado, leitura e escrita nos próprios dados e o que o app precisa do sistema
+  (sockets do DDS e do `appsd`, bibliotecas). O filtro `seccomp` fica para depois.
+  O kernel do OS tem Landlock (conferido em 08/11, não retestado) [?].
+- **Android e iOS:** no Android o `init` inicia o Zygote, o `system_server` manda o
+  comando por um socket Unix e o Zygote faz `fork` e muda "PID, cgroup e outras
+  informações" [F, https://source.android.com/docs/core/runtime/zygote]. A página
+  não diz como o uid é dado [?]. Do iOS só achei texto sobre macOS (o `launchd`
+  cria o processo depois do pedido do `RunningBoard`), nada sobre iOS, sandbox ou
+  uid por app [?]. Um molde no estilo do Zygote não ajuda aqui: os apps são
+  executáveis nativos, não há classes para pré-carregar [P].
+- **Ainda não decidido:** o formato do canal `appsd` e `spawnd`; limites do
+  processo (`setrlimit`, cgroup de memória); ambiente e descritores que o app
+  herda; a linha do `spawnd` em `etc/uids` (uid 0); como o `spawnd` avisa o
+  `appsd` de que o app terminou; o que o `spawnd` faz se o registro não tem o uid.
+
 ## Em aberto
 
 1. Limiares de pressão de memória (ordem de encerramento já decidida, acima).
 2. O canal entre o `appsd` e o `systemui` e o `configuracoes`: como o estado
    (apps ativos, indicador) é publicado e como chegam o pedido de Parar e a
    mudança de nível de concessão.
-3. Como o `appsd` cria o processo do app: o Android usa o Zygote por socket e
-   ajusta PID e cgroup [F]; o que o `appsd` faz com uid, `setuid` e limites ainda
-   não foi desenhado.
+3. Criação do processo do app: o desenho geral está decidido (seção acima, `spawnd`);
+   faltam o canal, os limites e o aviso de fim do processo.
 4. Detecção de app em primeiro plano travado pela entrada, que depende do
    `inputd` (ver `docs/estado-do-projeto.md`).
 5. Textos das permissões e o popup de instalação do `othinstalld`, fora da versão
