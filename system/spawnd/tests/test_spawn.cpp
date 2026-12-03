@@ -121,8 +121,8 @@ int main() {
             ok = ok && running == (in_range && model[uid - 10000]);
             switch (rnd() % 3) {
             case 0: {  // SPAWN
-                SpMsg r;
-                bool sp;
+                SpMsg r = msg(0, 0);
+                bool sp = false;
                 ok = ok && spawn_handle(msg(kSpSpawn, uid), installed, running, &r, &sp);
                 uint32_t want = !in_range ? kSpBadUid : !installed ? kSpNotInstalled : running ? kSpRunning : kSpOk;
                 ok = ok && r.code == want && r.uid == uid && sp == (want == kSpOk);
@@ -137,7 +137,7 @@ int main() {
                 break;
             }
             case 1: {  // KILL (o app morre e o spawnd avisa)
-                bool k;
+                bool k = false;
                 ok = ok && kill_handle(msg(kSpKill, uid), running, &k) && k == (in_range && model[uid - 10000]);
                 if (k) {
                     ok = ok && t.mark_exited(uid);
