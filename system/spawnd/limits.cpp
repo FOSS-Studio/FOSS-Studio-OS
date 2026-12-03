@@ -14,3 +14,15 @@ bool mem_limits(uint64_t mem_total, uint32_t state, MemLimits* out) {
     *out = l;
     return true;
 }
+
+bool app_limits(uint64_t mem_total, uint32_t state, AppLimits* out) {
+    memset(out, 0, sizeof *out);
+    MemLimits m;
+    if (!mem_limits(mem_total, state, &m)) return false;
+    out->mem_max = m.max;
+    out->mem_high = m.high;
+    out->cpu_weight = state == kSpForeground ? kCpuWeightForeground : kCpuWeightBackground;
+    out->pids_max = kPidsMax;
+    out->nofile = kNofile;
+    return true;
+}

@@ -24,8 +24,8 @@ Fatia 2, parte 1, feita em 02/12 [F]: mensagens `OPEN` e `OPEN_RESULT` em
 Fatia 1 do `spawnd`, feita em 03/12 [F]: biblioteca sem socket em
 `system/spawnd/`. `msg.*` (as cinco mensagens, decodificador e codificador),
 `spawn.*` (`spawn_decide`, `spawn_handle`, `kill_handle`, `state_handle`,
-`exited_msg` e a tabela do que está rodando) e `limits.*` (`mem_limits`, os
-limites de memória do cgroup), com testes de formato, de regra e de modelo,
+`exited_msg` e a tabela do que está rodando) e `limits.*` (`mem_limits` e
+`app_limits`, os limites de memória, CPU, processos e arquivos), com testes de formato, de regra e de modelo,
 também com UBSan e ASan. Falta: socket, `main`, leitura do registro, `fork`,
 troca de uid, cgroup, Landlock e `exec`.
 
@@ -274,9 +274,31 @@ O app que não declarou tipo nunca entra na classe 2.
     primeiro plano. Sem resposta; app que não roda é ignorado; estado que não é 0
     nem 1 derruba só a conexão. O app recém-criado nasce em primeiro plano, porque
     só um `OPEN` cria app.
-- **Ainda não decidido:** limite de processos (`pids`), de arquivos abertos e de
-  CPU; ambiente e descritores que o app herda; a linha do `spawnd` em `etc/uids`
-  (uid 0); o que o `spawnd` faz com um app que não responde ao `KILL`.
+- **Outros limites do app [D, 03/12]:** os números, exceto o primeiro, são
+  palpites meus, sem fonte [P]; ficam só na regra (`limits.*`) e são fáceis de mudar.
+  - **Arquivos abertos:** `RLIMIT_NOFILE` = 32768 (soft = hard), como o Android,
+    cujo `init.rc` tem `setrlimit nofile 32768 32768` ("Allow up to 32K FDs per
+    process") [F, https://android.googlesource.com/platform/system/core/+/refs/heads/android14-prebuilt-test/rootdir/init.rc];
+    o arquivo não diz como o valor chega aos apps [?]. Sem o ajuste o app herdaria
+    o padrão do Linux, que de memória é bem menor [?]. A memória dos arquivos abertos
+    já entra no cgroup de memória.
+  - **Processos e threads:** `pids.max` = 4096 por app. O limite de memória não
+    protege os PIDs, que são um recurso só do aparelho (padrão do Linux em torno de
+    32 mil [?]); sem teto, um app com defeito poderia esgotá-los antes de bater
+    na memória. O `init.rc` do Android não define `nproc` [F]; um texto de terceiros
+    fala de 32 processos filhos "fantasmas" no aparelho todo desde o Android 12 [?,
+    https://github.com/agnostic-apollo/Android-Docs/blob/master/en/docs/apps/processes/phantom-cached-and-empty-processes.md].
+    Um engenheiro da Apple diz num fórum que apps de iOS não podem criar processos
+    filhos [?, https://developer.apple.com/forums/thread/747499]; proibir isso aqui
+    exigiria `seccomp` e não foi decidido.
+  - **CPU:** peso, sem corte. `cpu.weight` = 100 em primeiro plano e 20 em segundo
+    plano; o `SET_STATE` já existente troca o peso. Sem `cpu.max`, porque áudio e
+    transferência em segundo plano precisam de CPU constante. O iOS vigia CPU por
+    app (`EXC_RESOURCE`), sem números [F]; como o Android reparte CPU entre apps
+    não foi conferido [?].
+- **Ainda não decidido:** ambiente e descritores que o app herda; a linha do
+  `spawnd` em `etc/uids` (uid 0); o que o `spawnd` faz com um app que não responde
+  ao `KILL`; proibir processos filhos (`seccomp`).
 
 ## Em aberto
 
@@ -285,7 +307,7 @@ O app que não declarou tipo nunca entra na classe 2.
    (apps ativos, indicador) é publicado e como chegam o pedido de Parar e a
    mudança de nível de concessão.
 3. Criação do processo do app: o desenho geral e o canal estão decididos (seção
-   acima, `spawnd`); faltam os limites de processos, arquivos e CPU e o código com `fork`.
+   acima, `spawnd`); falta o código com `fork`, o cgroup e o socket.
 4. Detecção de app em primeiro plano travado pela entrada, que depende do
    `inputd` (ver `docs/estado-do-projeto.md`).
 5. Textos das permissões e o popup de instalação do `othinstalld`, fora da versão

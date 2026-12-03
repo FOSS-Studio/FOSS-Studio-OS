@@ -28,6 +28,35 @@ int main() {
     check("16-GiB-primeiro-plano", mem_limits(16384 * MiB, kSpForeground, &l) && l.max == 10240 * MiB && l.high == 9216 * MiB);
     check("16-GiB-segundo-plano", mem_limits(16384 * MiB, kSpBackground, &l) && l.max == 10240 * MiB && l.high / MiB == 5529);
 
+    // todos os limites juntos
+    {
+        AppLimits a;
+        check("app-limits-primeiro-plano", app_limits(8192 * MiB, kSpForeground, &a) && a.mem_max == 5120 * MiB && a.mem_high == 4608 * MiB &&
+                                               a.cpu_weight == 100 && a.pids_max == 4096 && a.nofile == 32768);
+        check("app-limits-segundo-plano", app_limits(8192 * MiB, kSpBackground, &a) && a.mem_max == 5120 * MiB && a.cpu_weight == 20 &&
+                                              a.pids_max == 4096 && a.nofile == 32768);
+        MemLimits m;
+        bool same = true;
+        for (uint32_t st : {uint32_t(kSpForeground), uint32_t(kSpBackground)}) {
+            same = same && app_limits(4096 * MiB, st, &a) && mem_limits(4096 * MiB, st, &m) && a.mem_max == m.max && a.mem_high == m.high;
+        }
+        check("app-limits-concorda-com-mem-limits", same);
+        check("peso-de-fundo-menor-que-o-de-frente", kCpuWeightBackground < kCpuWeightForeground);
+        check("pesos-na-faixa-do-cgroup", kCpuWeightBackground >= kCpuWeightMin && kCpuWeightForeground <= kCpuWeightMax);
+        check("nofile-do-android", kNofile == 32768);
+        check("app-limits-memoria-invalida-zera", !app_limits(kMemTotalMin - 1, kSpForeground, &a) && a.mem_max == 0 && a.mem_high == 0 &&
+                                                      a.cpu_weight == 0 && a.pids_max == 0 && a.nofile == 0);
+        check("app-limits-estado-invalido-zera", !app_limits(8192 * MiB, 2, &a) && a.mem_max == 0 && a.cpu_weight == 0 && a.pids_max == 0 && a.nofile == 0);
+        check("app-limits-acima-do-maximo-zera", !app_limits(kMemTotalMax + 1, kSpBackground, &a) && a.nofile == 0 && a.pids_max == 0);
+        bool ok = true;
+        for (uint64_t t : {uint64_t(64 * MiB), uint64_t(8192 * MiB), uint64_t(1) << 40}) {
+            AppLimits f, b;
+            ok = ok && app_limits(t, kSpForeground, &f) && app_limits(t, kSpBackground, &b) && f.pids_max == b.pids_max && f.nofile == b.nofile &&
+                 f.mem_max == b.mem_max && f.cpu_weight > b.cpu_weight && b.mem_high < f.mem_high;
+        }
+        check("so-memoria-alta-e-cpu-mudam-com-o-estado", ok);
+    }
+
     // o teto duro e o mesmo nos dois estados
     {
         bool ok = true;
