@@ -135,7 +135,7 @@ int main() {
             struct { const char* name; uint32_t uid; } want[] = {
                 {"init", 0},        {"dds", 1000},       {"inputd", 1001},     {"appsd", 1002},
                 {"installd", 1003}, {"installd-child", 1004}, {"othinstalld", 1005}, {"notifd", 1006},
-                {"systemui", 1007}, {"teclado", 1008},   {"configuracoes", 1009},
+                {"systemui", 1007}, {"teclado", 1008},   {"configuracoes", 1009}, {"spawnd", 1010},
             };
             bool all = T.n == sizeof want / sizeof want[0];
             for (const auto& w : want) all = all && uid_table_get(T, w.name, &u) && u == w.uid;

@@ -200,13 +200,32 @@ O app que não declarou tipo nunca entra na classe 2.
 
 ## Criação do processo do app [D, 03/12]
 
-- **Quem cria:** o `spawnd`, um processo próprio que roda como root, iniciado e
-  reiniciado pelo `init` [D]. O `appsd` (uid 1002) continua sem privilégio e pede
+- **Quem cria:** o `spawnd`, um processo próprio iniciado e reiniciado pelo `init`
+  [D]. O `appsd` (uid 1002) continua sem privilégio e pede
   ao `spawnd` por socket [D]. Motivo: o `appsd` lê mensagens de apps (`OPEN`,
   `BG_BEGIN`); quem lê entrada de apps não deve poder virar qualquer uid. É o
   mesmo padrão do `installd` com o filho sem privilégio. Descartados: o `appsd`
   guardar `CAP_SETUID` e `CAP_SETGID`, e o `init` fazer o trabalho (se o processo
   1 cair, o kernel para).
+- **O `spawnd` não roda como root [D, 03/12]:** uid próprio, 1010 (`etc/uids`,
+  `docs/uids.md`), com só `CAP_SETUID` e `CAP_SETGID`. Decisão do Root, que
+  substituiu a de rodar como root: se o `spawnd` tiver um defeito, o estrago é
+  menor. Desenho a confirmar no QEMU [?]:
+  - não precisa de `CAP_KILL`: o `KILL` escreve `1` em `cgroup.kill` do app, que
+    manda `SIGKILL` a todos os processos do cgroup e trata forks simultâneos [F,
+    https://www.kernel.org/doc/html/v5.14/admin-guide/cgroup-v2.html]; o arquivo
+    existe desde o kernel 5.14 e o do OS é o 6.6.21 [?];
+  - o `init` prepara uma subárvore de cgroup delegada, com dono o uid do
+    `spawnd` e os controladores de memória, CPU e processos ligados; o `spawnd` só
+    mexe dentro dela. O processo filho entra no cgroup do app ainda com o uid do
+    `spawnd` (quem escreve em `cgroup.procs` precisa ser root ou ter o mesmo uid do
+    processo movido) e só depois vira o uid do app [?];
+  - o `init` dá ao `spawnd` o limite de 32768 arquivos abertos, porque um processo
+    sem privilégio não sobe o próprio limite [?];
+  - `setuid` para um uid diferente de zero não limpa as capabilities sozinho quando
+    o uid de origem não é zero; o filho as zera de propósito antes do `exec`, e o
+    teste no QEMU confere que o app nasce com `CapEff=0` [?];
+  - Landlock e `no_new_privs` não pedem privilégio [?].
 - **O pedido leva só o uid do app [D].** O `spawnd` acha o app no registro de
   instalados e executa o `executable` que o manifesto declara; o `appsd` nunca diz
   o caminho. Se o `appsd` for comprometido, o pior que consegue é abrir um app que
@@ -296,9 +315,15 @@ O app que não declarou tipo nunca entra na classe 2.
     transferência em segundo plano precisam de CPU constante. O iOS vigia CPU por
     app (`EXC_RESOURCE`), sem números [F]; como o Android reparte CPU entre apps
     não foi conferido [?].
-- **Ainda não decidido:** ambiente e descritores que o app herda; a linha do
-  `spawnd` em `etc/uids` (uid 0); o que o `spawnd` faz com um app que não responde
-  ao `KILL`; proibir processos filhos (`seccomp`).
+- **App que não morre ao `KILL` [D, 03/12]:** o `SIGKILL` não pode ser ignorado;
+  o único caso de demora é o processo preso dentro do kernel (disco ou driver)
+  [?], e nada mais forte existe. O `spawnd` espera: o `EXITED` chega quando o app
+  morrer de verdade, e um novo `SPAWN` desse uid responde 4 (já rodando) até lá.
+  Nenhuma mensagem nova. Se o `appsd` precisa de memória, ele já sabe que mandou o
+  `KILL` e que o `EXITED` não veio, e escolhe outro app por um prazo dele.
+- **Ainda não decidido:** ambiente e descritores que o app herda; proibir
+  processos filhos (`seccomp`); quem prepara a subárvore de cgroup e os limites do
+  `spawnd` (o `init`, ainda sem desenho).
 
 ## Em aberto
 

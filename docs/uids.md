@@ -36,6 +36,7 @@ nunca renumerar.
 | 1007 | `systemui` |
 | 1008 | `teclado` (de sistema: desenha acima dos apps) |
 | 1009 | `configuracoes` (de sistema, decisão do Root) |
+| 1010 | `spawnd` (cria os processos dos apps; sem root, só `CAP_SETUID` e `CAP_SETGID`, decisão do Root em 03/12) |
 
 O launcher é um app comum [D]: uid de 10000 a 19999, faixa 300, aparece quando é
 o primeiro plano. Fica em aberto a faixa 200 ("início") do `protocolo-dds.md`,
