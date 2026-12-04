@@ -359,9 +359,20 @@ O app que não declarou tipo nunca entra na classe 2.
   `HOME` não foi conferido [?]. Aqui o framework lê o `HOME` e o app usa a API. O
   caminho exato da pasta de dados em tempo de execução ainda precisa ser definido
   junto com o registro [?].
-- **Ainda não decidido:** proibir processos filhos (`seccomp`); quem prepara a
-  subárvore de cgroup e os limites do `spawnd` (o `init`, ainda sem desenho); o
-  caminho de execução das pastas `apps/<id>` e `data/<id>`.
+- **Quem prepara o cgroup [D, 04/12]:** o `init`, não o `spawnd`. No boot ele monta o
+  cgroup v2, cria a pasta base (`fso/` dentro do cgroup raiz, o caminho que vai
+  para `launch_plan` como `cgroup_base` [P]), liga os controladores de memória, CPU e
+  processos no `cgroup.subtree_control` do raiz e da base, e entrega a base ao uid
+  1010 (dono da pasta e de `cgroup.procs`, `cgroup.subtree_control`). O `spawnd` só
+  cria `app-<uid>` dentro dela e escreve os limites. Android [F,
+  https://source.android.com/docs/core/perf/cgroups]: o `init` monta os cgroups no
+  `early-init` com dono e modo definidos em `cgroups.json`; quem põe os processos
+  é o framework, por perfis de tarefa. Se o `init` errar o dono, o `spawnd` não
+  cria cgroups e o `SPAWN_RESULT` volta com código 3. As regras de delegação do
+  cgroup v2 (processo filho entrar no cgroup, controladores nos filhos) e o `init`
+  que faz isso ainda precisam ser escritos e testados no QEMU [?].
+- **Ainda não decidido:** o caminho de execução das pastas `apps/<id>` e
+  `data/<id>` (`<root>`); o desenho de código do `init` para a preparação.
 
 ## Em aberto
 
