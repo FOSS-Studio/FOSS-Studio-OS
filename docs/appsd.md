@@ -25,8 +25,17 @@ Fatia 1 do `spawnd`, feita em 03/12 [F]: biblioteca sem socket em
 `system/spawnd/`. `msg.*` (as cinco mensagens, decodificador e codificador),
 `spawn.*` (`spawn_decide`, `spawn_handle`, `kill_handle`, `state_handle`,
 `exited_msg` e a tabela do que está rodando) e `limits.*` (`mem_limits` e
-`app_limits`, os limites de memória, CPU, processos e arquivos), com testes de formato, de regra e de modelo,
-também com UBSan e ASan. Falta: socket, `main`, leitura do registro, `fork`,
+`app_limits`, os limites de memória, CPU, processos e arquivos) e `launch.*`
+(`launch_plan`, o plano de lançamento sem tocar no sistema: caminho do
+executável `<root>/apps/<id>/current/<executable>`, pasta do app, `HOME`
+`<root>/data/<id>`, cgroup `<base>/app-<uid>`, uid e gid iguais e os limites;
+revalida `id` e `executable` com regras estritas e devolve tudo zerado se
+algo for recusado; sem grupos suplementares, diretório de trabalho = `HOME`,
+`argv` só com o caminho [P]), com testes de formato, de regra, de recusa de
+caminhos perigosos e de modelo, também com UBSan e ASan e com gcc e clang
+(246 `ok`). Duas checagens (barra no fim do `root` e barra no começo/fim do
+`executable`) são redundantes com a recusa de componentes vazios e ficam como
+defesa dupla. Falta: socket, `main`, leitura do registro, `fork`,
 troca de uid, cgroup, Landlock e `exec`.
 
 Fatia 2, parte 2, feita em 02/12 [F]: `plan.h`/`plan.cpp` (`FgPlan`), o plano da
