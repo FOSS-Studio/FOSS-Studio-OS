@@ -2,6 +2,7 @@
 // Plano de lancamento de um app (launch.h).
 #include "launch.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include <string>
