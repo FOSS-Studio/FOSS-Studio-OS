@@ -371,8 +371,17 @@ O app que não declarou tipo nunca entra na classe 2.
   cria cgroups e o `SPAWN_RESULT` volta com código 3. As regras de delegação do
   cgroup v2 (processo filho entrar no cgroup, controladores nos filhos) e o `init`
   que faz isso ainda precisam ser escritos e testados no QEMU [?].
-- **Ainda não decidido:** o caminho de execução das pastas `apps/<id>` e
-  `data/<id>` (`<root>`); o desenho de código do `init` para a preparação.
+- **Onde ficam as pastas [D, 04/12]:** `<root>` = `/` no sistema real: `/apps/<id>`,
+  `/data/<id>`, registro em `/data/system/packages` (o mesmo que a ferramenta `app`
+  já usa, com `--root` e padrão `/`). O `spawnd` recebe o `<root>` como argumento,
+  `/` no sistema e uma pasta de teste nos testes. O app não enxerga
+  `/data/system`, porque o Landlock só libera `data/<id>` do próprio app, e nenhum
+  id pode ser `system`, pois o id exige um ponto (`launch_valid_id`) [F]. Android:
+  dados em pasta privada com modo 700 [F, source.android.com/docs/security/app-sandbox];
+  os caminhos exatos `/data/app` e `/data/data/<pacote>` não foram conferidos em
+  página oficial [?]. iOS: `NSHomeDirectory` é a pasta de dados do app [F].
+- **Ainda não decidido:** o desenho de código do `init` para a preparação do
+  cgroup e do limite de arquivos.
 
 ## Em aberto
 
