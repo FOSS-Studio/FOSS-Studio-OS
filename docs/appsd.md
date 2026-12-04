@@ -35,8 +35,28 @@ algo for recusado; sem grupos suplementares, diretório de trabalho = `HOME`,
 caminhos perigosos e de modelo, também com UBSan e ASan e com gcc e clang
 (246 `ok`). Duas checagens (barra no fim do `root` e barra no começo/fim do
 `executable`) são redundantes com a recusa de componentes vazios e ficam como
-defesa dupla. Falta: socket, `main`, leitura do registro, `fork`,
-troca de uid, cgroup, Landlock e `exec`.
+defesa dupla.
+
+Fatia 3 do `spawnd`, feita em 04/12 [F]: `server.h`/`server.cpp` (`SpawnServer`), o
+socket `SOCK_SEQPACKET` entre o `appsd` e o `spawnd`. Só entra o uid do `appsd`
+(`SO_PEERCRED`, padrão 1002, precisa ser de sistema), uma conexão por vez, socket
+modo 0666 (a identidade vem do `SO_PEERCRED`). Cada mensagem passa por `sp_decode`
+e pelas regras de `spawn.*`; mensagem inválida, com descritor anexado, de tipo
+errado ou de tamanho errado derruba a conexão, e os descritores anexados são
+fechados. Tudo que toca o sistema fica atrás de `SpawnBackend` (`installed`,
+`spawn`, `kill_app`, `set_state`); os testes usam um backend falso. `spawn` só
+vale `kSpOk` se o backend devolveu `kSpOk`; qualquer outro valor vira 3. O `KILL`
+não libera o uid; só `notify_exited` (manda o `EXITED`) libera. Sem fila de saída:
+`appsd` que não lê perde a conexão e reconecta. 80 `ok` em `tests/test_server.cpp`
+(11 com socket de verdade, que só rodam com uid de sistema e são pulados no
+Termux, onde o uid é de app; no Termux a suíte toda dá 315 `ok`), com testes de
+modelo e fuzzer, gcc, clang, UBSan e ASan; 25 mutações, as que não foram pegas
+são redundantes com o `sp_decode` (`n == 0`, truncamento e tamanho) ou
+inalcançáveis (`default` do `handle`, `send` parcial em `SEQPACKET`); o ramo de
+erro do `recvmsg` que não é `EAGAIN` não tem teste (precisa de falha injetada).
+Falta: `main`, a versão real do `SpawnBackend` (registro, `fork`, troca de uid,
+cgroup, Landlock e `exec`) e o que o `spawnd` faz quando o `appsd` reconecta
+(os `EXITED` de apps que morreram sem `appsd` conectado se perdem) [?].
 
 Fatia 2, parte 2, feita em 02/12 [F]: `plan.h`/`plan.cpp` (`FgPlan`), o plano da
 troca de primeiro plano, com `tests/test_plan.cpp`. Falta: socket, `main`, leitura
