@@ -321,9 +321,29 @@ O app que não declarou tipo nunca entra na classe 2.
   morrer de verdade, e um novo `SPAWN` desse uid responde 4 (já rodando) até lá.
   Nenhuma mensagem nova. Se o `appsd` precisa de memória, ele já sabe que mandou o
   `KILL` e que o `EXITED` não veio, e escolhe outro app por um prazo dele.
-- **Ainda não decidido:** ambiente e descritores que o app herda; proibir
-  processos filhos (`seccomp`); quem prepara a subárvore de cgroup e os limites do
-  `spawnd` (o `init`, ainda sem desenho).
+- **Descritores do app [D, 03/12]:** o filho do `spawnd` fecha tudo a partir do 3
+  (`close_range`, que existe desde o kernel 5.9; o do OS é o 6.6.21 [?]) e aponta a
+  entrada, a saída e o erro para `/dev/null`. O `spawnd` abre os próprios arquivos
+  com `O_CLOEXEC`, como segunda barreira. O app não precisa de descritor herdado: ele
+  mesmo conecta nos sockets do DDS e do `appsd`. O que o app imprimir some; log fica
+  para um item futuro (ainda não há serviço de log). O Android, segundo a página do
+  Zygote, usa `dup` para `/dev/null` nos descritores fora de uma lista permitida
+  [F, https://source.android.com/docs/core/runtime/zygote]; isso serve a um processo
+  molde com descritores guardados, que aqui não existe, então ficou fechar.
+- **Ambiente do app [D, 03/12]:** uma variável só, `HOME`, igual à pasta de dados
+  do app (`data/<id>`, a única onde o Landlock deixa escrever); nada do ambiente do
+  `spawnd` passa. Nada no código do OS lê variáveis de ambiente hoje (`getenv`).
+  Android e iOS entregam a pasta por API (`context.filesDir` no Android [F,
+  https://developer.android.com/training/data-storage/app-specific]; no iOS, o
+  diretório home é o do sandbox do app, `NSHomeDirectory()` [F,
+  https://developer.apple.com/documentation/foundation/nshomedirectory().md]);
+  nenhuma das páginas cita uma variável de ambiente, e se algum dos dois define
+  `HOME` não foi conferido [?]. Aqui o framework lê o `HOME` e o app usa a API. O
+  caminho exato da pasta de dados em tempo de execução ainda precisa ser definido
+  junto com o registro [?].
+- **Ainda não decidido:** proibir processos filhos (`seccomp`); quem prepara a
+  subárvore de cgroup e os limites do `spawnd` (o `init`, ainda sem desenho); o
+  caminho de execução das pastas `apps/<id>` e `data/<id>`.
 
 ## Em aberto
 
