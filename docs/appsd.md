@@ -243,6 +243,15 @@ O app que não declarou tipo nunca entra na classe 2.
   instalado, leitura e escrita nos próprios dados e o que o app precisa do sistema
   (sockets do DDS e do `appsd`, bibliotecas). O filtro `seccomp` fica para depois.
   O kernel do OS tem Landlock (conferido em 08/11, não retestado) [?].
+- **O que o app pode tocar [D, 04/12]:** lista curta e fixa no código do `spawnd`
+  (não em arquivo de dados; mudar exige recompilar). Leitura e execução: `/lib`,
+  `/lib64` e `apps/<id>` do próprio app. Leitura e escrita: `data/<id>` do próprio
+  app e `/dev/null`. Sockets: `/dev/socket/dds` e `/dev/socket/appsd`. Todo o
+  resto é negado (`/etc`, `/proc`, `/sys`, pastas de outros apps). Nenhuma fonte
+  oficial achada para a lista equivalente no Android ou no iOS: a página de
+  sandbox do Android diz só "limited access to the OS" e o iOS dá ao app o próprio
+  container; que ambos deixam ler as bibliotecas do sistema é [?]. A lista e o
+  acesso aos sockets precisam ser conferidos no QEMU com um app de teste [?].
 - **Android e iOS:** no Android o `init` inicia o Zygote, o `system_server` manda o
   comando por um socket Unix e o Zygote faz `fork` e muda "PID, cgroup e outras
   informações" [F, https://source.android.com/docs/core/runtime/zygote]. A página
