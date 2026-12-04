@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 // Plano de lancamento de um app (launch.h).
+// O libc++ do Termux usa CHAR_BIT em <string> sem declara-lo; byte tem 8 bits aqui.
+#include <limits.h>
+#ifndef CHAR_BIT
+#define CHAR_BIT 8
+#endif
+
 #include "launch.h"
 
-#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include <string>
