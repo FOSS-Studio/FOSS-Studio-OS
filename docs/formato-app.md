@@ -197,6 +197,12 @@ guarda uma cópia dos bytes do manifesto já verificado em
   manifesto é corrupção (o `spawnd` responde 3).
 - Android: o APK, com o `AndroidManifest.xml` dentro, continua guardado e o sistema
   lê dele [?, não conferido em página oficial].
+- Feito em 05/12 [F]: `VerifiedPackage::manifest_bytes()` (cópia só preenchida depois
+  da assinatura), `reg_write_manifest`/`reg_read_manifest`/`reg_delete_manifest`
+  (`kRegManifestMax` = 16 KiB, modo 0644, `reg_init` cria a pasta), `install`,
+  `remove` e a limpeza de sobras. A limpeza deixa de lado manifesto de registro
+  corrompido e arquivo com nome que não é id. App instalado antes disso não tem
+  manifesto: precisa ser reinstalado.
 
 ## Instalação e remoção [D]
 

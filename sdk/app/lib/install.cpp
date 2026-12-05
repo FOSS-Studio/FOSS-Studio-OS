@@ -180,10 +180,38 @@ void fix_app(const char* root, const char* id) {
     }
 }
 
+static_assert(kRegManifestMax == kMaxManifestBytes, "registry e manifesto concordam no tamanho");
+
+// Manifesto sem app instalado (sem registro, ou registro `removed`) e sobra de uma
+// queda entre as duas gravacoes: apaga. Registro corrompido: na duvida, nao apaga.
+void fix_manifests(const char* root) {
+    char dir[kPath];
+    if (!pf(dir, sizeof dir, "%s/data/system/manifests", root)) return;
+    DIR* d = opendir(dir);
+    if (!d) return;
+    while (struct dirent* de = readdir(d)) {
+        const char* name = de->d_name;
+        if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0) continue;
+        char p[kPath];
+        if (!pf(p, sizeof p, "%s/%s", dir, name)) continue;
+        if (strncmp(name, ".tmp-", 5) == 0) {
+            (void)unlink(p);
+            continue;
+        }
+        if (!reg_valid_id(name)) continue;  // nao e nosso: nao mexe
+        AppRecord rec;
+        const RegError e = reg_read_app(root, name, &rec);
+        if (e == RegError::NotFound || (e == RegError::Ok && rec.state == AppState::Removed))
+            (void)unlink(p);
+    }
+    closedir(d);
+}
+
 void cleanup_locked(const char* root) {
     char p[kPath];
     snprintf(p, sizeof p, "%s/data/system/staging", root);
     clear_dir(p);
+    fix_manifests(root);
     snprintf(p, sizeof p, "%s/apps", root);
     DIR* d = opendir(p);
     if (!d) return;
@@ -367,6 +395,19 @@ bool install_locked(const char* root, const Source& src, const InstallOptions& o
     }
     (void)fsync_dir(appdir);
 
+    // O manifesto verificado vai antes do registro: o registro e o ponto em que o app
+    // existe, e quem executa o app precisa do manifesto nesse momento. Numa atualizacao
+    // guarda o antigo para voltar atras se o registro falhar.
+    uint8_t oldman[kRegManifestMax + 1];
+    size_t oldman_n = 0;
+    const bool had_man =
+        have && reg_read_manifest(root, m.id, oldman, sizeof oldman, &oldman_n) == RegError::Ok;
+    if (reg_write_manifest(root, m.id, vp->manifest_bytes(), vp->layout().manifest_size) != RegError::Ok) {
+        (void)rm_rf(dest);
+        if (!have) (void)rmdir(appdir);
+        return fail(r, InstallError::RegistryFailed, "não consegui gravar o manifesto");
+    }
+
     AppRecord rec;
     memset(&rec, 0, sizeof rec);
     rec.uid = uid;
@@ -374,6 +415,8 @@ bool install_locked(const char* root, const Source& src, const InstallOptions& o
     memcpy(rec.key_hex, key, sizeof key);
     rec.state = AppState::Installed;
     if (reg_write_app(root, m.id, rec) != RegError::Ok) {
+        if (had_man) (void)reg_write_manifest(root, m.id, oldman, oldman_n);
+        else (void)reg_delete_manifest(root, m.id);
         (void)rm_rf(dest);
         if (!have) (void)rmdir(appdir);
         return fail(r, InstallError::RegistryFailed, "não consegui gravar o registro");

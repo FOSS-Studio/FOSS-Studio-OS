@@ -172,6 +172,16 @@ int main() {
                                vp->index().file_count == 2 && vp->layout().file_size == total);
         free_verified(vp);
     }
+    {
+        // os bytes do manifesto que o instalador grava sao os assinados, byte a byte
+        PackageError e;
+        VerifiedPackage* vp = verify(&e);
+        const size_t ml = strlen(man);
+        check("bytes-do-manifesto", vp && vp->layout().manifest_size == ml &&
+                                        memcmp(vp->manifest_bytes(), man, ml) == 0 &&
+                                        memcmp(vp->manifest_bytes(), pkg + 64, ml) == 0);
+        free_verified(vp);
+    }
     { static const F f[] = {{"bin/calc", 0, 1}}; build(mk("bin/calc", nullptr), f, 1); good("sem-icon"); }
 
     // adulteracao depois de assinar: tudo vira BadSignature

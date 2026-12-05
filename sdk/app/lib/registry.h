@@ -37,6 +37,16 @@ RegError reg_write_app(const char* root, const char* id, const AppRecord& rec);
 RegError reg_delete_app(const char* root, const char* id);
 
 // Reserva e devolve o proximo uid; next-uid so sobe.
+// Copia do manifesto verificado, em <root>/data/system/manifests/<id> (docs/formato-app.md).
+// Grava com a mesma atomicidade do registro (modo 0644). n de 1 a kRegManifestMax.
+constexpr size_t kRegManifestMax = 16 * 1024;  // = kMaxManifestBytes
+RegError reg_write_manifest(const char* root, const char* id, const uint8_t* data, size_t n);
+// buf precisa ter cap >= kRegManifestMax + 1 (BadArg se menos). *n = tamanho lido.
+// NotFound se nao existe; Corrupt se vazio, grande demais ou nao e arquivo comum.
+RegError reg_read_manifest(const char* root, const char* id, uint8_t* buf, size_t cap, size_t* n);
+// Apaga; arquivo que ja nao existe conta como sucesso.
+RegError reg_delete_manifest(const char* root, const char* id);
+
 RegError reg_reserve_uid(const char* root, uint32_t* uid);
 
 // Trava exclusiva de <root>/data/system/lock. Devolve o descritor em *fd;

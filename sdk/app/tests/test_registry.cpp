@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 #include "registry.h"
 
+#include <dirent.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -141,6 +142,82 @@ int main() {
     check("next-uid-acima", reg_reserve_uid(root, &u) == RegError::Corrupt);
     put_raw("data/system/next-uid", "10005");
     check("next-uid-sem-lf", reg_reserve_uid(root, &u) == RegError::Corrupt);
+
+    // manifesto instalado: copia dos bytes verificados
+    {
+        static uint8_t got[kRegManifestMax + 1], big[kRegManifestMax + 2];
+        size_t n = 99;
+        const uint8_t bytes[] = {'f', 'o', 'r', 'm', 'a', 't', 0, 0xFF, '\n', 1, 2, 3};  // com NUL e 0xFF
+        struct stat st;
+        char mdir[200];
+        snprintf(mdir, sizeof mdir, "%s/data/system/manifests", root);
+        check("manifesto-init-cria-pasta", stat(mdir, &st) == 0 && S_ISDIR(st.st_mode));
+        check("manifesto-nao-existe", reg_read_manifest(root, "br.exemplo.app", got, sizeof got, &n) == RegError::NotFound && n == 0);
+        check("manifesto-grava", reg_write_manifest(root, "br.exemplo.app", bytes, sizeof bytes) == RegError::Ok);
+        check("manifesto-le-igual", reg_read_manifest(root, "br.exemplo.app", got, sizeof got, &n) == RegError::Ok &&
+                                        n == sizeof bytes && memcmp(got, bytes, n) == 0);
+        {
+            char p[256];
+            snprintf(p, sizeof p, "%s/br.exemplo.app", mdir);
+            check("manifesto-modo-0644", stat(p, &st) == 0 && S_ISREG(st.st_mode) && (st.st_mode & 07777) == 0644 &&
+                                             st.st_size == off_t(sizeof bytes));
+        }
+        const uint8_t outro[] = {'o', 'u', 't', 'r', 'o'};
+        check("manifesto-troca", reg_write_manifest(root, "br.exemplo.app", outro, sizeof outro) == RegError::Ok &&
+                                     reg_read_manifest(root, "br.exemplo.app", got, sizeof got, &n) == RegError::Ok &&
+                                     n == sizeof outro && memcmp(got, outro, n) == 0);
+        {
+            int cnt = 0;
+            DIR* d = opendir(mdir);
+            while (d) { struct dirent* e = readdir(d); if (!e) break; if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) cnt++; }
+            if (d) closedir(d);
+            check("manifesto-sem-sobra-de-temporario", cnt == 1);
+        }
+        memset(big, 'x', sizeof big);
+        check("manifesto-tamanho-maximo", reg_write_manifest(root, "br.exemplo.app", big, kRegManifestMax) == RegError::Ok &&
+                                              reg_read_manifest(root, "br.exemplo.app", got, sizeof got, &n) == RegError::Ok &&
+                                              n == kRegManifestMax);
+        check("manifesto-maximo-mais-1-recusado", reg_write_manifest(root, "br.exemplo.app", big, kRegManifestMax + 1) == RegError::BadArg &&
+                                                      reg_read_manifest(root, "br.exemplo.app", got, sizeof got, &n) == RegError::Ok &&
+                                                      n == kRegManifestMax);
+        check("manifesto-vazio-recusado", reg_write_manifest(root, "br.exemplo.app", outro, 0) == RegError::BadArg &&
+                                              reg_write_manifest(root, "br.exemplo.app", nullptr, 5) == RegError::BadArg);
+        check("manifesto-id-invalido", reg_write_manifest(root, "../x", outro, sizeof outro) == RegError::BadArg &&
+                                           reg_write_manifest(root, "Br.exemplo.app", outro, sizeof outro) == RegError::BadArg &&
+                                           reg_read_manifest(root, "../x", got, sizeof got, &n) == RegError::BadArg &&
+                                           reg_delete_manifest(root, "../x") == RegError::BadArg);
+        check("manifesto-cap-pequena", reg_read_manifest(root, "br.exemplo.app", got, kRegManifestMax, &n) == RegError::BadArg);
+        // arquivo estranho no lugar: corrompido, nunca "nao existe"
+        char p[256];
+        snprintf(p, sizeof p, "%s/br.exemplo.app", mdir);
+        unlink(p);
+        put_raw("data/system/manifests/br.exemplo.app", "");
+        check("manifesto-arquivo-vazio-corrompido", reg_read_manifest(root, "br.exemplo.app", got, sizeof got, &n) == RegError::Corrupt && n == 0);
+        {
+            const int fd = open(p, O_WRONLY | O_TRUNC);
+            const ssize_t w = fd >= 0 ? write(fd, big, kRegManifestMax + 1) : -1;
+            (void)w;
+            if (fd >= 0) close(fd);
+        }
+        check("manifesto-arquivo-grande-corrompido", reg_read_manifest(root, "br.exemplo.app", got, sizeof got, &n) == RegError::Corrupt);
+        unlink(p);
+        mkdir(p, 0755);
+        check("manifesto-diretorio-corrompido", reg_read_manifest(root, "br.exemplo.app", got, sizeof got, &n) == RegError::Corrupt);
+        rmdir(p);
+        put_raw("data/system/manifests/alvo.txt", "x");
+        {
+            char alvo[256];
+            snprintf(alvo, sizeof alvo, "%s/alvo.txt", mdir);
+            const int sl = symlink(alvo, p);
+            check("manifesto-link-recusado", sl == 0 && reg_read_manifest(root, "br.exemplo.app", got, sizeof got, &n) == RegError::Corrupt);
+            unlink(alvo);
+        }
+        unlink(p);
+        check("manifesto-escrita-troca-link", reg_write_manifest(root, "br.exemplo.app", outro, sizeof outro) == RegError::Ok);
+        check("manifesto-apaga", reg_delete_manifest(root, "br.exemplo.app") == RegError::Ok &&
+                                     reg_read_manifest(root, "br.exemplo.app", got, sizeof got, &n) == RegError::NotFound);
+        check("manifesto-apaga-de-novo", reg_delete_manifest(root, "br.exemplo.app") == RegError::Ok);
+    }
 
     // trava: um processo filho tenta pegar enquanto seguramos
     int fd = -1;

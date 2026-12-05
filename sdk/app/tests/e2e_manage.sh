@@ -24,6 +24,7 @@ mkapp 1.0.0; mkapp 1.1.0
 
 "$APP" install "$d/p1.0.0.app" --root "$R" >/dev/null 2>"$d/e"
 [ $? -eq 0 ] && [ -x "$R/apps/$ID/1.0.0/bin/calc" ] && [ "$(readlink "$R/apps/$ID/current")" = 1.0.0 ] && ok instala || { bad instala; cat "$d/e"; }
+[ -f "$R/data/system/manifests/$ID" ] && grep -q 'executable = "bin/calc"' "$R/data/system/manifests/$ID" && grep -q 'version = "1.0.0"' "$R/data/system/manifests/$ID" && ok instala-guarda-manifesto || bad instala-guarda-manifesto
 "$APP" list --root "$R" >"$d/o" 2>/dev/null
 grep -q "^$ID 1.0.0 uid=10000 installed " "$d/o" && ok lista || { bad lista; cat "$d/o"; }
 PUB=$(cat "$d/k.pub")
@@ -33,6 +34,7 @@ PUB=$(cat "$d/k.pub")
 [ $? -eq 1 ] && ok mesma-versao || bad mesma-versao
 "$APP" install "$d/p1.1.0.app" --root "$R" >/dev/null 2>&1
 [ $? -eq 0 ] && [ "$(readlink "$R/apps/$ID/current")" = 1.1.0 ] && [ ! -e "$R/apps/$ID/1.0.0" ] && ok atualiza || bad atualiza
+grep -q 'version = "1.1.0"' "$R/data/system/manifests/$ID" && ok atualiza-troca-manifesto || bad atualiza-troca-manifesto
 "$APP" install "$d/p1.0.0.app" --root "$R" >/dev/null 2>&1
 [ $? -eq 1 ] && ok downgrade-recusado || bad downgrade-recusado
 "$APP" install "$d/p1.0.0.app" --root "$R" --downgrade >/dev/null 2>&1
@@ -47,7 +49,7 @@ mkdir -p "$R/data/$ID"; echo dado >"$R/data/$ID/arq"
 
 # remove mantendo dados
 "$APP" remove $ID --manter-dados --root "$R" </dev/null >/dev/null 2>&1
-[ $? -eq 0 ] && [ ! -e "$R/apps/$ID" ] && [ -e "$R/data/$ID/arq" ] && ok remove-mantem-dados || bad remove-mantem-dados
+[ $? -eq 0 ] && [ ! -e "$R/apps/$ID" ] && [ -e "$R/data/$ID/arq" ] && [ ! -e "$R/data/system/manifests/$ID" ] && ok remove-mantem-dados || bad remove-mantem-dados
 "$APP" list --root "$R" 2>/dev/null | grep -q "uid=10000 removed" && ok lista-removido || bad lista-removido
 "$APP" remove $ID --manter-dados --root "$R" </dev/null >/dev/null 2>&1
 [ $? -eq 1 ] && ok ja-removido || bad ja-removido
@@ -56,7 +58,7 @@ mkdir -p "$R/data/$ID"; echo dado >"$R/data/$ID/arq"
 
 # remove tudo, uid nunca reutilizado
 "$APP" remove $ID --sim --root "$R" </dev/null >/dev/null 2>&1
-[ $? -eq 0 ] && [ ! -e "$R/apps/$ID" ] && [ ! -e "$R/data/$ID" ] && [ ! -e "$R/data/system/packages/$ID" ] && ok remove-tudo || bad remove-tudo
+[ $? -eq 0 ] && [ ! -e "$R/apps/$ID" ] && [ ! -e "$R/data/$ID" ] && [ ! -e "$R/data/system/packages/$ID" ] && [ ! -e "$R/data/system/manifests/$ID" ] && ok remove-tudo || bad remove-tudo
 "$APP" install "$d/p1.1.0.app" --root "$R" >/dev/null 2>&1
 "$APP" list --root "$R" 2>/dev/null | grep -q "uid=10001 installed" && ok uid-nao-reutilizado || bad uid-nao-reutilizado
 

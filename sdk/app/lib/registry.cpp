@@ -188,6 +188,7 @@ RegError reg_init(const char* root) {
     char p[kPath];
     if (!join(p, root, "data/system/packages") || !mkdir_p(p)) return RegError::IoError;
     if (!join(p, root, "data/system/staging") || !mkdir_p(p)) return RegError::IoError;
+    if (!join(p, root, "data/system/manifests") || !mkdir_p(p)) return RegError::IoError;
     return RegError::Ok;
 }
 
@@ -251,6 +252,36 @@ RegError reg_delete_app(const char* root, const char* id) {
     char rel[kPath], path[kPath], dir[kPath];
     snprintf(rel, sizeof rel, "data/system/packages/%s", id);
     if (!join(path, root, rel) || !join(dir, root, "data/system/packages")) return RegError::BadArg;
+    if (unlink(path) != 0 && errno != ENOENT) return RegError::IoError;
+    return fsync_dir(dir) ? RegError::Ok : RegError::IoError;
+}
+
+RegError reg_write_manifest(const char* root, const char* id, const uint8_t* data, size_t n) {
+    if (!reg_valid_id(id) || !data || n == 0 || n > kRegManifestMax) return RegError::BadArg;
+    char dir[kPath];
+    if (!join(dir, root, "data/system/manifests")) return RegError::BadArg;
+    return atomic_write(dir, id, (const char*)data, n) ? RegError::Ok : RegError::IoError;
+}
+
+RegError reg_read_manifest(const char* root, const char* id, uint8_t* buf, size_t cap, size_t* n) {
+    *n = 0;
+    if (!reg_valid_id(id) || !buf || cap < kRegManifestMax + 1) return RegError::BadArg;
+    char rel[kPath], path[kPath];
+    snprintf(rel, sizeof rel, "data/system/manifests/%s", id);
+    if (!join(path, root, rel)) return RegError::BadArg;
+    size_t got = 0;
+    const int r = read_small(path, (char*)buf, kRegManifestMax + 1, &got);
+    if (r == -1) return RegError::NotFound;
+    if (r == -2 || got == 0) return RegError::Corrupt;
+    *n = got;
+    return RegError::Ok;
+}
+
+RegError reg_delete_manifest(const char* root, const char* id) {
+    if (!reg_valid_id(id)) return RegError::BadArg;
+    char rel[kPath], path[kPath], dir[kPath];
+    snprintf(rel, sizeof rel, "data/system/manifests/%s", id);
+    if (!join(path, root, rel) || !join(dir, root, "data/system/manifests")) return RegError::BadArg;
     if (unlink(path) != 0 && errno != ENOENT) return RegError::IoError;
     return fsync_dir(dir) ? RegError::Ok : RegError::IoError;
 }

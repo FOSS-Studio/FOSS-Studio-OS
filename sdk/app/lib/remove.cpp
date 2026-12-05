@@ -69,7 +69,9 @@ bool remove_app(const char* root, const char* id, bool keep_data, RemoveResult* 
     } else if (reg_delete_app(root, id) != RegError::Ok) {
         return rfail(r, "não consegui apagar o registro");
     }
-    // 2. Depois os arquivos.
+    // 2. Depois o manifesto e os arquivos.
+    if (reg_delete_manifest(root, id) != RegError::Ok)
+        return rfail(r, "registro atualizado, mas não consegui apagar o manifesto (a limpeza apaga depois)");
     if (!rm_rf(appdir))
         return rfail(r, "registro atualizado, mas não consegui apagar %s (a limpeza apaga depois)", appdir);
     if (!keep_data && !rm_rf(datadir))

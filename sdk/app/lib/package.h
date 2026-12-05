@@ -123,6 +123,7 @@ struct VerifiedData {
     Index index;
     PackageLayout layout;
     uint8_t public_key[32];
+    uint8_t manifest_raw[kMaxManifestBytes];  // bytes do manifesto; so valem com a assinatura conferida
     Source src;  // ctx precisa viver tanto quanto o VerifiedPackage
 };
 
@@ -134,6 +135,8 @@ public:
     const Index& index() const { return d_.index; }
     const PackageLayout& layout() const { return d_.layout; }
     const uint8_t* public_key() const { return d_.public_key; }
+    // Os bytes exatos do manifesto que a assinatura cobre (layout().manifest_size bytes).
+    const uint8_t* manifest_bytes() const { return d_.manifest_raw; }
     const Source& source() const { return d_.src; }
 
 private:

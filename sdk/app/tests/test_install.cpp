@@ -2,6 +2,7 @@
 #include "build.h"
 #include "install.h"
 #include "registry.h"
+#include "remove.h"
 
 #include <dirent.h>
 #include <fcntl.h>
@@ -118,6 +119,29 @@ static bool file_is(const char* rel, const char* want) {
     return n >= 0 && strcmp(b, want) == 0;
 }
 
+// Bytes do manifesto dentro do pacote: tamanho em 32 (u32), bytes a partir de 64.
+static size_t pkg_manifest(const char* pkgfile, uint8_t* out, size_t cap) {
+    const int fd = open(pkgfile, O_RDONLY);
+    if (fd < 0) return 0;
+    uint8_t sz[4];
+    size_t n = 0;
+    if (pread(fd, sz, 4, 32) == 4) {
+        const size_t want = sz[0] | (sz[1] << 8) | (sz[2] << 16) | (size_t(sz[3]) << 24);
+        if (want <= cap && pread(fd, out, want, 64) == ssize_t(want)) n = want;
+    }
+    close(fd);
+    return n;
+}
+
+// O manifesto guardado em data/system/manifests/<id> e o do pacote, byte a byte.
+static bool man_is(const char* id, const char* pkgfile) {
+    static uint8_t want[kRegManifestMax + 1], got[kRegManifestMax + 1];
+    size_t gn = 0;
+    const size_t wn = pkg_manifest(pkgfile, want, kRegManifestMax);
+    return wn > 0 && reg_read_manifest(root, id, got, sizeof got, &gn) == RegError::Ok && gn == wn &&
+           memcmp(got, want, wn) == 0;
+}
+
 static int count_entries(const char* rel) {
     DIR* d = opendir(path(rel));
     if (!d) return -1;
@@ -152,10 +176,11 @@ int main() {
     check("dado-adulterado", inst(t1, false) == InstallError::ExtractFailed);
     check("dado-adulterado-limpo", !exists("apps/br.exemplo.app") && count_entries("data/system/staging") == 0 &&
                                        !exists("data/system/next-uid") &&
-                                       reg_read_app(root, "br.exemplo.app", (AppRecord[1]){}) == RegError::NotFound);
+                                       [&] { AppRecord tmp; return reg_read_app(root, "br.exemplo.app", &tmp) == RegError::NotFound; }());
     flip(t2, 70, 0);    // manifesto
     check("manifesto-adulterado", inst(t2, false) == InstallError::BadPackage);
     check("manifesto-adulterado-limpo", !exists("apps/br.exemplo.app") && !exists("data/system/next-uid"));
+    check("falhas-nao-deixam-manifesto", count_entries("data/system/manifests") == 0);
 
     // primeira instalacao
     check("primeira", inst(a10, false) == InstallError::Ok && R.uid == 10000 && !R.updated);
@@ -179,6 +204,20 @@ int main() {
     check("next-uid", file_is("data/system/next-uid", "10001\n"));
     check("staging-vazio", count_entries("data/system/staging") == 0);
     check("manifest-nao-vira-arquivo", !exists("apps/br.exemplo.app/1.0.0/manifest"));
+    check("manifesto-guardado", man_is("br.exemplo.app", a10) && count_entries("data/system/manifests") == 1);
+    {
+        static uint8_t got[kRegManifestMax + 1];
+        size_t gn = 0;
+        Manifest m;
+        ParseError pe;
+        struct stat st;
+        check("manifesto-guardado-le-de-volta",
+              reg_read_manifest(root, "br.exemplo.app", got, sizeof got, &gn) == RegError::Ok &&
+                  parse_manifest(got, gn, &m, &pe) && strcmp(m.id, "br.exemplo.app") == 0 &&
+                  strcmp(m.executable, "bin/calc") == 0 && m.version[0] == 1 && m.version[1] == 0);
+        check("manifesto-guardado-modo-0644", stat(path("data/system/manifests/br.exemplo.app"), &st) == 0 &&
+                                                  S_ISREG(st.st_mode) && (st.st_mode & 07777) == 0644);
+    }
 
     // mesma versao, chave diferente
     check("mesma-versao", inst(a10, false) == InstallError::AlreadyInstalled);
@@ -187,6 +226,7 @@ int main() {
     check("chave-diferente-com-downgrade", inst(b11, true) == InstallError::KeyMismatch);
     check("nada-mudou", link_is("apps/br.exemplo.app/current", "1.0.0") && !exists("apps/br.exemplo.app/1.1.0") &&
                             file_is("data/system/next-uid", "10001\n") && count_entries("data/system/staging") == 0);
+    check("recusas-nao-mexem-no-manifesto", man_is("br.exemplo.app", a10) && count_entries("data/system/manifests") == 1);
 
     // atualizacao
     check("atualiza", inst(a11, false) == InstallError::Ok && R.uid == 10000 && R.updated);
@@ -199,6 +239,7 @@ int main() {
         check("atualiza-registro", reg_read_app(root, "br.exemplo.app", &rec) == RegError::Ok &&
                                        rec.uid == 10000 && rec.version[1] == 1);
     }
+    check("atualiza-manifesto", man_is("br.exemplo.app", a11) && !man_is("br.exemplo.app", a10));
 
     // downgrade
     check("downgrade-sem-opcao", inst(a10, false) == InstallError::DowngradeNeedsFlag);
@@ -217,13 +258,15 @@ int main() {
     check("downgrade-arquivos", file_is("apps/br.exemplo.app/1.0.0/bin/calc", "ELF-1.0.0") &&
                                     !exists("apps/br.exemplo.app/1.1.0") &&
                                     link_is("apps/br.exemplo.app/current", "1.0.0"));
+    check("downgrade-manifesto", man_is("br.exemplo.app", a10));
 
     // sobras: staging, versao sem registro, current errado, app sem registro
     mkdir(path("data/system/staging/lixo"), 0755);
     wr(path("data/system/staging/lixo/x"), "x", 1, 0644);
     mkdir(path("apps/br.exemplo.app/9.9.9"), 0755);
     unlink(path("apps/br.exemplo.app/current"));
-    symlink("9.9.9", path("apps/br.exemplo.app/current"));
+    const int sl = symlink("9.9.9", path("apps/br.exemplo.app/current"));
+    (void)sl;
     mkdir(path("apps/br.outro.app"), 0755);
     mkdir(path("apps/br.outro.app/1.0.0"), 0755);
     check("limpeza", install_cleanup(root));
@@ -244,6 +287,99 @@ int main() {
         check("cleanup-ocupado", !install_cleanup(root));
         reg_unlock(fd);
         check("trava-solta", inst(a11, false) == InstallError::Ok);
+    }
+
+    // falha ao gravar: o app e o manifesto ficam como estavam. O temporario do
+    // registro vira diretorio, entao o open da gravacao falha (ate para root).
+    {
+        char tm[300], tp[300];
+        snprintf(tm, sizeof tm, "%s/data/system/manifests/.tmp-%d", root, int(getpid()));
+        snprintf(tp, sizeof tp, "%s/data/system/packages/.tmp-%d", root, int(getpid()));
+        check("antes-das-falhas", man_is("br.exemplo.app", a11) && link_is("apps/br.exemplo.app/current", "1.1.0"));
+        mkdir(tm, 0755);
+        check("falha-no-manifesto", inst(a10, true) == InstallError::RegistryFailed);
+        check("falha-no-manifesto-nada-mudou", man_is("br.exemplo.app", a11) && !exists("apps/br.exemplo.app/1.0.0") &&
+                                                   link_is("apps/br.exemplo.app/current", "1.1.0") &&
+                                                   count_entries("data/system/staging") == 0);
+        rmdir(tm);
+        mkdir(tp, 0755);
+        check("falha-no-registro", inst(a10, true) == InstallError::RegistryFailed);
+        {
+            AppRecord rec;
+            check("falha-no-registro-manifesto-antigo-volta",
+                  man_is("br.exemplo.app", a11) && !exists("apps/br.exemplo.app/1.0.0") &&
+                      link_is("apps/br.exemplo.app/current", "1.1.0") &&
+                      reg_read_app(root, "br.exemplo.app", &rec) == RegError::Ok && rec.version[1] == 1 &&
+                      count_entries("data/system/manifests") == 1);
+        }
+        rmdir(tp);
+        check("sem-falha-instala", inst(a10, true) == InstallError::Ok && man_is("br.exemplo.app", a10));
+
+        // instalacao nova com falha no registro: nada fica, nem o manifesto
+        char root4[160], tp4[300];
+        snprintf(root4, sizeof root4, "%s/root4", base);
+        mkdir(root4, 0755);
+        reg_init(root4);
+        snprintf(tp4, sizeof tp4, "%s/data/system/packages/.tmp-%d", root4, int(getpid()));
+        mkdir(tp4, 0755);
+        InstallOptions o;
+        o.downgrade = false;
+        check("nova-falha-no-registro", !install_file(root4, a10, o, &R) && R.code == InstallError::RegistryFailed);
+        {
+            char mp[300], ap[300];
+            snprintf(mp, sizeof mp, "%s/data/system/manifests/br.exemplo.app", root4);
+            snprintf(ap, sizeof ap, "%s/apps/br.exemplo.app", root4);
+            struct stat st;
+            check("nova-falha-nao-deixa-manifesto-nem-app", stat(mp, &st) != 0 && stat(ap, &st) != 0);
+        }
+        rmdir(tp4);
+        // o uid da tentativa que falhou ja foi gasto e nunca e reutilizado
+        check("nova-sem-falha-instala", install_file(root4, a10, o, &R) && R.uid == 10001);
+    }
+
+    // limpeza de manifestos: sem registro ou `removed` apaga; corrompido e nome
+    // estranho ficam (na duvida, nao apaga)
+    {
+        wr(path("data/system/manifests/br.orfao.app"), "x", 1, 0644);
+        wr(path("data/system/manifests/.tmp-1234"), "x", 1, 0644);
+        wr(path("data/system/manifests/LIXO"), "x", 1, 0644);
+        wr(path("data/system/packages/br.corrompido.app"), "lixo\n", 5, 0644);
+        wr(path("data/system/manifests/br.corrompido.app"), "x", 1, 0644);
+        AppRecord rr;
+        memset(&rr, 0, sizeof rr);
+        rr.uid = 10500;
+        rr.version[0] = 1;
+        memcpy(rr.key_hex, hexA, 65);
+        rr.state = AppState::Removed;
+        check("prepara-removido-com-manifesto", reg_write_app(root, "br.removido.app", rr) == RegError::Ok);
+        wr(path("data/system/manifests/br.removido.app"), "x", 1, 0644);
+        check("limpeza-manifestos", install_cleanup(root));
+        check("limpeza-manifesto-sem-registro", !exists("data/system/manifests/br.orfao.app"));
+        check("limpeza-manifesto-temporario", !exists("data/system/manifests/.tmp-1234"));
+        check("limpeza-manifesto-removido", !exists("data/system/manifests/br.removido.app") &&
+                                                exists("data/system/packages/br.removido.app"));
+        check("limpeza-manifesto-corrompido-fica", exists("data/system/manifests/br.corrompido.app"));
+        check("limpeza-manifesto-nome-estranho-fica", exists("data/system/manifests/LIXO"));
+        check("limpeza-manifesto-instalado-fica", man_is("br.exemplo.app", a10));
+        unlink(path("data/system/manifests/br.corrompido.app"));
+        unlink(path("data/system/packages/br.corrompido.app"));
+        unlink(path("data/system/manifests/LIXO"));
+        unlink(path("data/system/packages/br.removido.app"));
+    }
+
+    // remove: o manifesto sai junto, com e sem --manter-dados
+    {
+        RemoveResult rm;
+        check("remove-manter-dados", remove_app(root, "br.exemplo.app", true, &rm));
+        AppRecord rec;
+        check("remove-manter-dados-apaga-manifesto", !exists("data/system/manifests/br.exemplo.app") &&
+                                                         reg_read_app(root, "br.exemplo.app", &rec) == RegError::Ok &&
+                                                         rec.state == AppState::Removed);
+        check("reinstala-grava-manifesto", inst(a10, false) == InstallError::Ok && man_is("br.exemplo.app", a10));
+        check("remove-tudo", remove_app(root, "br.exemplo.app", false, &rm));
+        check("remove-tudo-apaga-manifesto", !exists("data/system/manifests/br.exemplo.app") &&
+                                                 count_entries("data/system/manifests") == 0 &&
+                                                 reg_read_app(root, "br.exemplo.app", &rec) == RegError::NotFound);
     }
 
     // app removido (dados mantidos): mesma chave devolve o mesmo uid

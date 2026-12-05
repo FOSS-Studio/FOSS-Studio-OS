@@ -104,6 +104,8 @@ bool verify_data(const Source& src, VerifiedData* d, PackageError* err) {
         free_index(&d->index);
         return false;
     }
+    // Copia so depois da assinatura: quem grava o manifesto grava o que foi assinado.
+    memcpy(d->manifest_raw, mbuf, l.manifest_size);
     return true;
 }
 
