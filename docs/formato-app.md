@@ -176,6 +176,28 @@ grava tambem `<arquivo>.pub` (hex de 64 caracteres e `\n`).
 19999, nunca reutilizados. Gravação atômica (temporário, fsync, rename,
 fsync da pasta). `<root>/data/system/lock`: `flock` exclusivo.
 
+## Manifesto instalado [D, 04/12]
+
+O instalador extrai só os arquivos do índice e descarta o pacote; o manifesto não
+virava arquivo (teste `manifest-nao-vira-arquivo`: não pode ser
+`apps/<id>/<versão>/manifest`, que é espaço do app). Sem ele, o `spawnd` não sabe
+o `executable` e o `appsd` não sabe as permissões declaradas. Decisão: o instalador
+guarda uma cópia dos bytes do manifesto já verificado em
+`<root>/data/system/manifests/<id>`, e quem precisa lê com `parse_manifest`.
+
+- Dono e modo: o do instalador, modo 0644 na pasta do sistema; o app não alcança
+  `data/system` (Landlock, `docs/appsd.md`) e não pode ser dono.
+- Ordem: grava o manifesto (temporário, fsync, rename, fsync da pasta) **antes** do
+  registro. O registro continua sendo o ponto em que o app existe. Queda entre os
+  dois deixa um manifesto sem registro, que a limpeza de sobras apaga. Numa
+  atualização, o manifesto novo aparece um instante antes do registro novo [?].
+- `remove` apaga o manifesto junto com o registro, também com `--manter-dados` (app
+  `removed` não executa).
+- Limpeza de sobras: manifesto sem registro é apagado; registro `installed` sem
+  manifesto é corrupção (o `spawnd` responde 3).
+- Android: o APK, com o `AndroidManifest.xml` dentro, continua guardado e o sistema
+  lê dele [?, não conferido em página oficial].
+
 ## Instalação e remoção [D]
 
 Ordem: limpeza de sobras, verify_package, decisão (chave, versão),

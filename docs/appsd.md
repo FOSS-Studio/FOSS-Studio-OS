@@ -400,6 +400,11 @@ O app que não declarou tipo nunca entra na classe 2.
   dados em pasta privada com modo 700 [F, source.android.com/docs/security/app-sandbox];
   os caminhos exatos `/data/app` e `/data/data/<pacote>` não foram conferidos em
   página oficial [?]. iOS: `NSHomeDirectory` é a pasta de dados do app [F].
+- **Onde o `spawnd` lê o `executable` [D, 04/12]:** da cópia do manifesto que o
+  instalador guarda em `data/system/manifests/<id>` (`docs/formato-app.md`), lida
+  com `parse_manifest`; o registro só diz se o app existe, o uid e o estado. O `appsd`
+  lê as permissões do mesmo arquivo. Como o pedido traz só o uid, o `spawnd` acha o
+  `<id>` olhando os registros de `data/system/packages` [?].
 - **Ainda não decidido:** o desenho de código do `init` para a preparação do
   cgroup e do limite de arquivos.
 
