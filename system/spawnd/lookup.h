@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
+// Do uid ao app: acha o <id> nos registros do instalador, le a copia do manifesto
+// e monta o plano de lancamento. Usa o mesmo codigo do instalador (sdk/app/lib:
+// registry, manifest) para ler os arquivos. So le; nao muda nada no disco.
+// Ver docs/appsd.md e docs/formato-app.md.
+#pragma once
+#include "launch.h"
+
+constexpr size_t kLookupMaxEntries = 40000;  // registros olhados por pedido; passou disso, corrompido
+
+struct AppInfo {
+    char id[kLaunchIdMax + 1];
+    char executable[kLaunchExecMax + 1];
+};
+
+enum class LookupError : uint8_t {
+    Ok,
+    NotFound,  // nenhum app instalado com esse uid
+    Corrupt,   // registro ou manifesto fora das regras, uid repetido, entradas demais
+    IoError,   // nao deu para ler a pasta dos registros
+    BadRoot,   // root fora das regras de launch_valid_base
+};
+
+// Procura o app instalado (estado `installed`) com esse uid em
+// <root>/data/system/packages e le o executable do manifesto guardado em
+// <root>/data/system/manifests/<id>. Registro `removed` nao conta. Registro
+// corrompido de outro app e ignorado, salvo se nenhum app casar: ai o resultado
+// e Corrupt, nao NotFound. Zera *out se nao for Ok.
+LookupError lookup_app(const char* root, uint32_t uid, AppInfo* out,
+                       size_t max_entries = kLookupMaxEntries);
+
+enum class LaunchForUid : uint8_t {
+    Ok,
+    BadUid,        // fora de 10000 a 19999
+    NotInstalled,  // vira SPAWN_RESULT 2
+    Corrupt,       // vira 3
+    IoError,       // vira 3
+    PlanRefused,   // root, base do cgroup ou MemTotal fora das regras: vira 3
+};
+
+// lookup_app + launch_plan. Zera *out se nao for Ok.
+LaunchForUid launch_for_uid(const char* root, const char* cgroup_base, uint32_t uid,
+                            uint64_t mem_total, LaunchPlan* out);

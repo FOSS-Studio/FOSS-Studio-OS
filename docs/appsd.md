@@ -54,9 +54,36 @@ modelo e fuzzer, gcc, clang, UBSan e ASan; 25 mutações, as que não foram pega
 são redundantes com o `sp_decode` (`n == 0`, truncamento e tamanho) ou
 inalcançáveis (`default` do `handle`, `send` parcial em `SEQPACKET`); o ramo de
 erro do `recvmsg` que não é `EAGAIN` não tem teste (precisa de falha injetada).
-Falta: `main`, a versão real do `SpawnBackend` (registro, `fork`, troca de uid,
-cgroup, Landlock e `exec`) e o que o `spawnd` faz quando o `appsd` reconecta
-(os `EXITED` de apps que morreram sem `appsd` conectado se perdem) [?].
+Falta: `main`, a versão real do `SpawnBackend` (`fork`, troca de uid, cgroup,
+Landlock e `exec`) e o que o `spawnd` faz quando o `appsd` reconecta (os `EXITED`
+de apps que morreram sem `appsd` conectado se perdem) [?].
+
+Fatia 4 do `spawnd`, feita em 05/12 [F]: `lookup.h`/`lookup.cpp`. `lookup_app(root, uid)`
+acha o `<id>` olhando os registros de `data/system/packages` (estado `installed`, uid
+igual), lê a cópia do manifesto em `data/system/manifests/<id>` e devolve `id` e
+`executable`; `launch_for_uid` junta isso ao `launch_plan` e devolve o plano pronto
+(`Ok`, `BadUid`, `NotInstalled` = código 2, `Corrupt`/`IoError`/`PlanRefused` = código 3).
+Regras: registro `removed` não conta; dois `installed` com o mesmo uid, registro
+`installed` sem manifesto, manifesto que não passa no `parse_manifest` ou com `id`
+diferente do registro, e mais de 40000 entradas na pasta são `Corrupt`; nomes que
+não são id (`.tmp-*`, lixo) são ignorados; registro corrompido de outro app é
+ignorado se o app procurado for achado, e se nada casar o resultado é `Corrupt`, não
+`NotFound`; erro de leitura da pasta é `IoError`. Só lê, não muda nada no disco. O
+leitor é o do instalador: o `spawnd` compila `sdk/app/lib/registry.cpp`,
+`manifest.cpp` e `manifest_text.cpp` (sem a criptografia), então quem escreve e quem
+lê não divergem; esses três arquivos compilam sem `-I.` por causa do item abaixo.
+Cada `SPAWN` lê todos os registros: simples e sempre atual; se virar custo com
+milhares de apps, um índice por uid entra depois [?]. 54 `ok` em
+`tests/test_lookup.cpp` (monta a raiz com as funções de gravação do instalador,
+teste cruzado; modelo de 1200 consultas; 300 apps; sem vazamento de descritor),
+gcc, clang, UBSan e ASan; a suíte do `spawnd` dá 380 `ok` (369 no Termux, onde o
+socket real é pulado). 37 mutações: as que sobraram não mudam o comportamento
+(uid fora da faixa em `lookup_app`, tamanho já limitado pelo parser, `launch_plan` já
+zera) ou dependem de corrida ou de erro de disco, que não dá para provocar como root
+(`NotFound` entre a listagem e a leitura, `IoError` do registro e do manifesto).
+**Aberto:** `system/spawnd/limits.h` tem o nome do `<limits.h>` do sistema e o `-I.`
+faz os cabeçalhos do libc++ pegarem o nosso (causa do `CHAR_BIT` faltando no Termux,
+contornada com um `#define` em `tests/test_launch.cpp`); renomear o arquivo [?].
 
 Fatia 2, parte 2, feita em 02/12 [F]: `plan.h`/`plan.cpp` (`FgPlan`), o plano da
 troca de primeiro plano, com `tests/test_plan.cpp`. Falta: socket, `main`, leitura
