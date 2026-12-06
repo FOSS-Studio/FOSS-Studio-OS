@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
+// As operacoes de verdade do filho (child.h): chamadas do sistema, cada uma
+// conferida. So roda dentro do processo filho, entre o fork e o exec. O que cada
+// uma faz no sistema real (uid 1010, cgroup delegado) so se prova no QEMU [?].
+#pragma once
+#include "child.h"
+
+// true se real, efetivo e salvo sao todos `want`.
+bool child_ids_match(uint32_t real, uint32_t eff, uint32_t saved, uint32_t want);
+
+class RealChildOps : public ChildOps {
+public:
+    // slow_close: so para testes; fecha descritor por descritor em vez de close_range.
+    explicit RealChildOps(bool slow_close = false) : slow_close_(slow_close) {}
+    int join_cgroup(const char* cgroup_dir) override;
+    int drop_groups() override;    // setgroups(0) e confere que ficou sem grupo nenhum
+    int set_gid(uint32_t gid) override;  // setresgid e confere com getresgid
+    int set_uid(uint32_t uid) override;  // setresuid e confere com getresuid
+    int no_new_privs() override;   // prctl e confere com PR_GET_NO_NEW_PRIVS
+    int close_fds(int keep_fd) override;
+    int stdio_null() override;
+    int change_dir(const char* dir) override;
+    int exec(const char* path, char* const argv[], char* const envp[]) override;
+
+private:
+    bool slow_close_;
+};

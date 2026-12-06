@@ -101,6 +101,25 @@ o fim como exec e o EXITED chega logo depois [?]. As operações reais (setuid, 
 close_range) são a parte 2; o que elas fazem de verdade só se prova no QEMU [?].
 `tests/test_child.cpp`: 67 `ok`, gcc, clang, UBSan e ASan (gcc); 5 mutações mortas.
 
+Fatia 5, parte 2, feita em 06/12 [F]: `child_real.h`/`child_real.cpp`, `RealChildOps`: as
+chamadas de verdade, cada uma conferida depois de feita. `setresgid`/`setresuid` com
+real, efetivo e salvo iguais e conferência com `getresgid`/`getresuid` [D, 06/12];
+`setgroups(0)` e conferência de que não sobrou grupo; `no_new_privs` e conferência com
+`PR_GET_NO_NEW_PRIVS`; `close_range` antes e depois do descritor do cano, com
+caminho lento (um a um, recusa se o limite de descritores passa de 1 Mi) se o kernel ou o
+filtro de syscalls responder ENOSYS ou EPERM; 0/1/2 para `/dev/null` (aberto
+`O_RDWR`); `chdir`; `execve`. `tests/test_child_real.cpp` roda cada operação num filho de
+verdade; como root (meu ambiente) também a cadeia inteira: `child_run` com as
+operações reais, uid 10042, cgroup num arquivo comum, e o app de mentira (o próprio
+teste reexecutado) confere uid/gid nos três ids, sem grupos, `no_new_privs`, ambiente só
+`HOME=`, cwd, descritores de 3 em diante fechados, 0/1/2 em `/dev/null` e argv só o
+caminho; o pai vê o fim do cano, o pid cai no `cgroup.procs`, e um exec que falha chega
+como passo 9 com ENOENT. Fora de root (Termux) a troca de uid e a cadeia são puladas e o
+teste confere que o sistema recusa. 38 `ok` como root, 31 sem root. 15 mutações: as que
+sobram são as conferências depois do `setresuid`/`prctl`, que o kernel não deixa falhar
+(só no QEMU [?]), e o `O_CLOEXEC` do arquivo do cgroup, fechado na hora. O cgroup de
+verdade (arquivo `cgroup.procs`, delegação) e o Landlock ainda não foram provados [?].
+
 Fatia 2, parte 2, feita em 02/12 [F]: `plan.h`/`plan.cpp` (`FgPlan`), o plano da
 troca de primeiro plano, com `tests/test_plan.cpp`. Falta: socket, `main`, leitura
 do manifesto e de `etc/uids`, criação do processo e o estado de primeiro plano
