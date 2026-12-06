@@ -89,6 +89,18 @@ contorno no `test_launch.cpp` saiu e os arquivos do `sdk/app` voltaram a compila
 as mesmas flags. Conferido: nenhum cabeçalho de `system/spawnd` nem de `sdk/app/lib`
 tem o nome de um cabeçalho do sistema nem repete nome do outro lado.
 
+Fatia 5 do `spawnd`, parte 1, feita em 06/12 [F]: `child.h`/`child.cpp`, o passo a passo
+do filho entre o `fork` e o `exec`, atrás de `ChildOps` (cada operação devolve 0 ou
+errno). Ordem: entrar no cgroup (ainda como uid 1010), `setgroups(0)`, gid, uid,
+`no_new_privs`, fechar de 3 em diante menos o cano de aviso, 0/1/2 para `/dev/null`,
+`chdir` para o HOME, `execve` com argv só o caminho e ambiente só `HOME=...`. Para no
+primeiro erro e escreve 8 bytes no cano (passo e errno, u32 little-endian); no `exec`
+o cano (CLOEXEC) fecha e o pai lê o fim: fim = exec feito (SPAWN_RESULT 0), aviso =
+falha (código 3), aviso torto ou curto = falha. Se nem o aviso couber no cano, o pai vê
+o fim como exec e o EXITED chega logo depois [?]. As operações reais (setuid, cgroup,
+close_range) são a parte 2; o que elas fazem de verdade só se prova no QEMU [?].
+`tests/test_child.cpp`: 67 `ok`, gcc, clang, UBSan e ASan (gcc); 5 mutações mortas.
+
 Fatia 2, parte 2, feita em 02/12 [F]: `plan.h`/`plan.cpp` (`FgPlan`), o plano da
 troca de primeiro plano, com `tests/test_plan.cpp`. Falta: socket, `main`, leitura
 do manifesto e de `etc/uids`, criação do processo e o estado de primeiro plano

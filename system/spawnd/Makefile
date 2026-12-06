@@ -7,8 +7,8 @@ SDK := ../../sdk/app/lib
 CXXFLAGS := -std=c++17 -O2 -g -fno-exceptions -fno-rtti -Wall -Wextra -Werror -MMD -MP $(SAN) -I. -I$(SDK)
 SDK_OBJ := $(BUILD)/sdk_registry.o $(BUILD)/sdk_manifest.o $(BUILD)/sdk_manifest_text.o
 
-LIB_OBJ := $(BUILD)/msg.o $(BUILD)/appspawn.o $(BUILD)/applimits.o $(BUILD)/launch.o $(BUILD)/server.o $(BUILD)/lookup.o $(SDK_OBJ)
-TESTS := $(BUILD)/test_msg $(BUILD)/test_appspawn $(BUILD)/test_applimits $(BUILD)/test_launch $(BUILD)/test_server $(BUILD)/test_lookup
+LIB_OBJ := $(BUILD)/msg.o $(BUILD)/appspawn.o $(BUILD)/applimits.o $(BUILD)/launch.o $(BUILD)/server.o $(BUILD)/lookup.o $(BUILD)/child.o $(SDK_OBJ)
+TESTS := $(BUILD)/test_msg $(BUILD)/test_appspawn $(BUILD)/test_applimits $(BUILD)/test_launch $(BUILD)/test_server $(BUILD)/test_lookup $(BUILD)/test_child
 
 all: $(LIB_OBJ)
 
