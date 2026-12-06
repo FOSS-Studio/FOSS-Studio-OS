@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
-#include "spawn.h"
+#include "appspawn.h"
 
 #include <string.h>
 

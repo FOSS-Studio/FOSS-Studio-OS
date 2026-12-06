@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
-// Regras do spawnd (spawn.h): SPAWN, KILL, EXITED e a tabela do que esta rodando.
-#include "spawn.h"
+// Regras do spawnd (appspawn.h): SPAWN, KILL, EXITED e a tabela do que esta rodando.
+#include "appspawn.h"
 
 #include <stdio.h>
 #include <string.h>

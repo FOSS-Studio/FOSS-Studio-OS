@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 // Canal entre o appsd e o spawnd: socket SOCK_SEQPACKET, so o uid do appsd entra
-// (SO_PEERCRED). As regras sao as de spawn.h; tudo que toca o sistema (registro,
+// (SO_PEERCRED). As regras sao as de appspawn.h; tudo que toca o sistema (registro,
 // fork, cgroup, Landlock, exec) fica atras de SpawnBackend. Ver docs/appsd.md.
 #pragma once
-#include "spawn.h"
+#include "appspawn.h"
 
 // Devolve o uid do outro lado de fd. Producao: SO_PEERCRED. Os testes trocam.
 typedef bool (*SpUidFn)(int fd, void* ctx, uint32_t* uid);

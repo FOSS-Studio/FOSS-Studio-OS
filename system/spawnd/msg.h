@@ -49,7 +49,7 @@ struct SpMsg {
 enum class SpDecodeError : uint8_t { Ok, TooShort, BadLength, UnknownType, BadField, BadFds };
 
 // n = bytes recebidos (uma mensagem SEQPACKET inteira), nfds = fds anexados (devem
-// ser 0). Qualquer uid e aceito no fio: a faixa e regra do spawn.h. Em erro, *out
+// ser 0). Qualquer uid e aceito no fio: a faixa e regra do appspawn.h. Em erro, *out
 // fica zerado.
 SpDecodeError sp_decode(const uint8_t* p, size_t n, uint32_t nfds, SpDir dir, SpMsg* out);
 // Valida e escreve. false se invalida ou se cap for pequeno. *n = bytes escritos.

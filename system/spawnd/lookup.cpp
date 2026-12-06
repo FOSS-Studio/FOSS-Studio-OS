@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "spawn.h"
+#include "appspawn.h"
 
 static_assert(kLaunchIdMax == kMaxId, "id: spawnd e manifesto concordam");
 static_assert(kLaunchExecMax == kMaxPath, "executable: spawnd e manifesto concordam");

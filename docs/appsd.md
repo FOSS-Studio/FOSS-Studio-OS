@@ -23,7 +23,7 @@ Fatia 2, parte 1, feita em 02/12 [F]: mensagens `OPEN` e `OPEN_RESULT` em
 
 Fatia 1 do `spawnd`, feita em 03/12 [F]: biblioteca sem socket em
 `system/spawnd/`. `msg.*` (as cinco mensagens, decodificador e codificador),
-`spawn.*` (`spawn_decide`, `spawn_handle`, `kill_handle`, `state_handle`,
+`appspawn.*` (`spawn_decide`, `spawn_handle`, `kill_handle`, `state_handle`,
 `exited_msg` e a tabela do que está rodando) e `applimits.*` (`mem_limits` e
 `app_limits`, os limites de memória, CPU, processos e arquivos) e `launch.*`
 (`launch_plan`, o plano de lançamento sem tocar no sistema: caminho do
@@ -41,7 +41,7 @@ Fatia 3 do `spawnd`, feita em 04/12 [F]: `server.h`/`server.cpp` (`SpawnServer`)
 socket `SOCK_SEQPACKET` entre o `appsd` e o `spawnd`. Só entra o uid do `appsd`
 (`SO_PEERCRED`, padrão 1002, precisa ser de sistema), uma conexão por vez, socket
 modo 0666 (a identidade vem do `SO_PEERCRED`). Cada mensagem passa por `sp_decode`
-e pelas regras de `spawn.*`; mensagem inválida, com descritor anexado, de tipo
+e pelas regras de `appspawn.*`; mensagem inválida, com descritor anexado, de tipo
 errado ou de tamanho errado derruba a conexão, e os descritores anexados são
 fechados. Tudo que toca o sistema fica atrás de `SpawnBackend` (`installed`,
 `spawn`, `kill_app`, `set_state`); os testes usam um backend falso. `spawn` só
@@ -81,12 +81,13 @@ socket real é pulado). 37 mutações: as que sobraram não mudam o comportament
 (uid fora da faixa em `lookup_app`, tamanho já limitado pelo parser, `launch_plan` já
 zera) ou dependem de corrida ou de erro de disco, que não dá para provocar como root
 (`NotFound` entre a listagem e a leitura, `IoError` do registro e do manifesto).
-**Resolvido em 06/12 [F]:** `limits.h`/`limits.cpp` viraram `applimits.h`/`applimits.cpp`
-(e `test_limits` virou `test_applimits`): o nome antigo era o do `<limits.h>` do
-sistema e o `-I.` fazia os cabeçalhos do libc++ pegarem o nosso (causa do `CHAR_BIT`
-faltando no Termux); o contorno no `test_launch.cpp` saiu. **Aberto:** `spawn.h`
-também tem o nome de um cabeçalho do sistema (`<spawn.h>`, do `posix_spawn`); nada
-inclui o do sistema hoje, então não quebra, mas é a mesma armadilha [?].
+**Resolvido em 06/12 [F]:** `limits.*` e `spawn.*` viraram `applimits.*` e `appspawn.*`
+(e `test_limits` e `test_spawn` viraram `test_applimits` e `test_appspawn`): os nomes
+antigos eram os de `<limits.h>` e `<spawn.h>` do sistema, e o `-I.` fazia os
+cabeçalhos do libc++ pegarem o nosso (causa do `CHAR_BIT` faltando no Termux); o
+contorno no `test_launch.cpp` saiu e os arquivos do `sdk/app` voltaram a compilar com
+as mesmas flags. Conferido: nenhum cabeçalho de `system/spawnd` nem de `sdk/app/lib`
+tem o nome de um cabeçalho do sistema nem repete nome do outro lado.
 
 Fatia 2, parte 2, feita em 02/12 [F]: `plan.h`/`plan.cpp` (`FgPlan`), o plano da
 troca de primeiro plano, com `tests/test_plan.cpp`. Falta: socket, `main`, leitura
