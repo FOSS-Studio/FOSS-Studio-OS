@@ -5,7 +5,7 @@
 // os valores. O spawnd revalida id e executable mesmo vindos do registro, porque e
 // ele que executa o programa.
 #pragma once
-#include "limits.h"
+#include "applimits.h"
 
 constexpr size_t kLaunchRootMax = 1024;  // <root> e base dos cgroups
 constexpr size_t kLaunchIdMax = 64;      // mesma regra do manifesto

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
-// Limites de memoria do cgroup de cada app (limits.h).
-#include "limits.h"
+// Limites de memoria do cgroup de cada app (applimits.h).
+#include "applimits.h"
 
 #include <initializer_list>
 #include <stdio.h>

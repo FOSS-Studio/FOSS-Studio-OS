@@ -24,7 +24,7 @@ Fatia 2, parte 1, feita em 02/12 [F]: mensagens `OPEN` e `OPEN_RESULT` em
 Fatia 1 do `spawnd`, feita em 03/12 [F]: biblioteca sem socket em
 `system/spawnd/`. `msg.*` (as cinco mensagens, decodificador e codificador),
 `spawn.*` (`spawn_decide`, `spawn_handle`, `kill_handle`, `state_handle`,
-`exited_msg` e a tabela do que está rodando) e `limits.*` (`mem_limits` e
+`exited_msg` e a tabela do que está rodando) e `applimits.*` (`mem_limits` e
 `app_limits`, os limites de memória, CPU, processos e arquivos) e `launch.*`
 (`launch_plan`, o plano de lançamento sem tocar no sistema: caminho do
 executável `<root>/apps/<id>/current/<executable>`, pasta do app, `HOME`
@@ -81,9 +81,12 @@ socket real é pulado). 37 mutações: as que sobraram não mudam o comportament
 (uid fora da faixa em `lookup_app`, tamanho já limitado pelo parser, `launch_plan` já
 zera) ou dependem de corrida ou de erro de disco, que não dá para provocar como root
 (`NotFound` entre a listagem e a leitura, `IoError` do registro e do manifesto).
-**Aberto:** `system/spawnd/limits.h` tem o nome do `<limits.h>` do sistema e o `-I.`
-faz os cabeçalhos do libc++ pegarem o nosso (causa do `CHAR_BIT` faltando no Termux,
-contornada com um `#define` em `tests/test_launch.cpp`); renomear o arquivo [?].
+**Resolvido em 06/12 [F]:** `limits.h`/`limits.cpp` viraram `applimits.h`/`applimits.cpp`
+(e `test_limits` virou `test_applimits`): o nome antigo era o do `<limits.h>` do
+sistema e o `-I.` fazia os cabeçalhos do libc++ pegarem o nosso (causa do `CHAR_BIT`
+faltando no Termux); o contorno no `test_launch.cpp` saiu. **Aberto:** `spawn.h`
+também tem o nome de um cabeçalho do sistema (`<spawn.h>`, do `posix_spawn`); nada
+inclui o do sistema hoje, então não quebra, mas é a mesma armadilha [?].
 
 Fatia 2, parte 2, feita em 02/12 [F]: `plan.h`/`plan.cpp` (`FgPlan`), o plano da
 troca de primeiro plano, com `tests/test_plan.cpp`. Falta: socket, `main`, leitura
@@ -359,7 +362,7 @@ O app que não declarou tipo nunca entra na classe 2.
     nem 1 derruba só a conexão. O app recém-criado nasce em primeiro plano, porque
     só um `OPEN` cria app.
 - **Outros limites do app [D, 03/12]:** os números, exceto o primeiro, são
-  palpites meus, sem fonte [P]; ficam só na regra (`limits.*`) e são fáceis de mudar.
+  palpites meus, sem fonte [P]; ficam só na regra (`applimits.*`) e são fáceis de mudar.
   - **Arquivos abertos:** `RLIMIT_NOFILE` = 32768 (soft = hard), como o Android,
     cujo `init.rc` tem `setrlimit nofile 32768 32768` ("Allow up to 32K FDs per
     process") [F, https://android.googlesource.com/platform/system/core/+/refs/heads/android14-prebuilt-test/rootdir/init.rc];

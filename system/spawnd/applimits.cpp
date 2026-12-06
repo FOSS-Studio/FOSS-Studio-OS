@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
-#include "limits.h"
+#include "applimits.h"
 
 #include <string.h>
 
