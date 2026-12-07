@@ -279,7 +279,6 @@ int main(int argc, char** argv) {
 
         LaunchIn in;
         in.root = R.c_str();
-        in.cgroup_base = (R + "/cg").c_str();
         const std::string cgb = R + "/cg";
         in.cgroup_base = cgb.c_str();
         in.id = kSelfId;
