@@ -255,9 +255,12 @@ int main(int argc, char** argv) {
         const int rg = in_child([&] { return ops.drop_groups(); });
         const int ri = in_child([&] { return ops.set_gid(0); });
         const int ru = in_child([&] { return ops.set_uid(0); });
-        check("sem-root-grupos-recusado", rg == EPERM);
-        check("sem-root-gid-recusado", ri == EPERM);
-        check("sem-root-uid-recusado", ru == EPERM);
+        // recusado = EPERM, ou o filho morto por SIGSYS (filtro de syscalls: o Termux, que roda
+        // como app, mata setgroups e setresgid em vez de devolver erro)
+        const int kSigsys = -100 - SIGSYS;
+        check("sem-root-grupos-recusado", rg == EPERM || rg == kSigsys);
+        check("sem-root-gid-recusado", ri == EPERM || ri == kSigsys);
+        check("sem-root-uid-recusado", ru == EPERM || ru == kSigsys);
         printf("  codigos sem root: grupos=%d gid=%d uid=%d (EPERM=%d)\n", rg, ri, ru, EPERM);
         printf("pulado: troca de uid de verdade (precisa de root; uid=%d)\n", int(getuid()));
     }

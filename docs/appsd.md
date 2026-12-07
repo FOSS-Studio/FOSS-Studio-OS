@@ -115,7 +115,10 @@ teste reexecutado) confere uid/gid nos três ids, sem grupos, `no_new_privs`, am
 `HOME=`, cwd, descritores de 3 em diante fechados, 0/1/2 em `/dev/null` e argv só o
 caminho; o pai vê o fim do cano, o pid cai no `cgroup.procs`, e um exec que falha chega
 como passo 9 com ENOENT. Fora de root (Termux) a troca de uid e a cadeia são puladas e o
-teste confere que o sistema recusa. 38 `ok` como root, 31 sem root. 15 mutações: as que
+teste confere que o sistema recusa: EPERM, ou o filho morto por SIGSYS, que é o que o
+Termux faz com `setgroups` e `setresgid` (observado em 07/12 [F]: códigos -131, -131 e 1;
+que o filtro seja o seccomp de apps do Android é [?]; o `setresuid` devolve EPERM). 38 `ok`
+como root, 31 sem root. 15 mutações: as que
 sobram são as conferências depois do `setresuid`/`prctl`, que o kernel não deixa falhar
 (só no QEMU [?]), e o `O_CLOEXEC` do arquivo do cgroup, fechado na hora. O cgroup de
 verdade (arquivo `cgroup.procs`, delegação) e o Landlock ainda não foram provados [?].
