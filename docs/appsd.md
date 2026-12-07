@@ -123,6 +123,27 @@ sobram são as conferências depois do `setresuid`/`prctl`, que o kernel não de
 (só no QEMU [?]), e o `O_CLOEXEC` do arquivo do cgroup, fechado na hora. O cgroup de
 verdade (arquivo `cgroup.procs`, delegação) e o Landlock ainda não foram provados [?].
 
+Fatia 5, parte 3, feita em 07/12 [F]: `cgroup.h`/`cgroup.cpp`, a pasta do app dentro da
+base que o `init` entrega ao `spawnd`: `cg_mkdir` (modo 0755; EEXIST sem mexer na
+pasta), `cg_write_limits` (`memory.max`, `memory.high`, `cpu.weight`, `pids.max`, nessa
+ordem, para no primeiro erro), `cg_create` (as duas coisas; se a escrita falhar, a pasta
+que ele criou é removida, para nunca existir app sem limite; pasta que já existia não é
+apagada), `cg_set_state` (só `memory.high` e `cpu.weight`; `memory.max` não muda; estado
+ou MemTotal ruim: EINVAL e nada escrito), `cg_kill` (escreve 1 em `cgroup.kill`) e
+`cg_remove` (`rmdir`; EBUSY com processo dentro). Só escreve em arquivo que o kernel já
+criou, sem `O_CREAT`: controlador desligado = ENOENT. Caminho fora das regras de
+`launch_valid_base`, ou `/`, é EINVAL em tudo. `tests/test_cgroup.cpp`: 56 `ok` como root
+(47 sem root). Os arquivos de limite são arquivos comuns numa pasta de teste; como root
+roda também num cgroup v2 de verdade (aqui, `/sys/fs/cgroup/unified`): `mkdir` cria
+`cgroup.procs` e `cgroup.kill`, `rmdir` com processo dentro dá EBUSY, e `cg_kill` mata
+com SIGKILL um filho que entrou no cgroup. Nesse cgroup os controladores de memória e de
+processos não estão ligados, então `cg_create` volta ENOENT e desfaz a pasta (o caminho
+de erro foi provado de verdade; o de sucesso com limites só em arquivos comuns). 15
+mutações mortas. Em aberto [?]: pasta `app-<uid>` que sobrou de uma execução anterior (o
+`spawnd` caiu): hoje `cg_create` devolve EEXIST e o spawn responderia 3; falta decidir
+se ele mata e remove; quem chama `cg_remove` depois do `EXITED`; o efeito de cada valor no
+kernel do OS, só no QEMU.
+
 Fatia 2, parte 2, feita em 02/12 [F]: `plan.h`/`plan.cpp` (`FgPlan`), o plano da
 troca de primeiro plano, com `tests/test_plan.cpp`. Falta: socket, `main`, leitura
 do manifesto e de `etc/uids`, criação do processo e o estado de primeiro plano
