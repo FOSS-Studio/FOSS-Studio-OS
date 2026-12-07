@@ -72,7 +72,7 @@ template <class F> static int in_child(F f) {
     if (p == 0) _exit(f());
     int st = 0;
     if (waitpid(p, &st, 0) != p) return -2;
-    return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+    return WIFEXITED(st) ? WEXITSTATUS(st) : -100 - (WIFSIGNALED(st) ? WTERMSIG(st) : 0);  // morto por sinal: -100 - sinal
 }
 
 static int rm_cb(const char* p, const struct stat*, int, struct FTW*) { return remove(p); }
@@ -251,9 +251,14 @@ int main(int argc, char** argv) {
                   return ops.set_gid(0) == EPERM ? 0 : 2;  // por isso o gid vem antes
               }) == 0);
     } else {
-        check("sem-root-grupos-recusado", in_child([&] { return ops.drop_groups() == EPERM ? 0 : 1; }) == 0);
-        check("sem-root-gid-recusado", in_child([&] { return ops.set_gid(0) == EPERM ? 0 : 1; }) == 0);
-        check("sem-root-uid-recusado", in_child([&] { return ops.set_uid(0) == EPERM ? 0 : 1; }) == 0);
+        // o filho sai com o errno devolvido (0 = a operacao deu certo); sinal = -100 - sinal
+        const int rg = in_child([&] { return ops.drop_groups(); });
+        const int ri = in_child([&] { return ops.set_gid(0); });
+        const int ru = in_child([&] { return ops.set_uid(0); });
+        check("sem-root-grupos-recusado", rg == EPERM);
+        check("sem-root-gid-recusado", ri == EPERM);
+        check("sem-root-uid-recusado", ru == EPERM);
+        printf("  codigos sem root: grupos=%d gid=%d uid=%d (EPERM=%d)\n", rg, ri, ru, EPERM);
         printf("pulado: troca de uid de verdade (precisa de root; uid=%d)\n", int(getuid()));
     }
 
