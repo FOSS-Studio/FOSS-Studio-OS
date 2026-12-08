@@ -139,10 +139,21 @@ roda também num cgroup v2 de verdade (aqui, `/sys/fs/cgroup/unified`): `mkdir` 
 com SIGKILL um filho que entrou no cgroup. Nesse cgroup os controladores de memória e de
 processos não estão ligados, então `cg_create` volta ENOENT e desfaz a pasta (o caminho
 de erro foi provado de verdade; o de sucesso com limites só em arquivos comuns). 15
-mutações mortas. Em aberto [?]: pasta `app-<uid>` que sobrou de uma execução anterior (o
-`spawnd` caiu): hoje `cg_create` devolve EEXIST e o spawn responderia 3; falta decidir
-se ele mata e remove; quem chama `cg_remove` depois do `EXITED`; o efeito de cada valor no
-kernel do OS, só no QEMU.
+mutações mortas. Em aberto [?]: quem chama `cg_remove` depois do `EXITED`; o efeito de
+cada valor no kernel do OS, só no QEMU.
+
+Fatia 5, parte 4, feita em 08/12 [F]: `spawnapp.h`/`spawnapp.cpp`, `spawn_app`, que junta
+o cgroup, o cano de aviso, o `fork` e o passo a passo do filho. Responde 0 só depois do
+`exec`; em qualquer falha mata o que criou, recolhe o filho, remove o cgroup e fecha os
+descritores. Pasta `app-<uid>` que sobrou [D]: escreve `cgroup.kill`, espera esvaziar por
+até 2 s, remove e cria de novo, uma vez; se não der, responde 3. O filho tem 5 s para
+chegar ao `exec` [P]. Como o `spawnd` não tem `CAP_KILL`, a morte do filho que já trocou
+de uid depende do `cgroup.kill`; se ele falhar, o `spawn_app` desiste de esperar depois de
+1 s [P] em vez de travar, e quem recolher os filhos no `main` pega o processo depois.
+`tests/test_spawnapp.cpp`: 39 `ok` como root (31 sem root). 18 mutações, 17 mortas (a que
+sobra, o filho fechar o lado de leitura, o `O_CLOEXEC` já cobre). Em aberto [?]: o
+`child_run` ainda não tem o passo que zera as capabilities antes do `exec` (previsto em
+"O `spawnd` não roda como root"); precisa entrar antes de o `spawnd` rodar de verdade.
 
 Fatia 2, parte 2, feita em 02/12 [F]: `plan.h`/`plan.cpp` (`FgPlan`), o plano da
 troca de primeiro plano, com `tests/test_plan.cpp`. Falta: socket, `main`, leitura
