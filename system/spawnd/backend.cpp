@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 #include "backend.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,16 +35,6 @@ bool read_mem_total(const char* path, uint64_t* bytes) {
     fclose(f);
     return ok;
 }
-
-namespace {
-
-int64_t now_ms() {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return int64_t(t.tv_sec) * 1000 + t.tv_nsec / 1000000;
-}
-
-}  // namespace
 
 AppBackend::AppBackend(const char* root, const char* cgroup_base, uint64_t mem_total, CgroupDriver* cg,
                        ChildOps* ops, int remove_timeout_ms)
@@ -96,6 +87,45 @@ void AppBackend::set_state(uint32_t uid, uint32_t state) {
     (void)env_.cg->set_state(dir, mem_total_, state);  // sem resposta
 }
 
+void AppBackend::kill_all() {
+    for (uint32_t i = 0; i < kSpAppCount; i++)
+        if (pids_[i] != -1) kill_app(kSpAppUidFirst + i);
+}
+
+bool sweep_stale_cgroups(const char* base, CgroupDriver& cg, int timeout_ms, SweepResult* out) {
+    *out = SweepResult{0, 0, 0};
+    if (!base || strcmp(base, "/") == 0 || !launch_valid_base(base) || strlen(base) > kLaunchRootMax) return false;
+    DIR* d = opendir(base);
+    if (!d) return false;
+    static uint8_t seen[kSpAppCount];  // so o laco do spawnd, sem fio: um por uid
+    memset(seen, 0, sizeof seen);
+    while (const struct dirent* e = readdir(d)) {
+        const char* n = e->d_name;
+        if (strncmp(n, "app-", 4) != 0) continue;
+        const char* p = n + 4;
+        if (*p < '1' || *p > '9') continue;  // sem zero na frente e sem vazio
+        uint32_t uid = 0;
+        size_t digits = 0;
+        for (; *p >= '0' && *p <= '9' && digits < 6; p++, digits++) uid = uid * 10 + uint32_t(*p - '0');
+        if (*p != 0 || digits != 5 || uid < kSpAppUidFirst || uid > kSpAppUidLast) continue;
+        seen[uid - kSpAppUidFirst] = 1;
+    }
+    closedir(d);
+    char dir[kLaunchPathMax];
+    for (uint32_t i = 0; i < kSpAppCount; i++) {  // primeiro mata todos, depois espera
+        if (!seen[i]) continue;
+        out->found++;
+        if (snprintf(dir, sizeof dir, "%s/app-%u", base, unsigned(kSpAppUidFirst + i)) > 0) (void)cg.kill(dir);
+    }
+    for (uint32_t i = 0; i < kSpAppCount; i++) {
+        if (!seen[i]) continue;
+        snprintf(dir, sizeof dir, "%s/app-%u", base, unsigned(kSpAppUidFirst + i));
+        if (cg_remove_when_empty(cg, dir, timeout_ms) == 0) out->removed++;
+        else out->failed++;
+    }
+    return true;
+}
+
 bool AppBackend::next_exit(AppExit* out) {
     if (n_ == 0) return false;
     for (uint32_t i = 0; i < kSpAppCount; i++) {
@@ -119,13 +149,7 @@ bool AppBackend::next_exit(AppExit* out) {
         char dir[kLaunchPathMax];
         if (plan_dir(x.uid, dir, sizeof dir)) {
             (void)env_.cg->kill(dir);  // neto que sobrou
-            const int64_t end = now_ms() + remove_timeout_ms_;
-            for (;;) {
-                const int e = env_.cg->remove(dir);
-                if (e == 0 || e == ENOENT || e != EBUSY || now_ms() >= end) break;
-                const struct timespec t = {0, 10 * 1000000};
-                nanosleep(&t, nullptr);
-            }
+            (void)cg_remove_when_empty(*env_.cg, dir, remove_timeout_ms_);
         }
         pids_[i] = -1;
         n_--;

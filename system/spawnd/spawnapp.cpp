@@ -108,6 +108,10 @@ SpawnOutcome failed(SpawnWhy why, int err, ChildStep step = ChildStep::Args) {
 
 }  // namespace
 
+int cg_remove_when_empty(CgroupDriver& cg, const char* dir, int timeout_ms) {
+    return remove_when_empty(cg, dir, timeout_ms);
+}
+
 SpawnOutcome spawn_app(SpawnEnv& env, const LaunchPlan& plan) {
     if (!env.cg || !env.ops || env.stale_timeout_ms < 0 || env.exec_timeout_ms < 0)
         return failed(SpawnWhy::Args, EINVAL);

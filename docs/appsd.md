@@ -186,14 +186,38 @@ vem de `read_mem_total` (lê `/proc/meminfo`). `CgroupDriver` ganhou `set_state`
 insistindo por até 1 s [P] enquanto der EBUSY e só então devolve o fim (`uid`, saiu ou sinal,
 valor), para o laco chamar `notify_exited`. Se a pasta não esvazia, o fim sai do mesmo jeito e a
 pasta fica para a regra de pasta velha do próximo `SPAWN`. A espera bloqueia o laco do
-`spawnd` por até 1 s [P]. Ainda sem fio próprio, sem `main` e sem socket do sistema. Em
+`spawnd` por até 1 s [P]. Sem fio próprio: o laço é o da parte 7. Em
 aberto [?]: o `installed` e o `spawn` leem o registro duas vezes por pedido (varredura inteira);
-o que o `spawnd` faz quando o `appsd` reconecta com o EXITED perdido. `tests/test_backend.cpp`:
+o que o `spawnd` faz quando só o `appsd` cai e reconecta, com o `spawnd` e os apps vivos (a parte 7
+cobre só a queda do `spawnd`). `tests/test_backend.cpp`:
 63 `ok` (656 no total como root, 616 sem root): MemTotal, instalado, os quatro códigos, limites
 de 8 GiB, falha de passo desfeita, fim por saída e por sinal com a pasta removida antes do fim,
 três apps juntos, EBUSY com nova tentativa e teimoso, e o backend ligado a um `SpawnServer`
 de verdade por `socketpair` (SPAWN, SPAWN_RESULT, EXITED). 21 mutações, 20 mortas (a que
 sobra é um atalho de desempenho).
+
+Fatia 5, parte 7, feita em 09/12 [F]: `daemon.h`/`daemon.cpp` (o laço) e `main.cpp` (o programa
+`spawnd <root> <cgroup_base> <socket>`; o `make` gera `build/spawnd`). `daemon_run`: confere
+root e base do cgroup (a base não pode ser `/`) e o MemTotal (mínimo `kMemTotalMin`), varre as
+pastas velhas, abre o socket com `listen_on` (só o uid do `appsd` entra) e repete `poll`
+(100 ms [P]) e `next_exit`, mandando cada fim com `notify_exited`. Sai com 1 se não conseguiu
+subir e 2 (em `main`) se os argumentos estão errados. Decisões do Root, 09/12:
+**ao subir, o `spawnd` mata tudo que achar em `<cgroup_base>/app-<uid>`** (uid de 10000 a
+19999, nome exato; `cgroup.kill` em todas e depois `rmdir` de cada uma, até 2 s [P] por pasta),
+porque os apps de antes ficaram sem pai e o `EXITED` deles se perdeu; o usuário perde os apps
+abertos se o `spawnd` cair. **Pasta que não sai: o `spawnd` sobe assim mesmo**, registra o
+erro e deixa a regra de pasta velha do `SPAWN` daquele uid resolver. **No SIGTERM, mata os
+apps e remove as pastas antes de sair** (até 3 s [P] no total; o que não morrer fica e é
+registrado; sai com 0), avisando o `appsd` do fim de cada um se ele ainda estiver conectado.
+Android e iOS: como tratam o encerramento do processo que cria apps não foi conferido [?].
+`tests/test_daemon.cpp`: 62 `ok` (718 no total como root, 678 sem root). O cgroup é uma pasta
+comum onde o falso imita o kernel (o filho se anota em `cgroup.procs`, o kill mata quem está
+lá); o laço roda de verdade num processo filho com socket, fork e exec: SPAWN (1, 2, 0, 4),
+app que sai com 7, KILL, SIGTERM, apps mortos e pastas e socket removidos, e o binário `spawnd`
+inteiro é subido e parado. 20 mutações no laço e na varredura: 19 mortas; a que sobra é o
+`shutdown` explícito, que o destrutor do servidor já faz. Ainda falta: Landlock,
+o código do `init` (cgroup base, limite de 32768 arquivos, entrega das permissões ao uid 1010) e
+provar tudo no QEMU [?].
 
 Fatia 2, parte 2, feita em 02/12 [F]: `plan.h`/`plan.cpp` (`FgPlan`), o plano da
 troca de primeiro plano, com `tests/test_plan.cpp`. Falta: socket, `main`, leitura
@@ -552,8 +576,8 @@ O app que não declarou tipo nunca entra na classe 2.
 2. O canal entre o `appsd` e o `systemui` e o `configuracoes`: como o estado
    (apps ativos, indicador) é publicado e como chegam o pedido de Parar e a
    mudança de nível de concessão.
-3. Criação do processo do app: o desenho geral e o canal estão decididos (seção
-   acima, `spawnd`); falta o código com `fork`, o cgroup e o socket.
+3. Criação do processo do app: o desenho, o canal e o programa `spawnd` estão feitos (seção
+   acima); falta o Landlock, o código do `init` e a prova no QEMU.
 4. Detecção de app em primeiro plano travado pela entrada, que depende do
    `inputd` (ver `docs/estado-do-projeto.md`).
 5. Textos das permissões e o popup de instalação do `othinstalld`, fora da versão

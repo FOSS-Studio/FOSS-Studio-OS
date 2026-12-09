@@ -53,6 +53,9 @@ struct SpawnOutcome {
     int err;         // errno, quando houver
 };
 
+// remove, insistindo enquanto der EBUSY, por ate timeout_ms. 0 tambem se a pasta ja nao existe.
+int cg_remove_when_empty(CgroupDriver& cg, const char* dir, int timeout_ms);
+
 // Pasta de cgroup que sobrou (EEXIST): mata o que houver nela, espera esvaziar por ate
 // stale_timeout_ms, remove e cria de novo, uma vez so.
 // Chame so para um uid que nao esta rodando, senao o app vivo e morto.
