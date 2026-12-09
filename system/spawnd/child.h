@@ -13,14 +13,15 @@ enum class ChildStep : uint8_t {
     DropGroups = 2,  // sem grupos suplementares
     SetGid = 3,      // gid antes do uid: depois do setuid nao ha mais permissao
     SetUid = 4,
-    NoNewPrivs = 5,
-    CloseFds = 6,    // tudo de 3 em diante, menos o cano de aviso
-    StdioNull = 7,   // 0, 1 e 2 apontam para /dev/null
-    ChangeDir = 8,   // pasta de trabalho = HOME do app
-    Exec = 9,
+    DropCaps = 5,    // sem permissao especial nenhuma (capabilities); depois do uid, que ainda precisa delas
+    NoNewPrivs = 6,
+    CloseFds = 7,    // tudo de 3 em diante, menos o cano de aviso
+    StdioNull = 8,   // 0, 1 e 2 apontam para /dev/null
+    ChangeDir = 9,   // pasta de trabalho = HOME do app
+    Exec = 10,
 };
 constexpr uint32_t kChildStepFirst = 1;
-constexpr uint32_t kChildStepLast = 9;
+constexpr uint32_t kChildStepLast = 10;
 
 // Cada operacao devolve 0 se deu certo ou um errno (> 0). Producao: chamadas do
 // sistema; testes: um falso que anota a ordem.
@@ -31,6 +32,7 @@ public:
     virtual int drop_groups() = 0;                        // setgroups(0)
     virtual int set_gid(uint32_t gid) = 0;                // real, efetivo e salvo
     virtual int set_uid(uint32_t uid) = 0;                // real, efetivo e salvo
+    virtual int drop_caps() = 0;                          // zera as capabilities e confere
     virtual int no_new_privs() = 0;
     virtual int close_fds(int keep_fd) = 0;               // fecha de 3 em diante, menos keep_fd
     virtual int stdio_null() = 0;

@@ -114,7 +114,7 @@ operações reais, uid 10042, cgroup num arquivo comum, e o app de mentira (o pr
 teste reexecutado) confere uid/gid nos três ids, sem grupos, `no_new_privs`, ambiente só
 `HOME=`, cwd, descritores de 3 em diante fechados, 0/1/2 em `/dev/null` e argv só o
 caminho; o pai vê o fim do cano, o pid cai no `cgroup.procs`, e um exec que falha chega
-como passo 9 com ENOENT. Fora de root (Termux) a troca de uid e a cadeia são puladas e o
+como passo 9 com ENOENT (depois da parte 5 é o passo 10). Fora de root (Termux) a troca de uid e a cadeia são puladas e o
 teste confere que o sistema recusa: EPERM, ou o filho morto por SIGSYS, que é o que o
 Termux faz com `setgroups` e `setresgid` (observado em 07/12 [F]: códigos -131, -131 e 1;
 que o filtro seja o seccomp de apps do Android é [?]; o `setresuid` devolve EPERM). 38 `ok`
@@ -151,9 +151,29 @@ chegar ao `exec` [P]. Como o `spawnd` não tem `CAP_KILL`, a morte do filho que 
 de uid depende do `cgroup.kill`; se ele falhar, o `spawn_app` desiste de esperar depois de
 1 s [P] em vez de travar, e quem recolher os filhos no `main` pega o processo depois.
 `tests/test_spawnapp.cpp`: 39 `ok` como root (31 sem root). 18 mutações, 17 mortas (a que
-sobra, o filho fechar o lado de leitura, o `O_CLOEXEC` já cobre). Em aberto [?]: o
-`child_run` ainda não tem o passo que zera as capabilities antes do `exec` (previsto em
-"O `spawnd` não roda como root"); precisa entrar antes de o `spawnd` rodar de verdade.
+sobra, o filho fechar o lado de leitura, o `O_CLOEXEC` já cobre).
+
+Fatia 5, parte 5, feita em 09/12 [F]: o passo `DropCaps` do filho (`child.*`,
+`child_real.*`), que faltava. Roda logo depois do `setresuid`, porque até ali o filho
+ainda precisa de `CAP_SETUID` e `CAP_SETGID`, e antes de `no_new_privs`. Zera permitted,
+effective, inheritable e ambient (a ambient atravessa o `exec`, capabilities(7) [F]) e
+confere lendo de volta com `capget` e `PR_CAP_AMBIENT_IS_SET`; sobrou algo, EPERM e o
+`SPAWN_RESULT` é 3. Os passos foram renumerados: `DropCaps` é o 5 e `Exec` passou a 10;
+`kChildStepLast` = 10. Limite do desenho: esvaziar o bounding set (`PR_CAPBSET_DROP`) pede
+`CAP_SETPCAP`, que o `spawnd` não tem; então o passo só o esvazia se o processo ainda a tem,
+e no `spawnd` real o bounding fica como está. Com permitted, inheritable e ambient zerados,
+a porta que sobra é o arquivo do app ter capabilities de arquivo, e `no_new_privs` (passo
+seguinte) impede o `exec` de ganhá-las [?, do código do kernel, não provado aqui]. Android
+[F, código do Zygote]: o app comum nasce com capabilities zero, ajustadas depois do
+`setresuid`. iOS [F, Apple Platform Security]: apps de terceiros rodam como o usuário sem
+privilégio `mobile` e nenhuma API deixa o app subir o próprio privilégio; como o sistema
+zera as permissões por dentro não foi conferido [?]. Testes: 593 `ok` como root (553 sem
+root; lá a troca de capabilities pode ser morta por SIGSYS, como `setgroups` [?]). Como
+root: ambient herdada e zerada, bounding esvaziado com `CAP_SETPCAP` e mantido sem ela,
+ordem depois do uid e antes do `no_new_privs`, e o app de mentira confere `CapInh`, `CapPrm`,
+`CapEff` e `CapAmb` zerados. 11 mutações: as que sobram são as conferências de leitura de
+volta, que o kernel não deixa falhar (mesma situação da parte 2). Falta provar no QEMU [?]
+que o app nasce com `CapEff=0` com o `init` real entregando as permissões.
 
 Fatia 2, parte 2, feita em 02/12 [F]: `plan.h`/`plan.cpp` (`FgPlan`), o plano da
 troca de primeiro plano, com `tests/test_plan.cpp`. Falta: socket, `main`, leitura
@@ -349,7 +369,8 @@ O app que não declarou tipo nunca entra na classe 2.
   - o `init` dá ao `spawnd` o limite de 32768 arquivos abertos, porque um processo
     sem privilégio não sobe o próprio limite [?];
   - `setuid` para um uid diferente de zero não limpa as capabilities sozinho quando
-    o uid de origem não é zero; o filho as zera de propósito antes do `exec`, e o
+    o uid de origem não é zero; o filho as zera de propósito antes do `exec` (passo
+    `DropCaps`, feito em 09/12), e o
     teste no QEMU confere que o app nasce com `CapEff=0` [?];
   - Landlock e `no_new_privs` não pedem privilégio [?].
 - **O pedido leva só o uid do app [D].** O `spawnd` acha o app no registro de

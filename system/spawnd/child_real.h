@@ -16,6 +16,10 @@ public:
     int drop_groups() override;    // setgroups(0) e confere que ficou sem grupo nenhum
     int set_gid(uint32_t gid) override;  // setresgid e confere com getresgid
     int set_uid(uint32_t uid) override;  // setresuid e confere com getresuid
+    // Zera permitted, effective, inheritable e ambient e confere lendo de volta (EPERM se
+    // sobrou algo). O bounding set so e esvaziado se o processo ainda tem CAP_SETPCAP; o
+    // spawnd nao tem, entao la ele fica como esta e quem fecha a porta e o no_new_privs [?].
+    int drop_caps() override;
     int no_new_privs() override;   // prctl e confere com PR_GET_NO_NEW_PRIVS
     int close_fds(int keep_fd) override;
     int stdio_null() override;

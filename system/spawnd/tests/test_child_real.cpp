@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <ftw.h>
 #include <grp.h>
+#include <linux/capability.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,6 +16,7 @@
 #include <string>
 #include <sys/prctl.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -43,6 +45,37 @@ static bool is_dev_null(int fd) {
     return fstat(fd, &a) == 0 && stat("/dev/null", &b) == 0 && S_ISCHR(a.st_mode) && a.st_rdev == b.st_rdev;
 }
 
+// Valor de um campo de capabilities de /proc/self/status (CapInh, CapPrm, CapEff, CapBnd,
+// CapAmb); ~0 se nao achar (nunca confunde com "zerado").
+static uint64_t status_caps(const char* field) {
+    FILE* f = fopen("/proc/self/status", "r");
+    if (!f) return ~uint64_t(0);
+    char line[256];
+    uint64_t v = ~uint64_t(0);
+    const size_t n = strlen(field);
+    while (fgets(line, sizeof line, f))
+        if (strncmp(line, field, n) == 0 && line[n] == ':') v = strtoull(line + n + 1, nullptr, 16);
+    fclose(f);
+    return v;
+}
+static bool caps_all_zero() {
+    return status_caps("CapInh") == 0 && status_caps("CapPrm") == 0 && status_caps("CapEff") == 0 &&
+           status_caps("CapAmb") == 0;
+}
+static int cap_set(uint32_t perm_lo, uint32_t eff_lo, uint32_t inh_lo) {
+    struct __user_cap_header_struct h = {_LINUX_CAPABILITY_VERSION_3, 0};
+    struct __user_cap_data_struct d[2] = {};
+    d[0].permitted = perm_lo;
+    d[0].effective = eff_lo;
+    d[0].inheritable = inh_lo;
+    return syscall(SYS_capset, &h, d) == 0 ? 0 : errno;
+}
+#ifndef PR_CAP_AMBIENT
+#define PR_CAP_AMBIENT 47
+#define PR_CAP_AMBIENT_IS_SET 1
+#define PR_CAP_AMBIENT_RAISE 2
+#endif
+
 // O app de mentira: o proprio teste, reexecutado pelo filho. Confere o que o filho
 // deixou pronto e sai com o numero da primeira coisa errada (0 = tudo certo).
 static int selftest_child(int argc, char** argv) {
@@ -61,6 +94,7 @@ static int selftest_child(int argc, char** argv) {
     for (int fd = 0; fd < 3; fd++)
         if (!is_dev_null(fd)) return 18;
     if (!ends_with(argv[0], "/apps/br.exemplo.selftest/current/bin/calc")) return 19;
+    if (!caps_all_zero()) return 20;
     return 0;
 }
 
@@ -144,6 +178,47 @@ int main(int argc, char** argv) {
             return ops.join_cgroup((T + "/arq").c_str()) == ENOTDIR;
         }());
         check("cgroup-caminho-longo", ops.join_cgroup(std::string(kLaunchPathMax + 100, 'a').c_str()) == ENAMETOOLONG);
+    }
+
+    // drop_caps: sem permissao nenhuma depois, lido de volta do kernel
+    {
+        const int kSigsys = -100 - SIGSYS;
+        const int rc = in_child([&] {
+            if (ops.drop_caps() != 0) return 1;
+            return caps_all_zero() ? 0 : 2;
+        });
+        // sem root o Termux pode matar capset com SIGSYS, como faz com setgroups [?]
+        check("caps-zeradas-e-conferidas", rc == 0 || (!root && rc == kSigsys));
+        if (rc != 0) printf("  drop_caps sem root: codigo=%d\n", rc);
+    }
+    if (root) {
+        const uint32_t kUidBits = (1u << CAP_SETUID) | (1u << CAP_SETGID);
+        check("caps-root-tem-permissao-antes", in_child([&] { return status_caps("CapEff") != 0 ? 0 : 1; }) == 0);
+        check("caps-ambient-herdada-e-zerada", in_child([&] {
+                  if (cap_set(kUidBits | (1u << CAP_SETPCAP), kUidBits | (1u << CAP_SETPCAP), kUidBits) != 0) return 1;
+                  if (prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_RAISE, CAP_SETUID, 0, 0) != 0) return 2;
+                  if (status_caps("CapAmb") == 0) return 3;  // o preparo funcionou: ha ambient
+                  if (ops.drop_caps() != 0) return 4;
+                  if (!caps_all_zero()) return 5;
+                  return prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_IS_SET, CAP_SETUID, 0, 0) == 0 ? 0 : 6;
+              }) == 0);
+        check("caps-com-SETPCAP-esvazia-o-bounding", in_child([&] {
+                  if (ops.drop_caps() != 0) return 1;
+                  return status_caps("CapBnd") == 0 ? 0 : 2;
+              }) == 0);
+        check("caps-sem-SETPCAP-bounding-fica-e-o-resto-zera", in_child([&] {
+                  if (cap_set(kUidBits, kUidBits, kUidBits) != 0) return 1;  // sem CAP_SETPCAP
+                  if (prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_RAISE, CAP_SETUID, 0, 0) != 0) return 2;
+                  if (ops.drop_caps() != 0) return 3;
+                  if (!caps_all_zero()) return 4;
+                  return status_caps("CapBnd") != 0 ? 0 : 5;  // limite do desenho: ver child_real.h
+              }) == 0);
+        check("caps-depois-do-uid-e-do-gid", in_child([&] {
+                  if (cap_set(kUidBits, kUidBits, kUidBits) != 0) return 1;
+                  if (ops.set_gid(kAppUid) != 0 || ops.set_uid(kAppUid) != 0) return 2;
+                  if (ops.drop_caps() != 0 || !caps_all_zero()) return 3;
+                  return setuid(0) != 0 ? 0 : 4;
+              }) == 0);
     }
 
     // no_new_privs

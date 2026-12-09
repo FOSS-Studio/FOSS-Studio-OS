@@ -18,7 +18,7 @@ static void check(const char* name, bool cond) {
 
 namespace {
 
-// Anota cada chamada; falha no passo `fail_at` (1..9) com `fail_err`.
+// Anota cada chamada; falha no passo `fail_at` (1..10) com `fail_err`.
 struct Fake : ChildOps {
     std::string log;
     int fail_at = 0, fail_err = 0;
@@ -38,17 +38,18 @@ struct Fake : ChildOps {
     int drop_groups() override { return step("grp", 2); }
     int set_gid(uint32_t g) override { gid = g; return step("gid", 3); }
     int set_uid(uint32_t u) override { uid = u; return step("uid", 4); }
-    int no_new_privs() override { return step("nnp", 5); }
-    int close_fds(int k) override { keep = k; return step("close", 6); }
-    int stdio_null() override { return step("null", 7); }
-    int change_dir(const char* d) override { dir = d; return step("cd", 8); }
+    int drop_caps() override { return step("caps", 5); }
+    int no_new_privs() override { return step("nnp", 6); }
+    int close_fds(int k) override { keep = k; return step("close", 7); }
+    int stdio_null() override { return step("null", 8); }
+    int change_dir(const char* d) override { dir = d; return step("cd", 9); }
     int exec(const char* p, char* const argv[], char* const envp[]) override {
         path = p;
         argv0 = argv[0] ? argv[0] : "";
         argv1_null = argv[1] == nullptr;
         env0 = envp[0] ? envp[0] : "";
         env1_null = envp[1] == nullptr;
-        return step("exec", 9);
+        return step("exec", 10);
     }
 };
 
@@ -76,7 +77,7 @@ struct Pipe {
     void close_w() { close(w); w = -1; }
 };
 
-const char* kAll = "cg grp gid uid nnp close null cd exec ";
+const char* kAll = "cg grp gid uid caps nnp close null cd exec ";
 
 }  // namespace
 
@@ -105,10 +106,10 @@ int main() {
     }
 
     // falha em cada passo: para ali, avisa o pai com passo e errno
-    const char* prefix[] = {"", "cg ", "cg grp ", "cg grp gid ", "cg grp gid uid ", "cg grp gid uid nnp ",
-                            "cg grp gid uid nnp close ", "cg grp gid uid nnp close null ",
-                            "cg grp gid uid nnp close null cd ", kAll};
-    for (int k = 1; k <= 9; k++) {
+    const char* prefix[] = {"", "cg ", "cg grp ", "cg grp gid ", "cg grp gid uid ", "cg grp gid uid caps ",
+                            "cg grp gid uid caps nnp ", "cg grp gid uid caps nnp close ",
+                            "cg grp gid uid caps nnp close null ", "cg grp gid uid caps nnp close null cd ", kAll};
+    for (int k = 1; k <= 10; k++) {
         Pipe p;
         Fake f;
         f.fail_at = k;
@@ -132,9 +133,11 @@ int main() {
         Fake f;
         child_run(f, plan, p.w);
         const size_t cg = f.log.find("cg "), grp = f.log.find("grp "), gid = f.log.find("gid "),
-                     uid = f.log.find("uid "), nnp = f.log.find("nnp "), ex = f.log.find("exec ");
+                     uid = f.log.find("uid "), caps = f.log.find("caps "), nnp = f.log.find("nnp "), ex = f.log.find("exec ");
         check("cgroup-antes-de-largar-o-uid", cg < uid);
         check("grupos-e-gid-antes-do-uid", grp < gid && gid < uid);
+        check("capabilities-zeradas-depois-do-uid-e-antes-do-exec", uid < caps && caps < ex);
+        check("capabilities-zeradas-antes-do-no_new_privs", caps < nnp);
         check("no_new_privs-antes-do-exec", nnp < ex);
         check("nada-de-app-roda-antes-do-uid", f.log.find("exec ") > uid);
     }
@@ -170,7 +173,7 @@ int main() {
         const uint8_t want[8] = {4, 0, 0, 0, 1, 0, 0, 0};
         check("codifica-little-endian", memcmp(b, want, 8) == 0);
         child_report_encode(ChildStep::Exec, 0x123, b);
-        const uint8_t want2[8] = {9, 0, 0, 0, 0x23, 0x01, 0, 0};
+        const uint8_t want2[8] = {10, 0, 0, 0, 0x23, 0x01, 0, 0};
         check("codifica-errno-grande", memcmp(b, want2, 8) == 0);
         ChildStep s;
         int e;
@@ -193,8 +196,8 @@ int main() {
         };
         mk(0, 5);
         check("decod-passo-0-garbled", child_report_decode(b, 8, &s, &e) == ReportKind::Garbled);
-        mk(10, 5);
-        check("decod-passo-10-garbled", child_report_decode(b, 8, &s, &e) == ReportKind::Garbled);
+        mk(11, 5);
+        check("decod-passo-11-garbled", child_report_decode(b, 8, &s, &e) == ReportKind::Garbled);
         mk(0xFFFFFFFFu, 5);
         check("decod-passo-enorme-garbled", child_report_decode(b, 8, &s, &e) == ReportKind::Garbled);
         mk(3, 0);
@@ -207,8 +210,10 @@ int main() {
         check("decod-errno-4095-ok", child_report_decode(b, 8, &s, &e) == ReportKind::Failed && e == 4095);
         mk(1, 1);
         check("decod-passo-1-ok", child_report_decode(b, 8, &s, &e) == ReportKind::Failed && s == ChildStep::JoinCgroup);
-        mk(9, 1);
-        check("decod-passo-9-ok", child_report_decode(b, 8, &s, &e) == ReportKind::Failed && s == ChildStep::Exec);
+        mk(10, 1);
+        check("decod-passo-10-ok", child_report_decode(b, 8, &s, &e) == ReportKind::Failed && s == ChildStep::Exec);
+        mk(5, 1);
+        check("decod-passo-5-e-DropCaps", child_report_decode(b, 8, &s, &e) == ReportKind::Failed && s == ChildStep::DropCaps);
     }
 
     // leitura do cano: pedacos, cano fechado de lado, lixo

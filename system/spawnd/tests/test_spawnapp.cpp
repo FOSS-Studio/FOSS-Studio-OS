@@ -104,6 +104,7 @@ struct FakeOps : ChildOps {
     int drop_groups() override { return at(ChildStep::DropGroups); }
     int set_gid(uint32_t) override { return at(ChildStep::SetGid); }
     int set_uid(uint32_t) override { return at(ChildStep::SetUid); }
+    int drop_caps() override { return at(ChildStep::DropCaps); }
     int no_new_privs() override { return at(ChildStep::NoNewPrivs); }
     int close_fds(int) override { return at(ChildStep::CloseFds); }
     int stdio_null() override { return at(ChildStep::StdioNull); }
@@ -199,7 +200,7 @@ int main(int argc, char** argv) {
               o.pid > 0 && waitpid(o.pid, &st, 0) == o.pid && WIFEXITED(st) && WEXITSTATUS(st) == 7);
         rmdir(dir.c_str());
     }
-    for (int s = 1; s <= 9; s++) {  // falha em cada passo
+    for (int s = 1; s <= 10; s++) {  // falha em cada passo
         FakeCg cg;
         FakeOps ops;
         ops.fail_step = s;

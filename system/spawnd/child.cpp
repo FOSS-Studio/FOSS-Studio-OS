@@ -46,6 +46,7 @@ ChildResult child_run(ChildOps& ops, const LaunchPlan& plan, int report_fd) {
     if ((e = ops.drop_groups()) != 0) return fail(report_fd, ChildStep::DropGroups, e);
     if ((e = ops.set_gid(plan.gid)) != 0) return fail(report_fd, ChildStep::SetGid, e);
     if ((e = ops.set_uid(plan.uid)) != 0) return fail(report_fd, ChildStep::SetUid, e);
+    if ((e = ops.drop_caps()) != 0) return fail(report_fd, ChildStep::DropCaps, e);
     if ((e = ops.no_new_privs()) != 0) return fail(report_fd, ChildStep::NoNewPrivs, e);
     if ((e = ops.close_fds(report_fd)) != 0) return fail(report_fd, ChildStep::CloseFds, e);
     if ((e = ops.stdio_null()) != 0) return fail(report_fd, ChildStep::StdioNull, e);

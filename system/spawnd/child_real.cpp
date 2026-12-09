@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
+#include <linux/capability.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/prctl.h>
@@ -11,6 +12,15 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
+#ifndef PR_CAPBSET_READ
+#define PR_CAPBSET_READ 23
+#define PR_CAPBSET_DROP 24
+#endif
+#ifndef PR_CAP_AMBIENT
+#define PR_CAP_AMBIENT 47
+#define PR_CAP_AMBIENT_IS_SET 1
+#define PR_CAP_AMBIENT_CLEAR_ALL 4
+#endif
 #ifndef PR_SET_NO_NEW_PRIVS
 #define PR_SET_NO_NEW_PRIVS 38
 #define PR_GET_NO_NEW_PRIVS 39
@@ -41,6 +51,18 @@ int slow_close_range(int first, int keep) {
     for (int fd = first; fd < int(rl.rlim_cur); fd++)
         if (fd != keep) close(fd);  // EBADF e esperado
     return 0;
+}
+
+constexpr int kCapScan = 64;  // PR_CAPBSET_READ e AMBIENT_IS_SET dao EINVAL depois da ultima capability
+
+int get_caps(struct __user_cap_data_struct d[2]) {
+    struct __user_cap_header_struct h = {_LINUX_CAPABILITY_VERSION_3, 0};
+    return syscall(SYS_capget, &h, d) == 0 ? 0 : errno;
+}
+
+int set_caps(const struct __user_cap_data_struct d[2]) {
+    struct __user_cap_header_struct h = {_LINUX_CAPABILITY_VERSION_3, 0};
+    return syscall(SYS_capset, &h, d) == 0 ? 0 : errno;
 }
 
 bool fallback_errno(int e) { return e == ENOSYS || e == EPERM; }
@@ -83,6 +105,41 @@ int RealChildOps::set_uid(uint32_t uid) {
     uid_t r, e, s;
     if (getresuid(&r, &e, &s) != 0) return errno;
     return child_ids_match(r, e, s, uid) ? 0 : EPERM;
+}
+
+int RealChildOps::drop_caps() {
+    struct __user_cap_data_struct d[2];
+    int e = get_caps(d);
+    if (e != 0) return e;
+    const bool setpcap = (d[0].effective & (1u << CAP_SETPCAP)) != 0;
+    if (setpcap) {
+        for (int cap = 0; cap < kCapScan; cap++) {
+            const int r = prctl(PR_CAPBSET_READ, cap, 0, 0, 0);
+            if (r < 0) {
+                if (errno == EINVAL) break;
+                return errno;
+            }
+            if (r == 1 && prctl(PR_CAPBSET_DROP, cap, 0, 0, 0) != 0) return errno;
+        }
+    }
+    if (prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_CLEAR_ALL, 0, 0, 0) != 0 && errno != EINVAL) return errno;
+    memset(d, 0, sizeof d);
+    if ((e = set_caps(d)) != 0) return e;
+
+    // conferir lendo de volta, sem confiar no retorno do capset
+    if ((e = get_caps(d)) != 0) return e;
+    for (int i = 0; i < 2; i++)
+        if (d[i].effective || d[i].permitted || d[i].inheritable) return EPERM;
+    for (int cap = 0; cap < kCapScan; cap++) {
+        const int r = prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_IS_SET, cap, 0, 0);
+        if (r < 0) {
+            if (errno == EINVAL) break;
+            return errno;
+        }
+        if (r == 1) return EPERM;
+        if (setpcap && prctl(PR_CAPBSET_READ, cap, 0, 0, 0) == 1) return EPERM;
+    }
+    return 0;
 }
 
 int RealChildOps::no_new_privs() {
