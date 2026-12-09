@@ -14,6 +14,7 @@ public:
     virtual int create(const char* dir, const AppLimits& limits) = 0;  // EEXIST: pasta velha
     virtual int kill(const char* dir) = 0;
     virtual int remove(const char* dir) = 0;  // EBUSY: ainda tem processo
+    virtual int set_state(const char* dir, uint64_t mem_total, uint32_t state) = 0;  // memory.high e cpu.weight
 };
 
 class RealCgroupDriver : public CgroupDriver {  // cgroup.h
@@ -21,6 +22,7 @@ public:
     int create(const char* dir, const AppLimits& limits) override;
     int kill(const char* dir) override;
     int remove(const char* dir) override;
+    int set_state(const char* dir, uint64_t mem_total, uint32_t state) override;
 };
 
 struct SpawnEnv {

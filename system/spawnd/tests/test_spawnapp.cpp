@@ -80,6 +80,7 @@ struct FakeCg : CgroupDriver {
         }
         return rmdir(dir) == 0 ? 0 : errno;
     }
+    int set_state(const char*, uint64_t, uint32_t) override { return 0; }
     int count(char c) const {
         int n = 0;
         for (char x : log) n += x == c;

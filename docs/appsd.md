@@ -139,8 +139,8 @@ roda também num cgroup v2 de verdade (aqui, `/sys/fs/cgroup/unified`): `mkdir` 
 com SIGKILL um filho que entrou no cgroup. Nesse cgroup os controladores de memória e de
 processos não estão ligados, então `cg_create` volta ENOENT e desfaz a pasta (o caminho
 de erro foi provado de verdade; o de sucesso com limites só em arquivos comuns). 15
-mutações mortas. Em aberto [?]: quem chama `cg_remove` depois do `EXITED`; o efeito de
-cada valor no kernel do OS, só no QEMU.
+mutações mortas. Em aberto [?]: quem chama `cg_remove` depois do `EXITED` (decidido na parte 6: o `spawnd`, antes do EXITED); o
+efeito de cada valor no kernel do OS, só no QEMU.
 
 Fatia 5, parte 4, feita em 08/12 [F]: `spawnapp.h`/`spawnapp.cpp`, `spawn_app`, que junta
 o cgroup, o cano de aviso, o `fork` e o passo a passo do filho. Responde 0 só depois do
@@ -174,6 +174,26 @@ ordem depois do uid e antes do `no_new_privs`, e o app de mentira confere `CapIn
 `CapEff` e `CapAmb` zerados. 11 mutações: as que sobram são as conferências de leitura de
 volta, que o kernel não deixa falhar (mesma situação da parte 2). Falta provar no QEMU [?]
 que o app nasce com `CapEff=0` com o `init` real entregando as permissões.
+
+Fatia 5, parte 6, feita em 09/12 [F]: `backend.h`/`backend.cpp`, `AppBackend`, o
+`SpawnBackend` de verdade, que liga o servidor a `lookup`, `spawn_app` e cgroup. `installed`
+usa `lookup_app`; `spawn` monta o plano (`launch_for_uid`) e chama `spawn_app`, guardando o pid
+de cada uid (BadUid 1, NotInstalled 2, o resto que falha 3); `kill_app` escreve `cgroup.kill`;
+`set_state` reescreve `memory.high` e `cpu.weight`; os dois ignoram uid que não roda. O MemTotal
+vem de `read_mem_total` (lê `/proc/meminfo`). `CgroupDriver` ganhou `set_state`.
+**Quem remove o cgroup [D, 09/12, escolha do Root: o `spawnd`, ao recolher o filho]:**
+`next_exit` faz `waitpid`, escreve `cgroup.kill` (pega neto que sobrou), remove a pasta
+insistindo por até 1 s [P] enquanto der EBUSY e só então devolve o fim (`uid`, saiu ou sinal,
+valor), para o laco chamar `notify_exited`. Se a pasta não esvazia, o fim sai do mesmo jeito e a
+pasta fica para a regra de pasta velha do próximo `SPAWN`. A espera bloqueia o laco do
+`spawnd` por até 1 s [P]. Ainda sem fio próprio, sem `main` e sem socket do sistema. Em
+aberto [?]: o `installed` e o `spawn` leem o registro duas vezes por pedido (varredura inteira);
+o que o `spawnd` faz quando o `appsd` reconecta com o EXITED perdido. `tests/test_backend.cpp`:
+63 `ok` (656 no total como root, 616 sem root): MemTotal, instalado, os quatro códigos, limites
+de 8 GiB, falha de passo desfeita, fim por saída e por sinal com a pasta removida antes do fim,
+três apps juntos, EBUSY com nova tentativa e teimoso, e o backend ligado a um `SpawnServer`
+de verdade por `socketpair` (SPAWN, SPAWN_RESULT, EXITED). 21 mutações, 20 mortas (a que
+sobra é um atalho de desempenho).
 
 Fatia 2, parte 2, feita em 02/12 [F]: `plan.h`/`plan.cpp` (`FgPlan`), o plano da
 troca de primeiro plano, com `tests/test_plan.cpp`. Falta: socket, `main`, leitura

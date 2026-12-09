@@ -15,6 +15,9 @@
 int RealCgroupDriver::create(const char* dir, const AppLimits& limits) { return cg_create(dir, limits); }
 int RealCgroupDriver::kill(const char* dir) { return cg_kill(dir); }
 int RealCgroupDriver::remove(const char* dir) { return cg_remove(dir); }
+int RealCgroupDriver::set_state(const char* dir, uint64_t mem_total, uint32_t state) {
+    return cg_set_state(dir, mem_total, state);
+}
 
 namespace {
 
