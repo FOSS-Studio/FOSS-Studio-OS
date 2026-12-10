@@ -16,10 +16,35 @@ e virava o shell).
 | Iniciar um serviço | `start.*` | feito, testado como root (uid, permissões) |
 | Supervisor (reinício, log) | `supervisor.*` | feito, testado com relógio falso e com processos de verdade |
 | Splash | `splash_draw.*`, `splash_data.*` | a conta é testada; o desenho no `/dev/fb0` só no QEMU [?] |
-| Boot (montagens, troca de raiz, pastas) e `main` | `boot.*`, `main.cpp` | escrito; **só o QEMU prova** [?] |
+| Boot (montagens, troca de raiz, pastas) e `main` | `boot.*`, `main.cpp` | feito; provado no QEMU (ver "Prova no QEMU") |
 
-Nada aqui rodou como PID 1 num kernel do OS ainda. O que os testes provam é a lógica;
-`mount`, `chroot`, `/dev/fb0` e o cgroup real ficam para o QEMU.
+Os testes automáticos provam a lógica; o boot de verdade foi provado no QEMU em 10/12
+(seção "Prova no QEMU").
+
+## Prova no QEMU [F, 10/12]
+
+Kernel 6.6.21 do projeto, `tools/run-cli.sh`, rootfs de `tools/rootfs-noroot.sh`:
+
+- Boot completo: montagens, troca de raiz para `/dev/vda`, `/dev/socket`, `/tmp` e cgroup
+  v2. Log em `/dev/kmsg`: `init: iniciando`, `cgroup fso/spawnd pronto`, `dds: iniciado`,
+  `appsd: pulado`, `spawnd: iniciado`, `shell: iniciado`.
+- `dds` vivo como uid 1000, `/dev/fb0` com dono 1000; `spawnd` vivo como uid 1010;
+  `/dev/socket/spawnd` criado pelo uid 1010 (modo 0666).
+- Em `fso/`, só `cgroup.procs`, `cgroup.subtree_control` e `cgroup.threads` são do uid
+  1010; `memory.max` e os outros limites seguem de root; `fso/spawnd/cgroup.procs` tem o pid
+  do `spawnd`.
+- **A correção do ancestral comum está provada** (simulada no shell, sem o `appsd`): um
+  processo em `fso/spawnd`, como uid 1010, criou `fso/app-t`, viu os controladores
+  `cpu memory pids`, entrou nele e escreveu `memory.max`. O mesmo uid 1010 saindo do
+  cgroup **raiz** recebeu `Permission denied`: é o defeito que o desenho antigo teria.
+- Primeiro boot: `dds` e `spawnd` falharam no passo 15 (exec) com `EACCES`. Causa: a raiz e
+  as pastas do sistema do rootfs saíam com modo 700 (herdado do repositório no celular).
+  Corrigido em `rootfs-noroot.sh` e `build.sh` (`go+rX,go-w`; `data` continua 700).
+
+Ainda **não** provado: o `spawn` de um app de verdade (precisa do `appsd` ou de um cliente
+do socket), a tela com o `dds` como uid 1000 (o QEMU rodou com `-nographic`) e o Landlock.
+Observação [?]: o `spawnd` acumulou 9 s de CPU em uns 3 minutos de QEMU sem aceleração,
+sem crescer numa janela de 15 s; vale medir de novo com o `appsd` real.
 
 ## Sequência de boot (`main.cpp`)
 
@@ -123,7 +148,7 @@ limite do pai, mas os dos filhos que ele cria ficam com o dono do pai e ele os e
 Dois serviços com o mesmo `delegate` só são aceitos se tiverem o mesmo uid; o segundo
 ganha a sua folha. Outro uid é recusado (não se toma a pasta de volta).
 
-Continua [?] até o QEMU: nenhum teste aqui roda com kernel do OS.
+Provado no QEMU (ver "Prova no QEMU").
 
 ## Build
 
@@ -155,8 +180,8 @@ Termux não tem `/tmp`).
 
 ## Ainda em aberto
 
-- O efeito real de tudo no QEMU: troca de raiz, `/dev/fb0` como uid 1000, cgroup delegado,
-  `no_new_privs` depois de largar o bounding [?].
+- No QEMU: spawn de app de verdade, tela com o `dds` como uid 1000 (com janela gráfica),
+  `no_new_privs` depois de largar o bounding num app [?].
 - Desligar/reiniciar o aparelho (o `init` ainda não trata `reboot`).
 - Reler `etc/services` com o sistema rodando; executável que aparece depois do boot.
 - O que acontece quando só o `appsd` cai e volta com o `spawnd` e os apps vivos.

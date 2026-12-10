@@ -558,8 +558,9 @@ O app que não declarou tipo nunca entra na classe 2.
   `fso/spawnd` (pasta-folha, porque um cgroup com processo não liga controladores nos
   filhos), os apps em `fso/app-<uid>`, e o argumento `cgroup_base` do `spawnd` é
   `/sys/fs/cgroup/fso`. Feito no `init` (`system/init/cgtree.*`, `docs/init.md`) e
-  testado com um sistema de arquivos falso; o efeito com o kernel do OS só se prova no
-  QEMU [?].
+  testado com um sistema de arquivos falso e **provado no QEMU em 10/12** [F]: o uid 1010,
+  saindo de `fso/spawnd`, criou `fso/app-t`, entrou nele e escreveu `memory.max`; saindo do
+  cgroup raiz, recebeu `Permission denied` (`docs/init.md`).
 - **Onde ficam as pastas [D, 04/12]:** `<root>` = `/` no sistema real: `/apps/<id>`,
   `/data/<id>`, registro em `/data/system/packages` (o mesmo que a ferramenta `app`
   já usa, com `--root` e padrão `/`). O `spawnd` recebe o `<root>` como argumento,
