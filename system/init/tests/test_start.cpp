@@ -6,6 +6,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <grp.h>
 #include <signal.h>
 #include <stdio.h>
@@ -23,6 +24,8 @@ static void check(const char* name, bool cond) {
     if (cond) printf("ok %s\n", name);
     else { printf("FALHOU %s\n", name); failures++; }
 }
+
+extern char** environ;
 
 static int probe() {
     FILE* f = fopen("/proc/self/status", "r");
@@ -48,6 +51,7 @@ static int probe() {
         closedir(d);
     }
     printf("fds: %s\n", fds.c_str());
+    for (char** e = environ; *e; e++) printf("env: %s\n", *e);
     char in[64] = {0};
     const ssize_t n = read(0, in, sizeof in);
     printf("stdin: %zd\n", n);
@@ -155,6 +159,42 @@ int main(int argc, char** argv) {
         }());
         check("stdin-e-dev-null", field(out, "stdin:") == "0");
         check("so-0-1-2-abertos", field(out, "fds:") == "0,1,2,");
+        check("ambiente-root", out.find("env: PATH=/bin:/sbin:/usr/bin:/usr/sbin\n") != std::string::npos &&
+                                   out.find("env: HOME=/root\n") != std::string::npos && out.find("env: TERM=") == std::string::npos);
+        size_t n_env = 0;
+        for (size_t p = out.find("env: "); p != std::string::npos; p = out.find("env: ", p + 1)) n_env++;
+        check("ambiente-so-dois", n_env == 2);
+    }
+    {  // com terminal: o servico o recebe como entrada e saida, e ganha TERM
+        const int master = posix_openpt(O_RDWR | O_NOCTTY);
+        if (master < 0 || grantpt(master) != 0 || unlockpt(master) != 0 || !ptsname(master)) {
+            printf("pulado terminal (sem pty neste ambiente)\n");
+        } else {
+            ServiceSpec s = make("probe", true, 0, 0, 0, probe_exe.c_str(), "--probe");
+            snprintf(s.tty, sizeof s.tty, "%s", ptsname(master));
+            const StartResult r = start_service(s, StartEnv());
+            check("tty-inicia", r.ok);
+            std::string got;
+            if (r.ok) {
+                for (int i = 0; i < 100; i++) {  // ate 10 s, ate o fim da saida
+                    struct pollfd p = {master, POLLIN, 0};
+                    if (poll(&p, 1, 100) > 0) {
+                        char b[512];
+                        const ssize_t n = read(master, b, sizeof b);
+                        if (n <= 0) break;  // EIO: o lado do servico fechou
+                        got.append(b, size_t(n));
+                    } else if (waitpid(r.pid, nullptr, WNOHANG) == r.pid) {
+                        break;
+                    }
+                }
+                kill(r.pid, SIGKILL);  // se ainda vivo (o teste nao pode travar)
+                waitpid(r.pid, nullptr, 0);
+            }
+            check("tty-term-linux", got.find("env: TERM=linux") != std::string::npos);
+            check("tty-saida-no-terminal", got.find("sid:") != std::string::npos);
+            check("tty-so-0-1-2", got.find("fds: 0,1,2,") != std::string::npos);
+            close(master);
+        }
     }
     {  // limite de arquivos (baixar vale para qualquer um)
         ServiceSpec s = make("probe", true, 0, 0, 256, probe_exe.c_str(), "--probe");
@@ -291,6 +331,8 @@ int main(int argc, char** argv) {
             check("no-new-privs", field(out, "NoNewPrivs:") == "1");
             check("nofile-32768", field(out, "nofile:") == nfs);
             check("uid-fds-limpos", field(out, "fds:") == "0,1,2,");
+            check("ambiente-nao-root", out.find("env: HOME=/\n") != std::string::npos && out.find("env: HOME=/root") == std::string::npos &&
+                                           out.find("env: TERM=") == std::string::npos);
 
             s = make("probe", false, 1011, 0, 0, probe_exe.c_str(), "--probe");
             run_probe(s, StartEnv(), &out);

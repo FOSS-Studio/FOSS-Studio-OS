@@ -1,17 +1,56 @@
 # init (`system/init/`)
 
-O `init` é o PID 1. Este documento cobre a parte já escrita (patch 0041: a biblioteca
-de serviços). O supervisor, a sequência de boot e o `main` vêm no patch seguinte.
+O `init` é o PID 1. Ele monta o sistema, mostra a imagem de abertura, prepara as pastas
+de execução e mantém de pé os serviços de `etc/services`. Substitui o `tools/init.c`
+(um programa C de 85 linhas que só montava, desenhava o splash, iniciava o `dds` uma vez
+e virava o shell).
 
 ## Estado
 
 | Parte | Arquivos | Estado |
 |---|---|---|
-| Tabela de serviços (`etc/services`) | `services.*` | feito, testado |
+| Tabela de serviços (`etc/services`) | `services.*`, `tables.*` | feito, testado |
 | Arquivos do init (interface para testes) | `initfs.*` | feito |
-| Árvore de cgroup entregue ao `spawnd` | `cgtree.*` | feito, testado com `InitFs` falso; a prova com kernel real fica para o QEMU [?] |
+| Árvore de cgroup entregue ao `spawnd` | `cgtree.*` | feito, testado com `InitFs` falso |
+| Preparo antes de iniciar (dono de `dev=`, cgroup) | `prepare.*` | feito, testado |
 | Iniciar um serviço | `start.*` | feito, testado como root (uid, permissões) |
-| Supervisor, boot, splash, `main`, `build.sh` | — | próximo patch |
+| Supervisor (reinício, log) | `supervisor.*` | feito, testado com relógio falso e com processos de verdade |
+| Splash | `splash_draw.*`, `splash_data.*` | a conta é testada; o desenho no `/dev/fb0` só no QEMU [?] |
+| Boot (montagens, troca de raiz, pastas) e `main` | `boot.*`, `main.cpp` | escrito; **só o QEMU prova** [?] |
+
+Nada aqui rodou como PID 1 num kernel do OS ainda. O que os testes provam é a lógica;
+`mount`, `chroot`, `/dev/fb0` e o cgroup real ficam para o QEMU.
+
+## Sequência de boot (`main.cpp`)
+
+1. Recusa rodar se não for PID 1 (em outro lugar montaria coisas no sistema de quem rodou).
+2. Monta `/proc`, `/sys` e `/dev` (devtmpfs; `EBUSY` não é erro, o kernel já pode ter montado).
+3. Abre `/dev/kmsg` para o log (cai em stderr se não abrir).
+4. Splash em `/dev/fb0` (sem tela, não faz nada).
+5. Monta `/dev/vda` em `/mnt`, move `proc`, `sys` e `dev` para lá e troca a raiz.
+6. `/dev/socket` (modo 1777), `/tmp` (tmpfs 1777) e o cgroup v2 em `/sys/fs/cgroup`.
+7. Lê `etc/uids` e `etc/services`; se falhar, usa a tabela de emergência (só o console).
+8. Prepara: dono dos `dev=` e a árvore de cgroup de quem pede `delegate=`.
+9. Laço: recolhe todo filho (`waitpid(-1)`), inicia o que está na hora, dorme até o
+   próximo prazo ou até `SIGCHLD` (teto de 1 s).
+
+Cada passo que falha só registra e segue: o PID 1 não pode sair (o kernel entra em pânico).
+`/dev/socket` com 1777 e a dona dos sockets ainda não estão decididos de vez [?]: o
+Landlock deve impedir que apps criem arquivos ali.
+
+## Supervisor
+
+- Os serviços sobem na ordem da tabela. Executável que não existe: **pulado até o
+  próximo boot**, com uma linha no log (hoje o `appsd`).
+- Serviço que sai (código ou sinal) é reiniciado quando passam **5 s do início
+  anterior**: o que caiu na hora tenta de 5 em 5 s, o que viveu mais de 5 s volta logo.
+  Android: `restart_period`, padrão 5 s [F, android.googlesource.com/platform/system/core/
+  +/android16-release/init/README.md]. O 5 s é [P].
+- Falha ao iniciar (passo e errno no log): nova tentativa em 5 s.
+- **Só registra no log, nunca reinicia o aparelho.** O Android tem `critical` (mais de
+  4 saídas na janela reinicia o aparelho) [F]; aqui isso não existe. Como o iOS faz o
+  equivalente não foi conferido [?].
+- O log vai para `/dev/kmsg` (`dmesg`/console). A saída e o erro dos serviços também.
 
 ## `etc/services`
 
@@ -31,6 +70,18 @@ bytes. Qualquer erro recusa o arquivo inteiro e diz o número da linha.
 Sem `root`, o uid e o gid vêm de `etc/uids` pelo nome do serviço; nome ausente é erro, e
 nome que resolve para 0 também.
 
+Os serviços de hoje:
+
+| Serviço | uid | Programa | Observação |
+|---|---|---|---|
+| `dds` | 1000 | `/system/server/dds` (C, antigo) | `dev=/dev/fb0`. **Risco [?]:** antes rodava como root; se a tela não subir no boot, trocar a linha por `dds root -- /system/server/dds` |
+| `appsd` | 1002 | `/system/appsd/appsd` | o programa ainda não existe: pulado |
+| `spawnd` | 1010 | `/system/spawnd/spawnd / /sys/fs/cgroup/fso /dev/socket/spawnd` | `caps=setuid,setgid`, `nofile=32768`, `delegate=fso`. O caminho do socket é [P] |
+| `shell` | root | `/bin/sh` em `/dev/ttyAMA0` | console; antes o PID 1 virava o shell, o que impede supervisionar |
+
+O ambiente dos serviços é fixo: `PATH=/bin:/sbin:/usr/bin:/usr/sbin`, `HOME=/root` (root)
+ou `HOME=/`, e `TERM=linux` se tem terminal.
+
 ## Iniciar um serviço (`start_service`)
 
 No filho, nesta ordem; o pai espera o aviso do filho até o exec e, se algo falhar, diz
@@ -41,7 +92,7 @@ No filho, nesta ordem; o pai espera o aviso do filho até o exec e, se algo falh
 7. `setgroups(0)`; 8. gid; 9. uid; 10. permitted, effective e inheritable = pedidas;
 11. ambient = pedidas (é isso que atravessa o exec de um programa sem permissões no
 arquivo); 12. `no_new_privs`; 13. entrada/saída; 14. fecha todo descritor de 3 em
-diante; 15. `execve` com `PATH=/bin:/sbin`.
+diante; 15. `execve`.
 
 Serviço root pula os passos 5 a 12.
 
@@ -69,12 +120,36 @@ processo não pode ligar controladores nos filhos ("No Internal Process Constrai
 Os arquivos `memory.max` etc. de `fso/` continuam de root: o `spawnd` não afrouxa o
 limite do pai, mas os dos filhos que ele cria ficam com o dono do pai e ele os escreve.
 
+Dois serviços com o mesmo `delegate` só são aceitos se tiverem o mesmo uid; o segundo
+ganha a sua folha. Outro uid é recusado (não se toma a pasta de volta).
+
 Continua [?] até o QEMU: nenhum teste aqui roda com kernel do OS.
+
+## Build
+
+`tools/build.sh`, passo Init: compila `system/init` com `aarch64-linux-gnu-g++ -static -s`
+(objetos em `output/init-build`) e copia para `ramdisk/init`. O passo Spawnd
+(`BUILD_SPAWND`, padrão ligado) compila o `spawnd` do mesmo jeito e o passo Rootfs o
+instala em `/system/spawnd/spawnd`. O `splash.h` vem de `tools/` (passo Splash). Os
+comandos foram provados aqui com `g++ -static` nativo; o cross-compilador aarch64 só o
+Debian do Root prova [?]. `ramdisk/init` continua sendo o binário antigo até o Root
+recompilar.
 
 ## Testes
 
-`make test` em `system/init`: `test_services` (71), `test_cgtree` (29), `test_start`
-(35 como root; sem root os testes de uid e permissões e o de cgroup real aparecem como
-`pulado`). O teste de uid e permissões confere permitted = effective = inheritable =
-ambient = bounding = só as pedidas, grupos extras do pai não herdados e nenhum
-descritor vazando.
+`make test` em `system/init` (também compila o `init`): `test_services`, `test_cgtree`,
+`test_start`, `test_supervisor`, `test_splash_draw`, `test_prepare`, `test_tables` (inclui
+os `etc/uids` e `etc/services` reais do repositório) e `test_loop` (supervisor com
+processos de verdade e relógio falso). Como root: 242 `ok` (227 sem root); sem root, os testes de uid e
+permissões e o de cgroup real aparecem como `pulado`. O teste de uid confere
+permitted = effective = inheritable = ambient = bounding = só as pedidas, grupos extras do
+pai não herdados e nenhum descritor vazando. Arquivos temporários vão em `$TMPDIR` (o
+Termux não tem `/tmp`).
+
+## Ainda em aberto
+
+- O efeito real de tudo no QEMU: troca de raiz, `/dev/fb0` como uid 1000, cgroup delegado,
+  `no_new_privs` depois de largar o bounding [?].
+- Desligar/reiniciar o aparelho (o `init` ainda não trata `reboot`).
+- Reler `etc/services` com o sistema rodando; executável que aparece depois do boot.
+- O que acontece quando só o `appsd` cai e volta com o `spawnd` e os apps vivos.

@@ -72,11 +72,27 @@ fi
 # ══════════════════════════════════════════════════════════════════
 if [ "$BUILD_INIT" = "true" ]; then
     step "Init"
-    info "Compiling init..."
-    cd $TOOLS
-    aarch64-linux-gnu-gcc -static -o $RAMDISK/init init.c -I. -lpng -lz -lm
+    info "Compiling init (system/init)..."
+    # static: roda no ramdisk, antes de existir /lib. -I../../tools acha o splash.h
+    # gerado no passo Splash. Os objetos ficam em output/, fora do rootfs.
+    make -C $OS_DIR/system/init $OUTPUT/init-build/init BUILD=$OUTPUT/init-build \
+        CXX="aarch64-linux-gnu-g++ -static -s" || err "init: compilacao falhou"
+    cp $OUTPUT/init-build/init $RAMDISK/init
     ok "init compiled"
     cd $OS_DIR
+fi
+
+# ══════════════════════════════════════════════════════════════════
+# SPAWND
+# ══════════════════════════════════════════════════════════════════
+# Gated behind BUILD_SPAWND (default: on). O binario vai para output/ e o passo ROOTFS
+# o instala em /system/spawnd/spawnd, o caminho que o etc/services usa.
+if [ "${BUILD_SPAWND:-true}" = "true" ]; then
+    step "Spawnd"
+    info "Compiling spawnd (system/spawnd)..."
+    make -C $OS_DIR/system/spawnd $OUTPUT/spawnd-build/spawnd BUILD=$OUTPUT/spawnd-build \
+        CXX="aarch64-linux-gnu-g++ -static -s" || err "spawnd: compilacao falhou"
+    ok "spawnd compiled"
 fi
 
 # ══════════════════════════════════════════════════════════════════
@@ -210,6 +226,12 @@ if [ "$BUILD_ROOTFS" = "true" ]; then
     done
 
     sudo mkdir -p /tmp/rootfs_mount/system/framework
+
+    # spawnd -> /system/spawnd/spawnd (o init o inicia como uid 1010, ver etc/services)
+    if [ -f "$OUTPUT/spawnd-build/spawnd" ]; then
+        info "  installing spawnd..."
+        sudo install -D -m 0755 $OUTPUT/spawnd-build/spawnd /tmp/rootfs_mount/system/spawnd/spawnd
+    fi
 
     # libcppframework.a → /system/framework/ too, alongside framework.jar -
     # RootC binaries link against this at their own build time (not

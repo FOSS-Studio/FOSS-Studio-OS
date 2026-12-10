@@ -11,7 +11,7 @@ uid fixo.
 
 | uid | uso |
 |---|---|
-| 0 | root (`init`) |
+| 0 | root (`init`; o console de emergência também) |
 | 1000 a 1999 | serviços de sistema, um uid fixo por programa |
 | 2000 a 9999 | reservado, sem uso |
 | 10000 a 19999 | apps (dados pelo registro de apps; não entram na tabela) |
@@ -63,3 +63,10 @@ que os dois batem.
   uid não identifica o app. O projeto segue o modelo do Android.
 - Não conferido [?]: se o app Configurações do Android roda com uid de sistema;
   outras faixas do Android (apps isolados, vários usuários).
+
+## Quem usa a tabela no boot
+
+O `init` lê `etc/uids` e `etc/services` (`docs/init.md`): o uid de cada serviço vem do
+**nome** em `etc/uids`; um nome que não está na tabela, ou que resolve para 0, é erro
+(só a opção `root` dá uid 0). Se a tabela ou o `etc/services` estiver quebrado, o `init`
+registra a linha em `/dev/kmsg` e sobe só o console como root.

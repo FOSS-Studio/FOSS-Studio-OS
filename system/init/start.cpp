@@ -149,7 +149,13 @@ int close_from_three(int keep) {
     char* av[kSvcArgMax + 1];
     for (uint32_t i = 0; i < sp.argc; i++) av[i] = const_cast<char*>(sp.argv[i]);
     av[sp.argc] = nullptr;
-    char* envp[] = {const_cast<char*>("PATH=/bin:/sbin"), nullptr};
+    // ambiente fixo: PATH, HOME (/root so para root) e, se tem terminal, TERM
+    char* envp[4];
+    size_t ne = 0;
+    envp[ne++] = const_cast<char*>("PATH=/bin:/sbin:/usr/bin:/usr/sbin");
+    envp[ne++] = const_cast<char*>(sp.root ? "HOME=/root" : "HOME=/");
+    if (sp.tty[0]) envp[ne++] = const_cast<char*>("TERM=linux");
+    envp[ne] = nullptr;
     report(rfd, StartStep::None, 0);  // "vou dar o exec": sem isto, morrer antes dele pareceria exec feito
     execve(sp.argv[0], av, envp);
     fail(StartStep::Exec, errno);

@@ -59,3 +59,7 @@ SvcError services_parse(const char* text, size_t n, const UidTable& uids, Servic
 SvcError services_load(const char* path, const UidTable& uids, ServiceTable* out, size_t* bad_line);
 const ServiceSpec* services_find(const ServiceTable& t, const char* name);
 const char* services_error_str(SvcError e);
+
+// Tabela de emergencia, usada quando etc/uids ou etc/services nao carregam: so o console
+// como root, para o aparelho continuar acessivel (o PID 1 nao pode sair).
+const char* services_fallback_text();

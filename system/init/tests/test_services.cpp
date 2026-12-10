@@ -154,6 +154,13 @@ int main() {
         check("mensagens-de-erro", all);
     }
 
+    {  // a tabela de emergencia tem que valer sem etc/uids
+        UidTable none;
+        memset(&none, 0, sizeof none);
+        const char* t = services_fallback_text();
+        check("fallback-valido", services_parse(t, strlen(t), none, &T, nullptr) == SvcError::Ok && T.n == 1 && T.s[0].root &&
+                                     strcmp(T.s[0].argv[0], "/bin/sh") == 0 && strcmp(T.s[0].tty, "/dev/ttyAMA0") == 0);
+    }
     printf(failures ? "%d FALHOU\n" : "0 FALHOU\n", failures);
     return failures ? 1 : 0;
 }

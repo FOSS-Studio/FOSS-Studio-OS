@@ -255,3 +255,5 @@ const char* services_error_str(SvcError e) {
     }
     return "?";
 }
+
+const char* services_fallback_text() { return "shell root tty=/dev/ttyAMA0 -- /bin/sh\n"; }

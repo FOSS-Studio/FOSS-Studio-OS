@@ -550,9 +550,16 @@ O app que não declarou tipo nunca entra na classe 2.
   https://source.android.com/docs/core/perf/cgroups]: o `init` monta os cgroups no
   `early-init` com dono e modo definidos em `cgroups.json`; quem põe os processos
   é o framework, por perfis de tarefa. Se o `init` errar o dono, o `spawnd` não
-  cria cgroups e o `SPAWN_RESULT` volta com código 3. As regras de delegação do
-  cgroup v2 (processo filho entrar no cgroup, controladores nos filhos) e o `init`
-  que faz isso ainda precisam ser escritos e testados no QEMU [?].
+  cria cgroups e o `SPAWN_RESULT` volta com código 3.
+  **Correção [F, kernel.org, cgroup-v2, "Delegation Containment", 10/12]:** quem não é
+  root só move um processo de um cgroup para outro se puder escrever no `cgroup.procs`
+  do **ancestral comum** dos dois. Com o `spawnd` no cgroup raiz o ancestral comum seria
+  o raiz (de root) e todo spawn falharia com código 3. Por isso o `spawnd` mora em
+  `fso/spawnd` (pasta-folha, porque um cgroup com processo não liga controladores nos
+  filhos), os apps em `fso/app-<uid>`, e o argumento `cgroup_base` do `spawnd` é
+  `/sys/fs/cgroup/fso`. Feito no `init` (`system/init/cgtree.*`, `docs/init.md`) e
+  testado com um sistema de arquivos falso; o efeito com o kernel do OS só se prova no
+  QEMU [?].
 - **Onde ficam as pastas [D, 04/12]:** `<root>` = `/` no sistema real: `/apps/<id>`,
   `/data/<id>`, registro em `/data/system/packages` (o mesmo que a ferramenta `app`
   já usa, com `--root` e padrão `/`). O `spawnd` recebe o `<root>` como argumento,
@@ -567,8 +574,9 @@ O app que não declarou tipo nunca entra na classe 2.
   com `parse_manifest`; o registro só diz se o app existe, o uid e o estado. O `appsd`
   lê as permissões do mesmo arquivo. Como o pedido traz só o uid, o `spawnd` acha o
   `<id>` olhando os registros de `data/system/packages` [?].
-- **Ainda não decidido:** o desenho de código do `init` para a preparação do
-  cgroup e do limite de arquivos.
+- **O código do `init` [F, 10/12]:** feito em `system/init/` (`docs/init.md`): tabela
+  `etc/services`, árvore de cgroup, início de serviço com uid, permissões ambient e
+  limite de arquivos, supervisor e boot. Falta a prova no QEMU [?].
 
 ## Em aberto
 
@@ -577,10 +585,12 @@ O app que não declarou tipo nunca entra na classe 2.
    (apps ativos, indicador) é publicado e como chegam o pedido de Parar e a
    mudança de nível de concessão.
 3. Criação do processo do app: o desenho, o canal e o programa `spawnd` estão feitos (seção
-   acima); falta o Landlock, o código do `init` e a prova no QEMU.
+   acima) e o código do `init` (`docs/init.md`); falta o Landlock e a prova no QEMU.
 4. Detecção de app em primeiro plano travado pela entrada, que depende do
    `inputd` (ver `docs/estado-do-projeto.md`).
 5. Textos das permissões e o popup de instalação do `othinstalld`, fora da versão
    atual; até lá a concessão é só pelo `configuracoes`.
-6. Quem reinicia o `appsd` se ele cair: o `launchd` do Apple reinicia serviços que
-   travam [F, macOS]; no nosso OS seria o `init`, ainda sem desenho.
+6. Quem reinicia o `appsd` se ele cair: o `init` (supervisor de `system/init`, 5 s depois
+   do início anterior, só registra no log; `docs/init.md`). O `launchd` do Apple também
+   reinicia serviços que travam [F, macOS]. Ainda em aberto: o que acontece quando só o
+   `appsd` cai e volta com o `spawnd` e os apps vivos [?].
