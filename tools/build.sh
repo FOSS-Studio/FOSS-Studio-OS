@@ -225,6 +225,13 @@ if [ "$BUILD_ROOTFS" = "true" ]; then
         fi
     done
 
+    # Servicos que nao sao root (dds 1000, spawnd 1010...) precisam atravessar e ler o
+    # sistema: raiz e pastas do sistema r-x para todos, sem escrita para grupo e outros.
+    sudo chmod 755 /tmp/rootfs_mount
+    for d in system etc bin sbin lib lib64 usr; do
+        [ -d /tmp/rootfs_mount/$d ] && sudo chmod -R u+rwX,go+rX,go-w /tmp/rootfs_mount/$d
+    done
+
     sudo mkdir -p /tmp/rootfs_mount/system/framework
 
     # spawnd -> /system/spawnd/spawnd (o init o inicia como uid 1010, ver etc/services)
