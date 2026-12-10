@@ -156,7 +156,9 @@ int main() {
         bg_encode(mkv(kBgOpenResult, 10000, 3), BgDir::ToClient, buf, sizeof buf, &n);
         check("open-result-codigo-3-vale", bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::Ok && out.code == 3 && out.uid == 10000);
         put32(buf + 12, 4);
-        check("open-result-codigo-4-recusado", bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::BadField);
+        check("open-result-codigo-4-vale", bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::Ok && out.code == 4);
+        put32(buf + 12, 5);
+        check("open-result-codigo-5-recusado", bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::BadField);
         bg_encode(mkv(kBgOpen, 10000, 0), BgDir::ToServer, buf, sizeof buf, &n);
         check("open-fd-anexado-recusado", bg_decode(buf, n, 1, BgDir::ToServer, &out) == BgDecodeError::BadFds);
         {
@@ -181,7 +183,8 @@ int main() {
         check("encode-open-com-codigo", !bg_encode(mk(kBgOpen, 0, 1), BgDir::ToServer, buf, sizeof buf, &len));
         check("encode-open-direcao-errada", !bg_encode(mkv(kBgOpen, 10000, 0), BgDir::ToClient, buf, sizeof buf, &len));
         check("encode-open-result-com-kind", !bg_encode(mk(kBgOpenResult, 1, 0), BgDir::ToClient, buf, sizeof buf, &len));
-        check("encode-open-result-codigo-4", !bg_encode(mkv(kBgOpenResult, 10000, 4), BgDir::ToClient, buf, sizeof buf, &len));
+        check("encode-open-result-codigo-4-vale", bg_encode(mkv(kBgOpenResult, 10000, 4), BgDir::ToClient, buf, sizeof buf, &len));
+        check("encode-open-result-codigo-5", !bg_encode(mkv(kBgOpenResult, 10000, 5), BgDir::ToClient, buf, sizeof buf, &len));
         check("encode-open-result-direcao-errada", !bg_encode(mkv(kBgOpenResult, 10000, 0), BgDir::ToServer, buf, sizeof buf, &len));
         {
             BgMsg b = mk(kBgBegin, 0, 0);

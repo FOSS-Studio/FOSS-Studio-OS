@@ -1,0 +1,413 @@
+// SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
+#include "core.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <string>
+#include <vector>
+
+static int failures = 0;
+static void check(const char* name, bool cond) {
+    if (cond) printf("ok %s\n", name);
+    else { printf("FALHOU %s\n", name); failures++; }
+}
+
+struct Ev {
+    enum K { ToClient, Drop, ToSpawnd, Fg, Log } k;
+    ConnId c;
+    BgMsg b;
+    SpMsg s;
+    PlanOut p;
+    std::string text;
+};
+
+struct Env : CoreEnv {
+    std::vector<Ev> ev;
+    bool installed[20000];
+    uint8_t declared[20000];
+    bool spawnd_up = true;
+    Env() {
+        memset(installed, 0, sizeof installed);
+        memset(declared, 0, sizeof declared);
+    }
+    bool app_lookup(uint32_t uid, AppMeta* out) override {
+        if (uid >= 20000 || !installed[uid]) return false;
+        out->bg_declared = declared[uid];
+        return true;
+    }
+    void send_client(ConnId c, const BgMsg& m) override { Ev e{}; e.k = Ev::ToClient; e.c = c; e.b = m; ev.push_back(e); }
+    void drop_client(ConnId c) override { Ev e{}; e.k = Ev::Drop; e.c = c; ev.push_back(e); }
+    bool send_spawnd(const SpMsg& m) override {
+        if (!spawnd_up) return false;
+        Ev e{}; e.k = Ev::ToSpawnd; e.s = m; ev.push_back(e);
+        return true;
+    }
+    void fg_commands(const PlanOut& p) override { Ev e{}; e.k = Ev::Fg; e.p = p; ev.push_back(e); }
+    void log(const char* l) override { Ev e{}; e.k = Ev::Log; e.text = l; ev.push_back(e); }
+
+    size_t count(Ev::K k) const {
+        size_t n = 0;
+        for (auto& e : ev) n += e.k == k;
+        return n;
+    }
+    // Ultimo OPEN_RESULT enviado a c, ou nullptr
+    const Ev* open_result(ConnId c) const {
+        for (size_t i = ev.size(); i-- > 0;)
+            if (ev[i].k == Ev::ToClient && ev[i].c == c && ev[i].b.type == kBgOpenResult) return &ev[i];
+        return nullptr;
+    }
+    // Ultimo BG_RESULT enviado a c: code, ou 0xFFFF se nao houve
+    uint32_t bg_code(ConnId c) const {
+        for (size_t i = ev.size(); i-- > 0;)
+            if (ev[i].k == Ev::ToClient && ev[i].c == c && ev[i].b.type == kBgResult) return ev[i].b.code;
+        return 0xFFFF;
+    }
+    size_t drops_of(ConnId c) const {
+        size_t n = 0;
+        for (auto& e : ev) n += e.k == Ev::Drop && e.c == c;
+        return n;
+    }
+    size_t spawn_msgs(uint32_t type, uint32_t uid) const {
+        size_t n = 0;
+        for (auto& e : ev) n += e.k == Ev::ToSpawnd && e.s.type == type && e.s.uid == uid;
+        return n;
+    }
+    bool logged(const char* part) const {
+        for (auto& e : ev)
+            if (e.k == Ev::Log && e.text.find(part) != std::string::npos) return true;
+        return false;
+    }
+};
+
+static BgMsg open_msg(uint32_t uid) { BgMsg m{}; m.type = kBgOpen; m.uid = uid; return m; }
+static BgMsg begin_msg(uint32_t kind) { BgMsg m{}; m.type = kBgBegin; m.kind = kind; return m; }
+static BgMsg end_msg(uint32_t kind) { BgMsg m{}; m.type = kBgEnd; m.kind = kind; return m; }
+static SpMsg spawn_ok(uint32_t uid, uint32_t code = kSpOk) { SpMsg m{}; m.type = kSpResult; m.uid = uid; m.code = code; return m; }
+static SpMsg exited_msg(uint32_t uid) { SpMsg m{}; m.type = kSpExited; m.uid = uid; m.how = kSpExit; m.value = 0; return m; }
+
+constexpr uint32_t SYS = 0;      // root
+constexpr uint32_t LAUNCHER = 10001;
+constexpr uint32_t A = 10010, B = 10011;
+
+int main() {
+    {  // OPEN de app parado: pede o SPAWN, responde quando o resultado chega
+        Env env;
+        env.installed[A] = true;
+        AppsCore core(env);
+        core.client_message(7, SYS, open_msg(A));
+        check("open-pede-spawn", env.spawn_msgs(kSpSpawn, A) == 1 && core.state_of(A) == AppState::Starting);
+        check("open-sem-resposta-ainda", env.open_result(7) == nullptr && core.fg_uid() == 0);
+        core.spawnd_message(spawn_ok(A));
+        const Ev* r = env.open_result(7);
+        check("open-resposta-0", r && r->b.code == kOpenOk && r->b.uid == A);
+        check("open-app-roda-e-vai-ao-primeiro-plano", core.state_of(A) == AppState::Running && core.fg_uid() == A);
+        check("open-set-state-primeiro-plano", env.spawn_msgs(kSpSetState, A) == 1);
+    }
+    {  // spawnd recusa
+        for (uint32_t code : {kSpBadUid, kSpNotInstalled, kSpFailed}) {
+            Env env;
+            env.installed[A] = true;
+            AppsCore core(env);
+            core.client_message(7, SYS, open_msg(A));
+            core.spawnd_message(spawn_ok(A, code));
+            const Ev* r = env.open_result(7);
+            check("spawn-recusado-responde-4", r && r->b.code == kOpenFailed);
+            check("spawn-recusado-limpa", core.state_of(A) == AppState::None && core.fg_uid() == 0 && core.app_count() == 0);
+        }
+    }
+    {  // regras do OPEN vindas de open.h
+        Env env;
+        env.installed[A] = true;
+        AppsCore core(env);
+        core.client_message(1, SYS, open_msg(5));
+        check("uid-fora-da-faixa-2", env.open_result(1) && env.open_result(1)->b.code == kOpenBadUid);
+        core.client_message(2, SYS, open_msg(B));
+        check("nao-instalado-3", env.open_result(2) && env.open_result(2)->b.code == kOpenNotInstalled);
+        core.client_message(3, LAUNCHER, open_msg(A));
+        check("app-comum-nega-1", env.open_result(3) && env.open_result(3)->b.code == kOpenDenied && env.spawn_msgs(kSpSpawn, A) == 0);
+        check("negado-nao-derruba", env.count(Ev::Drop) == 0);
+        core.set_home_uid(LAUNCHER);
+        core.client_message(4, LAUNCHER, open_msg(A));
+        check("launcher-pode", env.spawn_msgs(kSpSpawn, A) == 1);
+        core.client_message(5, 30000, open_msg(A));
+        check("uid-fora-de-qualquer-faixa-derruba", env.count(Ev::Drop) == 1);
+        core.client_message(6, SYS, begin_msg(0));
+        core.client_message(8, SYS, BgMsg{kBgResult, 0, 0, 0});
+        check("bg-de-sistema-e-tipo-errado-derrubam", env.count(Ev::Drop) == 3);
+    }
+    {  // sem spawnd
+        Env env;
+        env.installed[A] = true;
+        env.spawnd_up = false;
+        AppsCore core(env);
+        core.client_message(7, SYS, open_msg(A));
+        check("sem-spawnd-responde-4", env.open_result(7) && env.open_result(7)->b.code == kOpenFailed && core.app_count() == 0);
+    }
+    {  // app rodando: troca na hora, BACKGROUND/FOREGROUND e SET_STATE
+        Env env;
+        env.installed[A] = env.installed[B] = true;
+        AppsCore core(env);
+        core.client_message(1, SYS, open_msg(A));
+        core.spawnd_message(spawn_ok(A));
+        core.window_new(100, A);  // do app da vez: FOREGROUND
+        core.client_message(2, SYS, open_msg(B));
+        core.spawnd_message(spawn_ok(B));
+        check("b-vai-ao-primeiro-plano", core.fg_uid() == B && env.open_result(2)->b.code == kOpenOk);
+        bool bg_for_100 = false;
+        for (auto& e : env.ev)
+            if (e.k == Ev::Fg)
+                for (uint32_t i = 0; i < e.p.n; i++) bg_for_100 = bg_for_100 || (e.p.cmd[i].op == kPlanBackground && e.p.cmd[i].win == 100);
+        check("janela-do-antigo-vai-para-segundo-plano", bg_for_100);
+        check("set-state-antigo-segundo-plano", env.spawn_msgs(kSpSetState, A) == 2 /* fg e depois bg */);
+        const size_t before = env.ev.size();
+        core.client_message(3, SYS, open_msg(A));  // A ja roda: troca na hora
+        check("volta-para-a-na-hora", core.fg_uid() == A && env.open_result(3) && env.open_result(3)->b.code == kOpenOk && env.ev.size() > before);
+        core.client_message(4, SYS, open_msg(A));
+        check("open-do-que-ja-esta-na-frente", core.fg_uid() == A && env.open_result(4)->b.code == kOpenOk);
+    }
+    {  // o ultimo OPEN vence
+        Env env;
+        env.installed[A] = env.installed[B] = true;
+        AppsCore core(env);
+        core.client_message(1, SYS, open_msg(A));
+        core.client_message(2, SYS, open_msg(B));
+        core.spawnd_message(spawn_ok(A));
+        check("a-pronto-mas-b-foi-pedido-depois", core.fg_uid() == 0 && core.state_of(A) == AppState::Running);
+        check("a-responde-0-sem-ir-para-a-frente", env.open_result(1) && env.open_result(1)->b.code == kOpenOk);
+        core.spawnd_message(spawn_ok(B));
+        check("b-vai-para-a-frente", core.fg_uid() == B);
+    }
+    {  // OPEN de app que ja roda cancela o pedido anterior ainda em criacao
+        Env env;
+        constexpr uint32_t C = 10012;
+        env.installed[A] = env.installed[B] = env.installed[C] = true;
+        AppsCore core(env);
+        core.client_message(1, SYS, open_msg(B));
+        core.spawnd_message(spawn_ok(B));
+        core.client_message(2, SYS, open_msg(C));
+        core.spawnd_message(spawn_ok(C));  // fg = C, B rodando
+        core.client_message(3, SYS, open_msg(A));  // A em criacao
+        core.client_message(4, SYS, open_msg(B));  // B ja roda: vai para a frente agora
+        check("b-na-frente", core.fg_uid() == B);
+        core.spawnd_message(spawn_ok(A));
+        check("a-pronto-depois-nao-toma-a-frente", core.fg_uid() == B && core.state_of(A) == AppState::Running &&
+                                                       env.open_result(3)->b.code == kOpenOk);
+    }
+    {  // SPAWN_RESULT fora de hora nao muda nada
+        Env env;
+        env.installed[A] = true;
+        AppsCore core(env);
+        core.client_message(1, SYS, open_msg(A));
+        core.spawnd_message(spawn_ok(A));
+        const size_t before = env.ev.size();
+        core.spawnd_message(spawn_ok(A, kSpFailed));
+        check("resultado-de-app-que-roda-ignorado", core.state_of(A) == AppState::Running && core.fg_uid() == A);
+        check("resultado-fora-de-hora-registrado", env.logged("nao esta sendo criado") && env.ev.size() == before + 1);
+    }
+    {  // dois OPEN do mesmo app: um SPAWN, duas respostas
+        Env env;
+        env.installed[A] = true;
+        AppsCore core(env);
+        core.client_message(1, SYS, open_msg(A));
+        core.client_message(2, SYS, open_msg(A));
+        check("um-spawn-so", env.spawn_msgs(kSpSpawn, A) == 1);
+        core.spawnd_message(spawn_ok(A));
+        check("duas-respostas", env.open_result(1) && env.open_result(2) && env.open_result(1)->b.code == kOpenOk);
+        // cliente que some antes do resultado: nao recebe nada
+        Env env2;
+        env2.installed[A] = true;
+        AppsCore c2(env2);
+        c2.client_message(1, SYS, open_msg(A));
+        c2.client_message(2, SYS, open_msg(A));
+        c2.client_gone(1);
+        c2.spawnd_message(spawn_ok(A));
+        check("cliente-que-saiu-nao-recebe", env2.open_result(1) == nullptr && env2.open_result(2) != nullptr);
+        // fila cheia
+        Env env3;
+        env3.installed[A] = true;
+        AppsCore c3(env3);
+        for (ConnId c = 1; c <= kCoreWaiters + 1; c++) c3.client_message(c, SYS, open_msg(A));
+        check("fila-cheia-responde-4", env3.open_result(kCoreWaiters + 1) && env3.open_result(kCoreWaiters + 1)->b.code == kOpenFailed);
+        c3.spawnd_message(spawn_ok(A));
+        check("fila-cheia-os-outros-recebem-0", env3.open_result(1)->b.code == kOpenOk && env3.open_result(kCoreWaiters)->b.code == kOpenOk);
+    }
+    {  // resultado do spawnd que ninguem esperava
+        Env env;
+        AppsCore core(env);
+        core.spawnd_message(spawn_ok(A));
+        check("resultado-sem-pedido-so-registra", core.app_count() == 0 && env.logged("nao esta sendo criado"));
+        core.spawnd_message(exited_msg(A));
+        check("exited-de-desconhecido-ignorado", core.app_count() == 0);
+        SpMsg weird{};
+        weird.type = 999;
+        core.spawnd_message(weird);
+        check("tipo-estranho-ignorado", core.app_count() == 0);
+    }
+    {  // SPAWN_RESULT 4: o app ja existia
+        Env env;
+        env.installed[A] = true;
+        AppsCore core(env);
+        core.client_message(1, SYS, open_msg(A));
+        core.spawnd_message(spawn_ok(A, kSpRunning));
+        check("codigo-4-conta-como-rodando", core.state_of(A) == AppState::Running && env.open_result(1)->b.code == kOpenOk && core.fg_uid() == A);
+    }
+    {  // EXITED
+        Env env;
+        env.installed[A] = env.installed[B] = true;
+        AppsCore core(env);
+        core.client_message(1, SYS, open_msg(A));
+        core.spawnd_message(spawn_ok(A));
+        core.spawnd_message(exited_msg(A));
+        check("exited-tira-o-app", core.state_of(A) == AppState::None && core.app_count() == 0);
+        // abrir de novo: o uid continua sendo o da vez, mas o processo e novo: SET_STATE de novo
+        const size_t states = env.spawn_msgs(kSpSetState, A);
+        core.client_message(2, SYS, open_msg(A));
+        core.spawnd_message(spawn_ok(A));
+        check("reabrir-cria-de-novo", env.spawn_msgs(kSpSpawn, A) == 2 && core.state_of(A) == AppState::Running);
+        check("processo-novo-recebe-estado", env.spawn_msgs(kSpSetState, A) == states + 1);
+        // morreu enquanto esperava
+        Env e2;
+        e2.installed[B] = true;
+        AppsCore c2(e2);
+        c2.client_message(5, SYS, open_msg(B));
+        c2.spawnd_message(exited_msg(B));
+        check("morreu-criando-responde-4", e2.open_result(5) && e2.open_result(5)->b.code == kOpenFailed && c2.app_count() == 0);
+    }
+    {  // spawnd cai: quem esperava recebe 4; app rodando continua
+        Env env;
+        env.installed[A] = env.installed[B] = true;
+        AppsCore core(env);
+        core.client_message(1, SYS, open_msg(A));
+        core.spawnd_message(spawn_ok(A));
+        core.client_message(2, SYS, open_msg(B));
+        core.spawnd_lost();
+        check("spawnd-caiu-quem-esperava-recebe-4", env.open_result(2)->b.code == kOpenFailed && core.state_of(B) == AppState::None);
+        check("spawnd-caiu-app-rodando-fica", core.state_of(A) == AppState::Running && core.fg_uid() == A);
+        core.spawnd_connected();
+        core.client_message(3, SYS, open_msg(B));
+        check("depois-de-reconectar-funciona", env.spawn_msgs(kSpSpawn, B) == 2);
+    }
+    {  // tabela cheia
+        Env env;
+        AppsCore core(env);
+        for (uint32_t i = 0; i < kCoreMaxApps; i++) env.installed[10000 + i] = true;
+        env.installed[10000 + kCoreMaxApps] = true;
+        for (uint32_t i = 0; i < kCoreMaxApps; i++) core.client_message(i + 1, SYS, open_msg(10000 + i));
+        check("tabela-cheia-ok", core.app_count() == kCoreMaxApps);
+        core.client_message(999, SYS, open_msg(10000 + kCoreMaxApps));
+        check("tabela-cheia-responde-4", env.open_result(999) && env.open_result(999)->b.code == kOpenFailed && core.app_count() == kCoreMaxApps);
+    }
+    {  // trabalho em segundo plano
+        Env env;
+        env.installed[A] = env.installed[B] = true;
+        env.declared[A] = 1u << kBgAudio;
+        env.declared[B] = 1u << kBgAudio;
+        AppsCore core(env);
+        core.client_message(1, SYS, open_msg(A));
+        core.spawnd_message(spawn_ok(A));
+        core.client_message(10, A, begin_msg(kBgAudio));
+        check("bg-begin-no-primeiro-plano", env.bg_code(10) == kBgOk);
+        core.client_message(10, A, begin_msg(kBgTransfer));
+        check("bg-tipo-nao-declarado-1", env.bg_code(10) == kBgNotDeclared);
+        core.client_message(10, A, begin_msg(7));
+        check("bg-tipo-desconhecido-3", env.bg_code(10) == kBgUnknownKind);
+        core.client_message(2, SYS, open_msg(B));
+        core.spawnd_message(spawn_ok(B));  // A vai para segundo plano, com audio ativo
+        core.client_message(10, A, begin_msg(kBgAudio));
+        check("bg-ja-ativo-continua-0", env.bg_code(10) == kBgOk);
+        core.client_message(10, A, end_msg(kBgAudio));
+        core.client_message(10, A, begin_msg(kBgAudio));
+        check("bg-em-cache-sem-trabalho-2", env.bg_code(10) == kBgNotAllowed);
+        const size_t drops = env.count(Ev::Drop);
+        core.client_message(10, A, BgMsg{kBgOpenResult, 0, 0, 0});
+        check("bg-mensagem-de-tipo-errado-derruba", env.count(Ev::Drop) == drops + 1);
+    }
+    {  // app que o appsd nao criou (appsd reiniciado): adotado ao falar
+        Env env;
+        env.installed[A] = true;
+        env.declared[A] = 1u << kBgAudio;
+        AppsCore core(env);
+        core.client_message(10, A, begin_msg(kBgAudio));
+        check("adotado-roda", core.state_of(A) == AppState::Running && core.app_count() == 1);
+        check("adotado-em-segundo-plano-sem-trabalho-2", env.bg_code(10) == kBgNotAllowed);
+        Env e2;  // nao instalado: declared 0, tipo nao declarado
+        AppsCore c2(e2);
+        c2.client_message(10, B, begin_msg(kBgAudio));
+        check("adotado-nao-instalado-1", e2.bg_code(10) == kBgNotDeclared);
+    }
+    {  // trabalho ativo some quando o app morre
+        Env env;
+        env.installed[A] = true;
+        env.declared[A] = 1u << kBgAudio;
+        AppsCore core(env);
+        core.client_message(1, SYS, open_msg(A));
+        core.spawnd_message(spawn_ok(A));
+        core.client_message(10, A, begin_msg(kBgAudio));
+        core.spawnd_message(exited_msg(A));
+        core.client_message(10, A, begin_msg(kBgAudio));  // adotado de novo, estado limpo
+        check("estado-bg-limpo-apos-exited", env.bg_code(10) == kBgOk && core.state_of(A) == AppState::Running);
+    }
+    {  // janelas
+        Env env;
+        env.installed[A] = env.installed[B] = true;
+        AppsCore core(env);
+        core.window_new(1, 5);  // uid de sistema: nada
+        check("janela-de-sistema-sem-comando", env.count(Ev::Fg) == 0);
+        core.client_message(1, SYS, open_msg(A));
+        core.spawnd_message(spawn_ok(A));
+        core.window_new(2, A);
+        check("janela-nova-do-app-da-vez-foreground", env.count(Ev::Fg) == 1);
+        core.window_new(3, B);
+        check("janela-de-outro-app-sem-comando", env.count(Ev::Fg) == 1);
+        core.window_gone(2);
+        core.window_gone(999);
+        for (uint32_t w = 10; w < 18; w++) core.window_new(w, B);
+        core.window_new(18, B);  // a nona do uid B (com a 3): recusada
+        check("janela-demais-recusada-no-log", env.logged("WINDOW_NEW recusado"));
+    }
+    {  // fuzz: toda resposta sai uma vez so; ninguem fica esperando para sempre
+        uint32_t seed = 12345;
+        auto rnd = [&](uint32_t n) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % n; };
+        for (int round = 0; round < 300; round++) {
+            Env env;
+            for (uint32_t u = 10000; u < 10006; u++) { env.installed[u] = true; env.declared[u] = 3; }
+            AppsCore core(env);
+            std::vector<ConnId> asked;  // conexoes com OPEN aceito esperando (por conta propria)
+            ConnId next = 1;
+            std::vector<ConnId> gone;
+            for (int step = 0; step < 60; step++) {
+                const uint32_t uid = 10000 + rnd(6);
+                switch (rnd(9)) {
+                case 0: case 1: { const ConnId c = next++; asked.push_back(c); core.client_message(c, SYS, open_msg(uid)); break; }
+                case 2: core.spawnd_message(spawn_ok(uid, rnd(3) == 0 ? kSpFailed : kSpOk)); break;
+                case 3: core.spawnd_message(exited_msg(uid)); break;
+                case 4: core.client_message(next++, uid, begin_msg(rnd(3))); break;
+                case 5: core.client_message(next++, uid, end_msg(rnd(3))); break;
+                case 6: if (!asked.empty()) { const ConnId c = asked[rnd(uint32_t(asked.size()))]; gone.push_back(c); core.client_gone(c); } break;
+                case 7: core.window_new(1 + rnd(40), uid); break;
+                case 8: if (rnd(10) == 0) core.spawnd_lost(); else core.window_gone(1 + rnd(40)); break;
+                }
+                if (core.app_count() > kCoreMaxApps) { check("fuzz-tabela-estourou", false); return 1; }
+            }
+            core.spawnd_lost();  // fecha os pendentes
+            bool pending_left = false;
+            for (uint32_t u = 10000; u < 10006; u++) pending_left = pending_left || core.state_of(u) == AppState::Starting;
+            bool every_answered_once = true;
+            for (ConnId c : asked) {
+                size_t answers = 0;
+                for (auto& e : env.ev) answers += e.k == Ev::ToClient && e.c == c && e.b.type == kBgOpenResult;
+                bool left = false;
+                for (ConnId g : gone) left = left || g == c;
+                if (answers > 1 || (answers == 0 && !left)) every_answered_once = false;
+            }
+            if (pending_left || !every_answered_once) {
+                check("fuzz-resposta-exatamente-uma", false);
+                return 1;
+            }
+        }
+        check("fuzz-resposta-exatamente-uma", true);
+    }
+    printf(failures ? "%d FALHOU\n" : "0 FALHOU\n", failures);
+    return failures ? 1 : 0;
+}

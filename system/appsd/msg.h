@@ -36,8 +36,9 @@ enum OpenCode : uint32_t {
     kOpenDenied = 1,        // quem pede nao e o launcher nem uid de sistema
     kOpenBadUid = 2,        // fora de 10000 a 19999
     kOpenNotInstalled = 3,  // uid de app sem app instalado
+    kOpenFailed = 4,        // aceito, mas o processo do app nao foi criado [P]
 };
-constexpr uint32_t kOpenCodeMax = kOpenNotInstalled;
+constexpr uint32_t kOpenCodeMax = kOpenFailed;
 
 enum class BgDir : uint8_t { ToServer, ToClient };  // ToServer = app -> appsd
 

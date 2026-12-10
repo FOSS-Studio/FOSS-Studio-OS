@@ -21,6 +21,24 @@ Fatia 2, parte 1, feita em 02/12 [F]: mensagens `OPEN` e `OPEN_RESULT` em
 `msg.*` e a regra de quem pode abrir em `open.h`/`open.cpp` (decisão pura:
 `open_decide` e `open_handle`), com `tests/test_open.cpp`.
 
+Fatia 4, parte 1, feita em 10/12 [F]: `core.h`/`core.cpp` (`AppsCore`), o miolo do
+programa `appsd`, sem socket, sem relógio e sem alocação. Tudo que toca o mundo (registro,
+mensagens, `spawnd`, aviso ao DDS, log) fica atrás de `CoreEnv`; os testes usam um
+ambiente falso. Faz: `OPEN` (regras de `open.*`, `SPAWN` ao `spawnd`, troca de primeiro
+plano com `BACKGROUND`/`FOREGROUND` e `SET_STATE`), `BG_BEGIN`/`BG_END` (regras de
+`bg.*`), `SPAWN_RESULT`, `EXITED`, queda e volta do `spawnd`, cliente que some,
+`WINDOW_NEW`/`WINDOW_GONE`. Decisões [P]: o app que fala com o `appsd` sem ter sido criado
+por ele (por exemplo depois de o `appsd` reiniciar) é **adotado** como rodando, com os tipos
+de segundo plano vindos do manifesto; app de uid de sistema que manda `BG_BEGIN` e qualquer
+mensagem do tipo errado derrubam só a conexão; processo novo sempre recebe `SET_STATE`
+(mesmo se o uid já era o do primeiro plano). Quem é o launcher (`set_home_uid`) ainda não
+tem fonte: sem ele só uid de sistema abre apps [?]. Quando o `spawnd` cai, quem esperava
+a criação recebe 4 e os apps que rodam continuam na tabela. 220 `ok` na suíte do
+`appsd` (inclui um teste que embaralha operações e confere que cada `OPEN` recebe
+exatamente uma resposta), gcc, clang, UBSan e ASan; 19 mutações no miolo, 17 mortas, as
+duas que sobram são equivalentes. Falta: o servidor com socket, o cliente do `spawnd`,
+o `main`, o cliente do `dds-ctl` (hoje o aviso ao DDS seria só log) e o `appctl`.
+
 Fatia 1 do `spawnd`, feita em 03/12 [F]: biblioteca sem socket em
 `system/spawnd/`. `msg.*` (as cinco mensagens, decodificador e codificador),
 `appspawn.*` (`spawn_decide`, `spawn_handle`, `kill_handle`, `state_handle`,
@@ -363,8 +381,21 @@ O app que não declarou tipo nunca entra na classe 2.
   caminho do sistema, que ainda não foi desenhado.
 - **O app de destino é identificado pelo uid** (10000 a 19999) [D].
 - Códigos de `OPEN_RESULT`: 0 aceito; 1 negado (quem pede não pode); 2 uid fora de
-  10000 a 19999; 3 uid sem app instalado. Ordem das checagens: direito, faixa,
+  10000 a 19999; 3 uid sem app instalado; **4 aceito mas o processo não foi criado
+  [P, 10/12]** (o `spawnd` recusou, caiu, o app morreu enquanto era criado, ou a tabela
+  de apps ou a fila de pedidos encheu). Ordem das checagens: direito, faixa,
   instalado (quem não pode não descobre quais apps existem) [P].
+- **Quando o `OPEN_RESULT` sai [P, 10/12]:** só quando o resultado é conhecido. App já
+  rodando: na hora (e o primeiro plano muda na hora). App parado: o `appsd` pede o
+  `SPAWN` e responde quando chega o `SPAWN_RESULT` (0 ou 4 do `spawnd`, que quer dizer
+  que o processo existe, viram 0; os outros viram 4 para o cliente). O primeiro plano só
+  muda com o app rodando e só se ele ainda for o **último app pedido**: um `OPEN` de
+  outro app, ou de um que já roda, cancela a vez do que ainda estava sendo criado. Vários
+  `OPEN` do mesmo app em criação geram um só `SPAWN` (até 8 esperando); cliente que
+  some antes do resultado não recebe nada. Android: o pedido de "abrir" vai ao
+  `ActivityManager`, que pede o processo ao Zygote [F,
+  https://source.android.com/docs/core/runtime/zygote]; como ele responde quando o
+  processo falha não foi conferido [?].
 - Padrões [P]: `OPEN` do app que já está em primeiro plano responde 0 e não muda
   nada; pedido negado responde 1 e não derruba a conexão; mensagem que não é
   `OPEN` derruba só aquela conexão. O decodificador aceita qualquer uid e deixa a
