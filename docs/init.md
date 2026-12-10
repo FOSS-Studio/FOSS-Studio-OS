@@ -135,6 +135,13 @@ comandos foram provados aqui com `g++ -static` nativo; o cross-compilador aarch6
 Debian do Root prova [?]. `ramdisk/init` continua sendo o binário antigo até o Root
 recompilar.
 
+`tools/rootfs-noroot.sh` (o rootfs sem root, usado no Termux/proot) também instala
+`output/spawnd-build/spawnd` em `/system/spawnd/spawnd`; sem o binário avisa e o init
+pula o `spawnd`.
+
+Provar no QEMU: `tools/build.sh` (Init, Spawnd, ramdisk), `tools/rootfs-noroot.sh`,
+`tools/run-cli.sh`. No console aparecem as linhas `init: ...` (também em `dmesg`).
+
 ## Testes
 
 `make test` em `system/init` (também compila o `init`): `test_services`, `test_cgtree`,
