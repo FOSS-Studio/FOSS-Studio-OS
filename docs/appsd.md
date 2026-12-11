@@ -36,8 +36,23 @@ tem fonte: sem ele só uid de sistema abre apps [?]. Quando o `spawnd` cai, quem
 a criação recebe 4 e os apps que rodam continuam na tabela. 220 `ok` na suíte do
 `appsd` (inclui um teste que embaralha operações e confere que cada `OPEN` recebe
 exatamente uma resposta), gcc, clang, UBSan e ASan; 19 mutações no miolo, 17 mortas, as
-duas que sobram são equivalentes. Falta: o servidor com socket, o cliente do `spawnd`,
-o `main`, o cliente do `dds-ctl` (hoje o aviso ao DDS seria só log) e o `appctl`.
+duas que sobram são equivalentes.
+
+Fatia 4, parte 2, feita em 11/12 [F]: o programa `appsd <root> <socket> <spawnd_socket>`.
+`appreg.*` (uid → instalado? e tipos de segundo plano do manifesto, com o mesmo leitor do
+`spawnd`), `spawnclient.*` (conexão SEQPACKET não bloqueante com o `spawnd`; sem fila de
+saída: se o envio falha ou chega lixo, a conexão fecha), `appserver.*` (socket dos apps em
+modo 0666, uid de quem fala pelo `SO_PEERCRED`, até 48 clientes, cada conexão com um
+`ConnId` que nunca se repete, para uma resposta nunca ir para outro cliente que herdou a
+vaga; mensagem inválida ou com descritor anexado derruba só aquela conexão) e `daemon.*`
+(laço com epoll; sem `spawnd` ele sobe do mesmo jeito, `OPEN` de app parado responde 4 e
+ele reconecta a cada 1 s; `SIGTERM` sai limpo e apaga o socket). O aviso ao DDS ainda só
+vai para o log (`appsd: dds FOREGROUND janela N`). Testes: 352 `ok` (gcc, clang, UBSan e
+ASan, sem root, repetidos 20 vezes e sob carga), incluindo um teste de ponta a ponta com
+`spawnd` de mentira e o binário inteiro. 30 mutações, 25 mortas; as 5 que sobram são
+equivalentes (EOF detectado por dois caminhos, truncamento já coberto pelo tamanho,
+`check_spawnd` imediato ou no fim do laço). Falta: o `appctl`, entrar no `build.sh`, no
+rootfs e no `etc/services`, o cliente do `dds-ctl` e a prova no QEMU.
 
 Fatia 1 do `spawnd`, feita em 03/12 [F]: biblioteca sem socket em
 `system/spawnd/`. `msg.*` (as cinco mensagens, decodificador e codificador),

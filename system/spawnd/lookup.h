@@ -11,6 +11,7 @@ constexpr size_t kLookupMaxEntries = 40000;  // registros olhados por pedido; pa
 struct AppInfo {
     char id[kLaunchIdMax + 1];
     char executable[kLaunchExecMax + 1];
+    uint16_t permissions;  // bits de Permission do manifesto (sdk/app/lib/manifest.h); o appsd le os de segundo plano
 };
 
 enum class LookupError : uint8_t {

@@ -36,6 +36,7 @@ LookupError read_info(const char* root, const char* id, AppInfo* out) {
     memset(out, 0, sizeof *out);
     memcpy(out->id, m.id, strlen(m.id));
     memcpy(out->executable, m.executable, strlen(m.executable));
+    out->permissions = m.permissions;
     return LookupError::Ok;
 }
 
