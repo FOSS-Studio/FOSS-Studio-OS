@@ -100,7 +100,7 @@ Os serviços de hoje:
 | Serviço | uid | Programa | Observação |
 |---|---|---|---|
 | `dds` | 1000 | `/system/server/dds` (C, antigo) | `dev=/dev/fb0`. **Risco [?]:** antes rodava como root; se a tela não subir no boot, trocar a linha por `dds root -- /system/server/dds` |
-| `appsd` | 1002 | `/system/appsd/appsd` | o programa ainda não existe: pulado |
+| `appsd` | 1002 | `/system/appsd/appsd / /dev/socket/appsd /dev/socket/spawnd` | raiz do registro, socket dos apps, socket do `spawnd`. Sobe sem o `spawnd` e reconecta sozinho |
 | `spawnd` | 1010 | `/system/spawnd/spawnd / /sys/fs/cgroup/fso /dev/socket/spawnd` | `caps=setuid,setgid`, `nofile=32768`, `delegate=fso`. O caminho do socket é [P] |
 | `shell` | root | `/bin/sh` em `/dev/ttyAMA0` | console; antes o PID 1 virava o shell, o que impede supervisionar |
 

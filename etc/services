@@ -7,8 +7,9 @@
 # dispositivo ao uid dele. Se a tela nao subir no boot, trocar por "dds root -- /system/server/dds".
 dds dev=/dev/fb0 -- /system/server/dds
 
-# Gerente dos apps. O programa ainda nao existe: fica pulado ate existir.
-appsd -- /system/appsd/appsd
+# Gerente dos apps. Argumentos: raiz (registro de apps), socket dos apps, socket do spawnd.
+# Sobe sem o spawnd e reconecta sozinho quando ele aparecer.
+appsd -- /system/appsd/appsd / /dev/socket/appsd /dev/socket/spawnd
 
 # Cria os processos dos apps: so setuid e setgid, e mora em fso/spawnd no cgroup
 # (docs/init.md). Argumentos: raiz, base do cgroup, socket.

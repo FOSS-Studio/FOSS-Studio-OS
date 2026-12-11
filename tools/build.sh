@@ -96,6 +96,19 @@ if [ "${BUILD_SPAWND:-true}" = "true" ]; then
 fi
 
 # ══════════════════════════════════════════════════════════════════
+# APPSD E APPCTL
+# ══════════════════════════════════════════════════════════════════
+# Gated behind BUILD_APPSD (default: on). O passo ROOTFS instala o appsd em
+# /system/appsd/appsd (etc/services) e o appctl em /bin/appctl.
+if [ "${BUILD_APPSD:-true}" = "true" ]; then
+    step "Appsd"
+    info "Compiling appsd and appctl (system/appsd)..."
+    make -C $OS_DIR/system/appsd $OUTPUT/appsd-build/appsd $OUTPUT/appsd-build/appctl BUILD=$OUTPUT/appsd-build \
+        CXX="aarch64-linux-gnu-g++ -static -s" || err "appsd: compilacao falhou"
+    ok "appsd and appctl compiled"
+fi
+
+# ══════════════════════════════════════════════════════════════════
 # DDS SERVER
 # ══════════════════════════════════════════════════════════════════
 if [ "$BUILD_DDS" = "true" ]; then
@@ -238,6 +251,16 @@ if [ "$BUILD_ROOTFS" = "true" ]; then
     if [ -f "$OUTPUT/spawnd-build/spawnd" ]; then
         info "  installing spawnd..."
         sudo install -D -m 0755 $OUTPUT/spawnd-build/spawnd /tmp/rootfs_mount/system/spawnd/spawnd
+    fi
+
+    # appsd -> /system/appsd/appsd (uid 1002, etc/services) e appctl -> /bin/appctl
+    if [ -f "$OUTPUT/appsd-build/appsd" ]; then
+        info "  installing appsd..."
+        sudo install -D -m 0755 $OUTPUT/appsd-build/appsd /tmp/rootfs_mount/system/appsd/appsd
+    fi
+    if [ -f "$OUTPUT/appsd-build/appctl" ]; then
+        info "  installing appctl..."
+        sudo install -D -m 0755 $OUTPUT/appsd-build/appctl /tmp/rootfs_mount/bin/appctl
     fi
 
     # libcppframework.a → /system/framework/ too, alongside framework.jar -

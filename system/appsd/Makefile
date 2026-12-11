@@ -7,10 +7,10 @@ SDK := ../../sdk/app/lib
 CXXFLAGS := -std=c++17 -O2 -g -fno-exceptions -fno-rtti -Wall -Wextra -Werror -MMD -MP $(SAN) -I. -I$(SDK)
 
 SDK_OBJ := $(BUILD)/sdk_registry.o $(BUILD)/sdk_manifest.o $(BUILD)/sdk_manifest_text.o
-LIB_OBJ := $(BUILD)/msg.o $(BUILD)/bg.o $(BUILD)/open.o $(BUILD)/plan.o $(BUILD)/core.o $(BUILD)/appreg.o $(BUILD)/spawnclient.o $(BUILD)/appserver.o $(BUILD)/daemon.o $(BUILD)/sp_msg.o $(BUILD)/sp_lookup.o $(BUILD)/sp_launch.o $(BUILD)/sp_applimits.o $(SDK_OBJ)
-TESTS := $(BUILD)/test_msg $(BUILD)/test_bg $(BUILD)/test_open $(BUILD)/test_plan $(BUILD)/test_core $(BUILD)/test_appreg $(BUILD)/test_spawnclient $(BUILD)/test_appserver $(BUILD)/test_daemon
+LIB_OBJ := $(BUILD)/msg.o $(BUILD)/bg.o $(BUILD)/open.o $(BUILD)/plan.o $(BUILD)/core.o $(BUILD)/appreg.o $(BUILD)/spawnclient.o $(BUILD)/appserver.o $(BUILD)/daemon.o $(BUILD)/appctl.o $(BUILD)/sp_msg.o $(BUILD)/sp_lookup.o $(BUILD)/sp_launch.o $(BUILD)/sp_applimits.o $(SDK_OBJ)
+TESTS := $(BUILD)/test_msg $(BUILD)/test_bg $(BUILD)/test_open $(BUILD)/test_plan $(BUILD)/test_core $(BUILD)/test_appreg $(BUILD)/test_spawnclient $(BUILD)/test_appserver $(BUILD)/test_daemon $(BUILD)/test_appctl
 
-all: $(LIB_OBJ) $(BUILD)/appsd
+all: $(LIB_OBJ) $(BUILD)/appsd $(BUILD)/appctl
 
 test: $(TESTS)
 > for t in $(TESTS); do ./$$t || exit 1; done
@@ -29,6 +29,11 @@ $(BUILD)/sdk_%.o: $(SDK)/%.cpp
 > $(CXX) $(CXXFLAGS) -c $< -o $@
 
 $(BUILD)/appsd: main.cpp $(LIB_OBJ)
+> mkdir -p $(dir $@)
+> $(CXX) $(CXXFLAGS) $(filter %.cpp %.o,$^) -o $@
+
+# so precisa do formato das mensagens: binario pequeno
+$(BUILD)/appctl: appctl_main.cpp $(BUILD)/appctl.o $(BUILD)/msg.o
 > mkdir -p $(dir $@)
 > $(CXX) $(CXXFLAGS) $(filter %.cpp %.o,$^) -o $@
 

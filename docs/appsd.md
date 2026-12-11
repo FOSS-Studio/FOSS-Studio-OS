@@ -51,8 +51,22 @@ vai para o log (`appsd: dds FOREGROUND janela N`). Testes: 352 `ok` (gcc, clang,
 ASan, sem root, repetidos 20 vezes e sob carga), incluindo um teste de ponta a ponta com
 `spawnd` de mentira e o binário inteiro. 30 mutações, 25 mortas; as 5 que sobram são
 equivalentes (EOF detectado por dois caminhos, truncamento já coberto pelo tamanho,
-`check_spawnd` imediato ou no fim do laço). Falta: o `appctl`, entrar no `build.sh`, no
-rootfs e no `etc/services`, o cliente do `dds-ctl` e a prova no QEMU.
+`check_spawnd` imediato ou no fim do laço). Falta: o cliente do `dds-ctl` e a prova no QEMU.
+
+Fatia 4, parte 3, feita em 11/12 [F]: `appctl` (`appctl.*`, `appctl_main.cpp`), a ferramenta de
+linha de comando: `appctl [-s socket] open <uid>` manda `OPEN` ao `appsd` e espera o
+`OPEN_RESULT` (até 10 s). Saída 0 = aberto; 1 = o `appsd` recusou (a mensagem diz o motivo:
+negado, uid fora da faixa, não instalado, processo não criado); 2 = uso errado; 3 = não
+conectou, conexão caiu, resposta inválida ou demorou. Não tem regra própria: o uid vai como
+está e quem decide é o `appsd` (hoje só uid de sistema abre apps [?]). Entrou no
+`tools/build.sh` (passo Appsd, `BUILD_APPSD`), em `tools/rootfs-noroot.sh`
+(`/system/appsd/appsd` e `/bin/appctl`) e no `etc/services` (argumentos do `appsd`).
+O rootfs também deixa `data`, `data/system` e `packages`/`manifests` legíveis para todos
+**se existirem** (o `appsd` 1002 e o `spawnd` 1010 leem o registro; é só a lista de apps; o
+`pin` não é mexido). 376 `ok` na suíte (gcc, clang, UBSan e ASan, sem root); 15 mutações no
+`appctl`, 14 mortas e 1 equivalente. Falta: a prova no QEMU com um app instalado de verdade
+(precisa de um programa que grave o registro e o manifesto no rootfs), o cliente do
+`dds-ctl` e o Landlock.
 
 Fatia 1 do `spawnd`, feita em 03/12 [F]: biblioteca sem socket em
 `system/spawnd/`. `msg.*` (as cinco mensagens, decodificador e codificador),

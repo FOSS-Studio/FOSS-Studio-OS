@@ -90,7 +90,7 @@ Ver `docs/manifesto.md`, `docs/formato-app.md`. Pontos-chave **[D]**: manifesto 
 1. **Fatia 3b do DDS: feita** (`ctl.*`, `Core::on_vsync`, `timerfd` no `Server`; 6 suítes, também com UBSan e ASan). Mudança de comportamento: FRAME não liga mais o prazo de resposta, só o FOREGROUND. Uids decididos em 30/11 (`etc/uids`, `docs/uids.md`, `uidtab.*`; `appsd` = 1002). Pendente de confirmação do Root, por serem [P]: limite de 16 comandos por transação e prazo só depois do FOREGROUND.
 2. **Fatia 4:** composição (back buffer em RAM, área suja, oclusão, NEON), saída `fbdev`, snapshots reais, fence.
 3. **Adaptar o framework:** `render.c` para BGRA pré-multiplicado (3 pontos: mistura de retângulos, de glifos, carregador de PNG), `DDSClient`/`Window.hpp:54`/`Canvas.hpp`; trocar o `dds.c` antigo e testar no QEMU.
-4. `appsd` e `spawnd` (desenho em `docs/appsd.md`; fatias 1 e 2, bibliotecas de mensagens e regras, feitas em 02/12), `inputd`, `installd` (com `setrlimit` de 16 MiB), `othinstalld`, `userdata.img` com quota, verificador de PIN, launcher e `systemui`.
+4. `appsd` e `spawnd` (desenho em `docs/appsd.md`; bibliotecas de mensagens e regras feitas em 02/12; em 11/12 o `spawnd` e o programa `appsd` com socket, o `appctl` e o `init` que os inicia, ainda sem app instalado de verdade no QEMU), `inputd`, `installd` (com `setrlimit` de 16 MiB), `othinstalld`, `userdata.img` com quota, verificador de PIN, launcher e `systemui`.
 5. Limpezas: tirar `build/*.o` do git, excluir `docs` e `logs` do rootfs, rodar ASan e `RUN_HARDLINK=1` no notebook.
 6. Hardware próprio (Moto G5, Radxa) só depois de launcher decente.
 
