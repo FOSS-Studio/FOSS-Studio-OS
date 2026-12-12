@@ -33,7 +33,7 @@ static int probe() {
     while (f && fgets(line, sizeof line, f)) {
         if (!strncmp(line, "Uid:", 4) || !strncmp(line, "Gid:", 4) || !strncmp(line, "Groups:", 7) || !strncmp(line, "CapInh:", 7) ||
             !strncmp(line, "CapPrm:", 7) || !strncmp(line, "CapEff:", 7) || !strncmp(line, "CapBnd:", 7) || !strncmp(line, "CapAmb:", 7) ||
-            !strncmp(line, "NoNewPrivs:", 11))
+            !strncmp(line, "NoNewPrivs:", 11) || !strncmp(line, "SigBlk:", 7) || !strncmp(line, "SigIgn:", 7))
             fputs(line, stdout);
     }
     if (f) fclose(f);
@@ -148,6 +148,35 @@ int main(int argc, char** argv) {
     };
     std::string out;
 
+    {  // o init bloqueia SIGCHLD e ignora sinais; o servico nasce com a mascara original e nada ignorado
+        auto sig_line = [](const std::string& text, const char* key) {
+            const size_t at = text.find(key);
+            if (at == std::string::npos) return std::string("?");
+            const size_t eol = text.find('\n', at);
+            std::string v = text.substr(at + strlen(key), eol - at - strlen(key));
+            while (!v.empty() && (v[0] == ' ' || v[0] == '\t')) v.erase(0, 1);
+            return v;
+        };
+        const std::string orig = sig_line(slurp("/proc/self/status"), "SigBlk:");
+        sigset_t add, old;
+        sigemptyset(&add);
+        sigaddset(&add, SIGCHLD);
+        sigaddset(&add, SIGUSR2);
+        sigprocmask(SIG_BLOCK, &add, &old);
+        struct sigaction ign, o1, o2;
+        memset(&ign, 0, sizeof ign);
+        ign.sa_handler = SIG_IGN;
+        sigaction(SIGPIPE, &ign, &o1);
+        sigaction(SIGUSR1, &ign, &o2);
+        ServiceSpec s = make("probe", true, 0, 0, 0, probe_exe.c_str(), "--probe");
+        const StartResult r = run_probe(s, StartEnv(), &out);
+        sigaction(SIGPIPE, &o1, nullptr);
+        sigaction(SIGUSR1, &o2, nullptr);
+        sigprocmask(SIG_SETMASK, &old, nullptr);
+        check("sinais-servico-inicia", r.ok);
+        check("sinais-mascara-original-do-pai-sem-os-do-init", sig_line(out, "SigBlk:") == orig);
+        check("sinais-nada-ignorado", sig_line(out, "SigIgn:") == "0000000000000000");
+    }
     {  // servico root, o caminho feliz
         ServiceSpec s = make("probe", true, 0, 0, 0, probe_exe.c_str(), "--probe");
         const StartResult r = run_probe(s, StartEnv(), &out);

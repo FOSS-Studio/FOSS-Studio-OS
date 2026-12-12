@@ -41,11 +41,15 @@ public:
         // Dorme de verdade: os sinais de parada ficam bloqueados e so chegam dentro do
         // epoll_pwait, que os libera de forma atomica (sinal que chega fora da espera fica
         // pendente e a proxima espera volta na hora). Sem timer, exceto o de reconexao.
-        sigset_t blocked, wait_mask;
+        sigset_t blocked, orig, wait_mask;
         sigemptyset(&blocked);
         sigaddset(&blocked, SIGTERM);
         sigaddset(&blocked, SIGINT);
-        sigprocmask(SIG_BLOCK, &blocked, &wait_mask);  // wait_mask: a mascara de antes
+        sigprocmask(SIG_BLOCK, &blocked, &orig);  // orig: a mascara de quem nos iniciou
+        // O que o init deixou bloqueado nao pode valer na espera (ver spawnd/daemon.cpp).
+        wait_mask = orig;
+        sigdelset(&wait_mask, SIGTERM);
+        sigdelset(&wait_mask, SIGINT);
         while (!*stop) {
             int wait = cfg_.poll_ms;
             if (!spawn_.connected()) {
@@ -61,7 +65,7 @@ public:
             }
             check_spawnd();
         }
-        sigprocmask(SIG_SETMASK, &wait_mask, nullptr);
+        sigprocmask(SIG_SETMASK, &orig, nullptr);
         server_.shutdown();
         spawn_.close_fd();
         log("appsd: parou");

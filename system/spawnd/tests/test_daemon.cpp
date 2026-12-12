@@ -363,6 +363,14 @@ int main(int argc, char** argv) {
             memset(&sa, 0, sizeof sa);
             sa.sa_handler = on_term;
             sigaction(SIGTERM, &sa, nullptr);
+            {  // como sob o init: SIGCHLD e os de parada ja chegam bloqueados
+                sigset_t inh;
+                sigemptyset(&inh);
+                sigaddset(&inh, SIGCHLD);
+                sigaddset(&inh, SIGTERM);
+                sigaddset(&inh, SIGINT);
+                sigprocmask(SIG_BLOCK, &inh, nullptr);
+            }
             DaemonConfig c = cfg();
             FakeCg cg2;
             FakeOps ops2;

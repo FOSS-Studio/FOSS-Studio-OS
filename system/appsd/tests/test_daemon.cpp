@@ -143,6 +143,13 @@ static pid_t start_daemon(int log_fd) {
         memset(&sa, 0, sizeof sa);
         sa.sa_handler = on_term;
         sigaction(SIGTERM, &sa, nullptr);
+        {  // como sob o init: os sinais de parada ja chegam bloqueados
+            sigset_t inh;
+            sigemptyset(&inh);
+            sigaddset(&inh, SIGTERM);
+            sigaddset(&inh, SIGINT);
+            sigprocmask(SIG_BLOCK, &inh, nullptr);
+        }
         DaemonConfig cfg;
         cfg.root = g_root.c_str();
         cfg.socket_path = g_sock.c_str();
@@ -339,21 +346,28 @@ static void test_binary(const char* bin) {
     }
     check("binario-sem-args-sai-com-2", wait_exit(p, &code, 3000) && code == 2);
 
-    p = fork();
-    if (p == 0) {
-        const int nul = open("/dev/null", O_WRONLY);
-        dup2(nul, 2);
-        execl(bin, bin, g_root.c_str(), g_sock.c_str(), g_spawnd.c_str(), (char*)nullptr);
-        _exit(127);
+    for (int sig : {SIGTERM, SIGINT}) {
+        p = fork();
+        if (p == 0) {
+            const int nul = open("/dev/null", O_WRONLY);
+            dup2(nul, 2);
+            sigset_t inh;  // como sob o init: os sinais de parada ja chegam bloqueados
+            sigemptyset(&inh);
+            sigaddset(&inh, SIGTERM);
+            sigaddset(&inh, SIGINT);
+            sigprocmask(SIG_BLOCK, &inh, nullptr);
+            execl(bin, bin, g_root.c_str(), g_sock.c_str(), g_spawnd.c_str(), (char*)nullptr);
+            _exit(127);
+        }
+        struct stat st;
+        const int64_t end = now_ms() + 3000;
+        while (stat(g_sock.c_str(), &st) != 0 && now_ms() < end) usleep(5000);
+        check(sig == SIGTERM ? "binario-cria-o-socket-0666" : "binario-sobe-de-novo", stat(g_sock.c_str(), &st) == 0 && S_ISSOCK(st.st_mode) && (st.st_mode & 0777) == 0666);
+        safe_kill(p, sig);
+        check(sig == SIGTERM ? "binario-para-com-sigterm" : "binario-para-com-sigint", wait_exit(p, &code, 3000) && code == 0);
+        check(sig == SIGTERM ? "binario-remove-o-socket" : "binario-remove-o-socket-de-novo", stat(g_sock.c_str(), &st) != 0);
+        if (!wait_exit(p, &code, 1)) safe_kill(p, SIGKILL);
     }
-    struct stat st;
-    const int64_t end = now_ms() + 3000;
-    while (stat(g_sock.c_str(), &st) != 0 && now_ms() < end) usleep(5000);
-    check("binario-cria-o-socket-0666", stat(g_sock.c_str(), &st) == 0 && S_ISSOCK(st.st_mode) && (st.st_mode & 0777) == 0666);
-    safe_kill(p, SIGTERM);
-    check("binario-para-com-sigterm", wait_exit(p, &code, 3000) && code == 0);
-    check("binario-remove-o-socket", stat(g_sock.c_str(), &st) != 0);
-    if (!wait_exit(p, &code, 1)) safe_kill(p, SIGKILL);
 }
 
 int main(int, char** argv) {

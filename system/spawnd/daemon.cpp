@@ -71,7 +71,7 @@ int daemon_run(const DaemonConfig& cfg, CgroupDriver* cg, ChildOps* ops, const v
     // espera fica pendente e a proxima espera volta na hora. Os filhos desfazem isso antes do
     // exec (spawnapp.cpp).
     struct sigaction chld_old;
-    sigset_t blocked, wait_mask;
+    sigset_t blocked, orig, wait_mask;
     sigemptyset(&blocked);
     sigaddset(&blocked, SIGCHLD);
     sigaddset(&blocked, SIGTERM);
@@ -81,12 +81,18 @@ int daemon_run(const DaemonConfig& cfg, CgroupDriver* cg, ChildOps* ops, const v
     chld.sa_handler = on_child;  // so para o epoll_pwait voltar com EINTR
     sigemptyset(&chld.sa_mask);
     sigaction(SIGCHLD, &chld, &chld_old);
-    sigprocmask(SIG_BLOCK, &blocked, &wait_mask);  // wait_mask: a mascara de antes
+    sigprocmask(SIG_BLOCK, &blocked, &orig);  // orig: a mascara de quem nos iniciou
+    // O init bloqueia SIGCHLD para si e os filhos herdam: na espera estes tres precisam estar
+    // liberados, qualquer que seja a mascara herdada, senao o sinal nunca chega.
+    wait_mask = orig;
+    sigdelset(&wait_mask, SIGCHLD);
+    sigdelset(&wait_mask, SIGTERM);
+    sigdelset(&wait_mask, SIGINT);
     while (!*stop) {
         (void)srv.poll(cfg.poll_ms, &wait_mask);
         deliver_exits(be, srv);
     }
-    sigprocmask(SIG_SETMASK, &wait_mask, nullptr);
+    sigprocmask(SIG_SETMASK, &orig, nullptr);
     sigaction(SIGCHLD, &chld_old, nullptr);
 
     // parada: sem app sem dono

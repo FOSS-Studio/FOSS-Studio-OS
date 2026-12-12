@@ -62,6 +62,11 @@ acordavam à toa (o `spawnd` 10 vezes por segundo para olhar se algum app morreu
 9. Laço: recolhe todo filho (`waitpid(-1)`), inicia o que está na hora, dorme até o
    próximo prazo ou até `SIGCHLD` (teto de 1 s).
 
+Ao iniciar um serviço, o filho zera a máscara de sinais e volta a `SIG_DFL` todo sinal que o
+`init` deixou ignorado, antes do exec: o `init` bloqueia `SIGCHLD`, e máscara e "ignorar"
+sobrevivem ao exec, então sem isso o serviço herdaria `SIGCHLD` bloqueado (defeito visto no
+QEMU, ver `docs/appsd.md`).
+
 Cada passo que falha só registra e segue: o PID 1 não pode sair (o kernel entra em pânico).
 `/dev/socket` com 1777 e a dona dos sockets ainda não estão decididos de vez [?]: o
 Landlock deve impedir que apps criem arquivos ali.

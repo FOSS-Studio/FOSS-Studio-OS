@@ -104,7 +104,24 @@ int close_from_three(int keep) {
     return 0;
 }
 
+// O init bloqueia SIGCHLD para si e pode ignorar outros sinais; nada disso pode ir para o
+// servico (a mascara e a disposicao "ignorar" sobrevivem ao exec).
+void reset_signals() {
+    sigset_t none;
+    sigemptyset(&none);
+    sigprocmask(SIG_SETMASK, &none, nullptr);
+    for (int sig = 1; sig < NSIG; sig++) {
+        struct sigaction sa;
+        if (sigaction(sig, nullptr, &sa) == 0 && !(sa.sa_flags & SA_SIGINFO) && sa.sa_handler == SIG_IGN) {
+            memset(&sa, 0, sizeof sa);
+            sa.sa_handler = SIG_DFL;
+            sigaction(sig, &sa, nullptr);
+        }
+    }
+}
+
 [[noreturn]] void child(const ServiceSpec& sp, const StartEnv& env, int rfd) {
+    reset_signals();
     auto fail = [&](StartStep s, int e) { report_and_die(rfd, s, e); };
     int ttyfd = -1;
 

@@ -81,6 +81,18 @@ ignorado antes do exec (`reset_signals` em `spawnapp.cpp`), com teste. Mutantes:
 mortos; sobram dois equivalentes (restaurar a máscara ao sair do `appsd`; e `SIGCHLD` sem
 bloqueio no `spawnd`, uma corrida de microssegundos que o teste de 150 fins não acerta).
 
+Correção da ociosidade, 12/12 [F] (achada no QEMU): depois de `kill` no app, o cgroup `app-10000`
+ficava e `appctl open` respondia "aberto" sem processo novo. O `spawnd` (pid 51) estava em
+`epoll_wait` com `ShdPnd: 0x10000` (`SIGCHLD` pendente) e `SigBlk: 0x10000`. Causa: o `init`
+bloqueia `SIGCHLD` (`system/init/main.cpp`) e os serviços herdam a máscara; o `spawnd` e o
+`appsd` usavam a máscara herdada como máscara de espera, então `SIGCHLD` nunca era liberado.
+Os testes não pegaram porque os processos de teste nasciam com máscara vazia. Correção: a
+máscara de espera libera de forma explícita `SIGCHLD`, `SIGTERM` e `SIGINT` (`spawnd`) e
+`SIGTERM`/`SIGINT` (`appsd`), e o filho do `init` zera a máscara e restaura os sinais
+ignorados antes do exec (`reset_signals` em `system/init/start.cpp`). Os testes agora nascem
+com os sinais bloqueados, como sob o `init`. Mutantes: 8 de 8 mortos (um deles, `SIGINT` do
+`appsd`, exigiu um teste novo de parada por `SIGINT`).
+
 App de teste, feito em 12/12 [F] (`system/appsd/testapp/`): `testapp-install <raiz> <id> <uid>
 <executável> [permissão ...]` instala um app como o instalador deixaria (registro e manifesto
 gravados pelas funções do próprio instalador, `apps/<id>/current/bin/app` com modo 0755 e
