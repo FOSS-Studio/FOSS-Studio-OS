@@ -93,13 +93,14 @@ struct FakeOps : ChildOps {
     int fail_step = 0, fail_err = EPERM, hang_step = 0;
     uint32_t switch_uid = 0;  // troca de uid de verdade antes de travar (so root)
     const char* app = "app-dorme";
-    bool check_signals = false;  // no filho: mascara vazia e nada ignorado (senao o passo falha)
-    static bool signals_clean() {
+    bool check_signals = false;  // no filho: mascara = a original e nada ignorado (senao o passo falha)
+    sigset_t want;               // a mascara original (o Android ja traz o sinal 32 bloqueado)
+    bool signals_clean() const {
         sigset_t cur;
         if (sigprocmask(SIG_BLOCK, nullptr, &cur) != 0) return dirty("sigprocmask falhou", 0);
         for (int sig = 1; sig < NSIG; sig++) {
             if (sig == SIGKILL || sig == SIGSTOP) continue;
-            if (sigismember(&cur, sig) == 1) return dirty("bloqueado", sig);
+            if (sigismember(&cur, sig) != sigismember(&want, sig)) return dirty("mascara diferente da original:", sig);
             struct sigaction sa;
             if (sigaction(sig, nullptr, &sa) == 0 && !(sa.sa_flags & SA_SIGINFO) && sa.sa_handler == SIG_IGN) return dirty("ignorado", sig);
         }
@@ -224,6 +225,7 @@ int main(int argc, char** argv) {
         FakeCg cg;
         FakeOps ops;
         ops.check_signals = true;
+        ops.want = old;
         SpawnEnv env{&cg, &ops};
         const SpawnOutcome o = spawn_app(env, plan);
         check("filho-sem-sinais-bloqueados-nem-ignorados", o.code == kSpOk && o.why == SpawnWhy::Ok);
