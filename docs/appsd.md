@@ -68,6 +68,19 @@ O rootfs também deixa `data`, `data/system` e `packages`/`manifests` legíveis 
 (precisa de um programa que grave o registro e o manifesto no rootfs), o cliente do
 `dds-ctl` e o Landlock.
 
+Ociosidade, feita em 12/12 [F]: sem acordar à toa. O `spawnd` bloqueia `SIGCHLD`, `SIGTERM` e
+`SIGINT` e espera com `epoll_pwait`, que libera os sinais só durante a espera (sem corrida
+entre olhar a bandeira de parada e dormir); fim de app vira `SIGCHLD`, e `poll_ms` passa a
+-1 (sem timer). O `appsd` faz o mesmo com `SIGTERM`/`SIGINT` e só tem timer enquanto o
+`spawnd` não está conectado (reconexão a cada 1 s). Testes: o laço ocioso fica em 3 trocas de
+contexto ou menos em 1,5 s (antes: 10 por segundo), 150 fins de app seguidos sem perder aviso.
+Defeito achado no caminho: o `spawnd` ignora `SIGPIPE`, e a disposição "ignorar" e a máscara
+de sinais **sobrevivem ao exec**, então todo app nascia com `SIGPIPE` ignorado e, agora,
+teria os sinais bloqueados. O filho passa a zerar a máscara e a restaurar todo sinal
+ignorado antes do exec (`reset_signals` em `spawnapp.cpp`), com teste. Mutantes: 12, 10
+mortos; sobram dois equivalentes (restaurar a máscara ao sair do `appsd`; e `SIGCHLD` sem
+bloqueio no `spawnd`, uma corrida de microssegundos que o teste de 150 fins não acerta).
+
 Fatia 1 do `spawnd`, feita em 03/12 [F]: biblioteca sem socket em
 `system/spawnd/`. `msg.*` (as cinco mensagens, decodificador e codificador),
 `appspawn.*` (`spawn_decide`, `spawn_handle`, `kill_handle`, `state_handle`,

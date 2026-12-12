@@ -20,6 +20,7 @@
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <time.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 static int failures = 0;
@@ -180,6 +181,12 @@ static bool recv_msg(int fd, SpMsg* m) {
     const ssize_t n = recv(fd, b, sizeof b, 0);
     return n > 0 && sp_decode(b, size_t(n), 0, SpDir::ToClient, m) == SpDecodeError::Ok;
 }
+// Trocas de contexto voluntarias do processo: cada acordar do laco conta uma.
+static long wakeups(pid_t pid) {
+    const std::string t = slurp("/proc/" + std::to_string(long(pid)) + "/status");
+    const size_t at = t.find("voluntary_ctxt_switches:");
+    return at == std::string::npos ? -1 : atol(t.c_str() + at + 24);
+}
 static long read_pid(const std::string& f) { return atol(slurp(f).c_str()); }
 
 int main(int argc, char** argv) {
@@ -226,7 +233,7 @@ int main(int argc, char** argv) {
                                              !daemon_parse_args(1, ok, &c) && !daemon_parse_args(0, ok, &c));
         check("args-vazio-e-nulo", !daemon_parse_args(4, vazio, &c) && !daemon_parse_args(4, nullptr, &c) &&
                                        !daemon_parse_args(4, ok, nullptr));
-        check("config-padrao", c.poll_ms == 100 && c.appsd_uid == kSpDefaultAppsdUid && strcmp(c.meminfo, "/proc/meminfo") == 0);
+        check("config-padrao", c.poll_ms == -1 && c.appsd_uid == kSpDefaultAppsdUid && strcmp(c.meminfo, "/proc/meminfo") == 0);
     }
 
     const int fds0 = open_fds();
@@ -357,7 +364,6 @@ int main(int argc, char** argv) {
             sa.sa_handler = on_term;
             sigaction(SIGTERM, &sa, nullptr);
             DaemonConfig c = cfg();
-            c.poll_ms = 20;
             FakeCg cg2;
             FakeOps ops2;
             _exit(daemon_run(c, &cg2, &ops2, &g_stop));
@@ -375,6 +381,20 @@ int main(int argc, char** argv) {
         check("laco-app-que-sai-spawn", send_msg(fd, kSpSpawn, 10001) && recv_msg(fd, &r) && r.code == kSpOk);
         check("laco-exited-saida-7", recv_msg(fd, &r) && r.type == kSpExited && r.uid == 10001 && r.how == kSpExit && r.value == 7);
         check("laco-cgroup-removido-antes-do-exited", !exists(CG + "/app-10001"));
+        {  // corrida: app que morre logo apos o spawn; nenhum aviso pode se perder (sem timer, ficaria mudo)
+            struct timeval tv = {3, 0};  // se um aviso se perder, falha em vez de travar
+            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+            int got = 0;
+            for (int i = 0; i < 150; i++) {
+                SpMsg q;
+                if (!send_msg(fd, kSpSpawn, 10001) || !recv_msg(fd, &q) || q.type != kSpResult || q.code != kSpOk) break;
+                if (!recv_msg(fd, &q) || q.type != kSpExited || q.uid != 10001) break;
+                got++;
+            }
+            tv.tv_sec = 0;
+            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+            check("laco-150-fins-de-app-sem-perder-nenhum", got == 150);
+        }
         check("laco-kill", send_msg(fd, kSpKill, 10000) && recv_msg(fd, &r) && r.type == kSpExited && r.uid == 10000 &&
                                r.how == kSpSignal && r.value == SIGKILL);
         check("laco-app-morto-pelo-kill", wait_for([&] { return dead(app); }, 3000) && !exists(CG + "/app-10000"));
@@ -382,6 +402,12 @@ int main(int argc, char** argv) {
         check("laco-spawn-de-novo", send_msg(fd, kSpSpawn, 10000) && recv_msg(fd, &r) && r.code == kSpOk);
         check("laco-app-novo-vivo", wait_for([&] { return (app = pid_t(read_pid(PIDF))) > 1; }, 3000) && !dead(app));
 
+        {  // ocioso de verdade: sem pedido e sem app terminando, o laco nao acorda (antes: 10 por segundo)
+            const long w0 = wakeups(d);
+            usleep(1500000);
+            const long w1 = wakeups(d);
+            check("laco-ocioso-nao-acorda", w0 >= 0 && w1 >= 0 && w1 - w0 <= 3);
+        }
         kill(d, SIGTERM);
         int st = 0;
         check("laco-sigterm-sai-com-0", wait_for([&] { return waitpid(d, &st, WNOHANG) == d; }, 6000) && WIFEXITED(st) &&

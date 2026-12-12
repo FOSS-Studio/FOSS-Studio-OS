@@ -148,7 +148,6 @@ static pid_t start_daemon(int log_fd) {
         cfg.socket_path = g_sock.c_str();
         cfg.spawnd_path = g_spawnd.c_str();
         cfg.reconnect_ms = 50;
-        cfg.poll_ms = 50;
         cfg.uid_fn = uid_fn;
         cfg.log_fd = log_fd;
         _exit(daemon_run(cfg, &g_stop));
@@ -261,6 +260,27 @@ static void test_flow() {
         spawnd_send(ok1);
         check("e-recebe-o-resultado", recv_bg(nine, &r, 2000) == 1 && r.type == kBgOpenResult && r.uid == 10001 && r.code == kOpenOk);
         close(nine);
+    }
+
+    // 5c. ocioso de verdade: com o spawnd ligado e ninguem falando, o laco nao acorda
+    {
+        char path[64];
+        snprintf(path, sizeof path, "/proc/%ld/status", long(pid));
+        auto wakeups = [&]() -> long {
+            char b[4096];
+            const int f = open(path, O_RDONLY);
+            if (f < 0) return -1;
+            const ssize_t n = read(f, b, sizeof b - 1);
+            close(f);
+            if (n <= 0) return -1;
+            b[n] = 0;
+            const char* at = strstr(b, "voluntary_ctxt_switches:");
+            return at ? atol(at + 24) : -1;
+        };
+        const long w0 = wakeups();
+        usleep(1500000);
+        const long w1 = wakeups();
+        check("ocioso-nao-acorda", w0 >= 0 && w1 >= 0 && w1 - w0 <= 3);
     }
 
     // 6. spawnd manda lixo: conexao cai e volta

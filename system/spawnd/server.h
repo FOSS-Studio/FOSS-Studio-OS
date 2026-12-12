@@ -3,6 +3,7 @@
 // (SO_PEERCRED). As regras sao as de appspawn.h; tudo que toca o sistema (registro,
 // fork, cgroup, Landlock, exec) fica atras de SpawnBackend. Ver docs/appsd.md.
 #pragma once
+#include <signal.h>
 #include "appspawn.h"
 
 // Devolve o uid do outro lado de fd. Producao: SO_PEERCRED. Os testes trocam.
@@ -43,7 +44,9 @@ public:
     // conexao por vez; outra e fechada sem resposta.
     bool add_client(int fd);
     // Atende eventos por ate timeout_ms. Devolve quantos eventos tratou.
-    int poll(int timeout_ms);
+    // mask != nullptr: epoll_pwait, que troca a mascara de sinais so durante a espera (sem corrida
+    // entre olhar a bandeira de parada e dormir).
+    int poll(int timeout_ms, const sigset_t* mask = nullptr);
     // O app terminou: libera o uid e manda EXITED ao appsd. false se o app nao
     // estava rodando, se how for invalido ou se nao ha appsd conectado.
     bool notify_exited(uint32_t uid, uint32_t how, uint32_t value);

@@ -93,7 +93,20 @@ struct FakeOps : ChildOps {
     int fail_step = 0, fail_err = EPERM, hang_step = 0;
     uint32_t switch_uid = 0;  // troca de uid de verdade antes de travar (so root)
     const char* app = "app-dorme";
+    bool check_signals = false;  // no filho: mascara vazia e nada ignorado (senao o passo falha)
+    static bool signals_clean() {
+        sigset_t cur;
+        if (sigprocmask(SIG_BLOCK, nullptr, &cur) != 0) return false;
+        for (int sig = 1; sig < NSIG; sig++) {
+            if (sig == SIGKILL || sig == SIGSTOP) continue;
+            if (sigismember(&cur, sig) == 1) return false;
+            struct sigaction sa;
+            if (sigaction(sig, nullptr, &sa) == 0 && !(sa.sa_flags & SA_SIGINFO) && sa.sa_handler == SIG_IGN) return false;
+        }
+        return true;
+    }
     int at(ChildStep s) {
+        if (check_signals && s == ChildStep::ChangeDir && !signals_clean()) return EINVAL;
         if (hang_step == int(s)) {
             if (switch_uid && setresuid(switch_uid, switch_uid, switch_uid) != 0) return errno;
             alarm(10);  // se ninguem matar, nao fica para sempre
@@ -187,6 +200,32 @@ int main(int argc, char** argv) {
         check("sucesso-limites-do-plano", cg.seen.mem_max == plan.limits.mem_max && cg.seen.mem_high == plan.limits.mem_high);
         check("sucesso-app-vivo", alive_then_stop(o.pid));
         check("sucesso-sem-fd-sobrando", open_fds() == fds0);
+        rmdir(dir.c_str());
+    }
+    {  // o spawnd bloqueia e ignora sinais; o filho entra no exec com tudo limpo
+        sigset_t blk, old;
+        sigemptyset(&blk);
+        sigaddset(&blk, SIGCHLD);
+        sigaddset(&blk, SIGTERM);
+        sigaddset(&blk, SIGUSR1);
+        sigprocmask(SIG_BLOCK, &blk, &old);
+        struct sigaction ign, oldpipe, oldusr2;
+        memset(&ign, 0, sizeof ign);
+        ign.sa_handler = SIG_IGN;
+        sigaction(SIGPIPE, &ign, &oldpipe);
+        sigaction(SIGUSR2, &ign, &oldusr2);
+        FakeCg cg;
+        FakeOps ops;
+        ops.check_signals = true;
+        SpawnEnv env{&cg, &ops};
+        const SpawnOutcome o = spawn_app(env, plan);
+        check("filho-sem-sinais-bloqueados-nem-ignorados", o.code == kSpOk && o.why == SpawnWhy::Ok);
+        check("filho-o-spawnd-continua-com-os-dele", sigaction(SIGPIPE, nullptr, &ign) == 0 && ign.sa_handler == SIG_IGN &&
+                                                         sigismember(&old, SIGTERM) == 0 && ({ sigset_t c; sigprocmask(SIG_BLOCK, nullptr, &c); sigismember(&c, SIGTERM) == 1; }));
+        alive_then_stop(o.pid);
+        sigaction(SIGPIPE, &oldpipe, nullptr);
+        sigaction(SIGUSR2, &oldusr2, nullptr);
+        sigprocmask(SIG_SETMASK, &old, nullptr);
         rmdir(dir.c_str());
     }
     {  // app que sai na hora: o exec aconteceu, entao e sucesso e quem chama recolhe

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 #include "daemon.h"
 
+#include <signal.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -19,6 +20,8 @@ void deliver_exits(AppBackend& be, SpawnServer& srv) {
     AppExit x;
     while (be.next_exit(&x)) (void)srv.notify_exited(x.uid, x.how, x.value);
 }
+
+void on_child(int) {}
 
 }  // namespace
 
@@ -63,10 +66,28 @@ int daemon_run(const DaemonConfig& cfg, CgroupDriver* cg, ChildOps* ops, const v
         return 1;
     }
 
+    // Dorme de verdade: SIGCHLD (fim de um app) e os sinais de parada ficam bloqueados e so
+    // chegam dentro do epoll_pwait, que os libera de forma atomica. Sinal que chega fora da
+    // espera fica pendente e a proxima espera volta na hora. Os filhos desfazem isso antes do
+    // exec (spawnapp.cpp).
+    struct sigaction chld_old;
+    sigset_t blocked, wait_mask;
+    sigemptyset(&blocked);
+    sigaddset(&blocked, SIGCHLD);
+    sigaddset(&blocked, SIGTERM);
+    sigaddset(&blocked, SIGINT);
+    struct sigaction chld;
+    memset(&chld, 0, sizeof chld);
+    chld.sa_handler = on_child;  // so para o epoll_pwait voltar com EINTR
+    sigemptyset(&chld.sa_mask);
+    sigaction(SIGCHLD, &chld, &chld_old);
+    sigprocmask(SIG_BLOCK, &blocked, &wait_mask);  // wait_mask: a mascara de antes
     while (!*stop) {
-        (void)srv.poll(cfg.poll_ms);
+        (void)srv.poll(cfg.poll_ms, &wait_mask);
         deliver_exits(be, srv);
     }
+    sigprocmask(SIG_SETMASK, &wait_mask, nullptr);
+    sigaction(SIGCHLD, &chld_old, nullptr);
 
     // parada: sem app sem dono
     be.kill_all();

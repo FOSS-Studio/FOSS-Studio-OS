@@ -10,6 +10,7 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <time.h>
+#include <string.h>
 #include <unistd.h>
 
 int RealCgroupDriver::create(const char* dir, const AppLimits& limits) { return cg_create(dir, limits); }
@@ -23,6 +24,22 @@ namespace {
 
 constexpr int kReapTimeoutMs = 1000;
 constexpr int kStepMs = 10;
+
+// O spawnd bloqueia e ignora sinais para si; o app nao herda nada disso (a disposicao
+// "ignorar" e a mascara sobrevivem ao exec).
+void reset_signals() {
+    sigset_t none;
+    sigemptyset(&none);
+    sigprocmask(SIG_SETMASK, &none, nullptr);
+    for (int sig = 1; sig < NSIG; sig++) {
+        struct sigaction sa;
+        if (sigaction(sig, nullptr, &sa) == 0 && !(sa.sa_flags & SA_SIGINFO) && sa.sa_handler == SIG_IGN) {
+            memset(&sa, 0, sizeof sa);
+            sa.sa_handler = SIG_DFL;
+            sigaction(sig, &sa, nullptr);
+        }
+    }
+}
 
 int64_t now_ms() {
     struct timespec t;
@@ -143,6 +160,7 @@ SpawnOutcome spawn_app(SpawnEnv& env, const LaunchPlan& plan) {
     const pid_t pid = fork();
     if (pid == 0) {
         close(pf[0]);
+        reset_signals();
         child_run(*env.ops, plan, pf[1]);
         _exit(127);  // o exec real nao volta
     }

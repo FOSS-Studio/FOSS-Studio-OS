@@ -14,7 +14,7 @@ struct DaemonConfig {
     const char* socket_path = nullptr;    // socket dos apps (modo 0666)
     const char* spawnd_path = nullptr;    // socket do spawnd
     int reconnect_ms = 1000;              // [P] de quanto em quanto tempo tenta o spawnd de novo
-    int poll_ms = 200;                    // [P] teto da espera, para olhar o sinal de parada
+    int poll_ms = -1;                     // teto da espera; -1 = so acorda por evento, sinal de parada ou hora de reconectar
     PeerUidFn uid_fn = nullptr;           // so para testes; nullptr = SO_PEERCRED
     void* uid_ctx = nullptr;
     int log_fd = 2;                       // para onde vai o log (uma linha por evento)

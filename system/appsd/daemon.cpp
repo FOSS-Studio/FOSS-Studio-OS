@@ -38,21 +38,30 @@ public:
     }
 
     void run(const volatile sig_atomic_t* stop) {
+        // Dorme de verdade: os sinais de parada ficam bloqueados e so chegam dentro do
+        // epoll_pwait, que os libera de forma atomica (sinal que chega fora da espera fica
+        // pendente e a proxima espera volta na hora). Sem timer, exceto o de reconexao.
+        sigset_t blocked, wait_mask;
+        sigemptyset(&blocked);
+        sigaddset(&blocked, SIGTERM);
+        sigaddset(&blocked, SIGINT);
+        sigprocmask(SIG_BLOCK, &blocked, &wait_mask);  // wait_mask: a mascara de antes
         while (!*stop) {
             int wait = cfg_.poll_ms;
             if (!spawn_.connected()) {
                 const int64_t due = last_try_ + cfg_.reconnect_ms - now_ms();
                 if (due <= 0) try_spawnd();
-                else if (due < wait) wait = int(due);
+                else if (wait < 0 || due < wait) wait = int(due);
             }
             struct epoll_event evs[4];
-            const int n = epoll_wait(ep_, evs, 4, wait);
+            const int n = epoll_pwait(ep_, evs, 4, wait, &wait_mask);
             for (int i = 0; i < n; i++) {
                 if (evs[i].data.u64 == 1) server_.poll(0);
                 else read_spawnd();
             }
             check_spawnd();
         }
+        sigprocmask(SIG_SETMASK, &wait_mask, nullptr);
         server_.shutdown();
         spawn_.close_fd();
         log("appsd: parou");

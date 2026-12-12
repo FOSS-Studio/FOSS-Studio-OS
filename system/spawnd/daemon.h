@@ -12,7 +12,7 @@ struct DaemonConfig {
     const char* socket_path = nullptr;    // socket do appsd
     const char* meminfo = "/proc/meminfo";
     uint32_t appsd_uid = kSpDefaultAppsdUid;
-    int poll_ms = 100;           // [P] quanto o laco espera por pedido antes de olhar o fim dos apps
+    int poll_ms = -1;            // teto da espera; -1 = so acorda por pedido, fim de app (SIGCHLD) ou sinal de parada
     int sweep_timeout_ms = 2000;  // [P] por pasta velha, ao subir
     int stop_timeout_ms = 3000;   // [P] total, para os apps morrerem na parada
     SpUidFn uid_fn = nullptr;     // so para testes; nullptr = SO_PEERCRED

@@ -43,8 +43,11 @@ Kernel 6.6.21 do projeto, `tools/run-cli.sh`, rootfs de `tools/rootfs-noroot.sh`
 
 Ainda **não** provado: o `spawn` de um app de verdade (precisa do `appsd` ou de um cliente
 do socket), a tela com o `dds` como uid 1000 (o QEMU rodou com `-nographic`) e o Landlock.
-Observação [?]: o `spawnd` acumulou 9 s de CPU em uns 3 minutos de QEMU sem aceleração,
-sem crescer numa janela de 15 s; vale medir de novo com o `appsd` real.
+Medição no QEMU com o `appsd` real (12/12) [F]: em 20,9 s de relógio do guest o `dds` não
+gastou nada, o `appsd` 0,34 s e o `spawnd` 0,56 s (os dois parados em `do_epoll_wait`, sem
+laço ocupado). O acúmulo grande no `ps` era só um QEMU ligado por 9,5 h. Mesmo assim os dois
+acordavam à toa (o `spawnd` 10 vezes por segundo para olhar se algum app morreu; o `appsd`
+5 por segundo para olhar o sinal de parada). O patch 0049 tira os dois: ver `docs/appsd.md`.
 
 ## Sequência de boot (`main.cpp`)
 

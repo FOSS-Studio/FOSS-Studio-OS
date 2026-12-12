@@ -215,10 +215,10 @@ void SpawnServer::read_client() {
     }
 }
 
-int SpawnServer::poll(int timeout_ms) {
+int SpawnServer::poll(int timeout_ms, const sigset_t* mask) {
     if (ep_ < 0) return 0;
     struct epoll_event ev[4];
-    const int n = epoll_wait(ep_, ev, 4, timeout_ms);
+    const int n = epoll_pwait(ep_, ev, 4, timeout_ms, mask);
     int handled = 0;
     for (int i = 0; i < n; i++) {
         handled++;
