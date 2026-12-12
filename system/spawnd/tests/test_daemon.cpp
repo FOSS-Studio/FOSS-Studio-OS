@@ -138,6 +138,7 @@ struct FakeOps : ChildOps {
     int close_fds(int) override { return 0; }
     int stdio_null() override { return 0; }
     int change_dir(const char*) override { return 0; }
+    int landlock(const LaunchPlan&) override { return 0; }
     int exec(const char* path, char* const[], char* const[]) override {
         char* const av[] = {const_cast<char*>(strstr(path, "br.exemplo.sai") ? "app-sai" : "app-dorme"), nullptr};
         execv("/proc/self/exe", av);

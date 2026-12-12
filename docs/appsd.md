@@ -93,6 +93,41 @@ ignorados antes do exec (`reset_signals` em `system/init/start.cpp`). Os testes 
 com os sinais bloqueados, como sob o `init`. Mutantes: 8 de 8 mortos (um deles, `SIGINT` do
 `appsd`, exigiu um teste novo de parada por `SIGINT`).
 
+Landlock, feito em 12/12 [F no código e nos testes; a prova no QEMU vem depois]: o filho do
+`spawnd` ganhou o passo `Landlock` (número 11 no aviso ao pai; roda por último, logo antes do
+`exec`, depois de `no_new_privs`, do `/dev/null` e do `chdir`). Lista fixa no código
+(`RealChildOps::landlock`, `child_real.cpp`):
+
+| Caminho | Direitos |
+|---|---|
+| `apps/<id>` | ler e executar |
+| `data/<id>` | tudo (é a pasta do app) |
+| `/lib`, `/lib64` | ler e executar (ignora se não existe) |
+| `/dev/null` | ler e escrever (ignora se não existe) |
+
+Todo o resto dos arquivos fica negado (`/etc`, `/proc`, `/sys`, outros apps, `data/system`).
+O kernel do QEMU (6.6.21) diz `landlock: Up and running` e lista `landlock` nos LSMs [F, QEMU,
+12/12]. O conjunto de direitos é cortado pela versão do Landlock do kernel (2: `REFER`, 3:
+`TRUNCATE`, 5: `IOCTL_DEV`), porque pedir um direito que o kernel não conhece dá `EINVAL`.
+Sem Landlock (`ENOSYS`, `EOPNOTSUPP`) o passo falha e o app **não nasce** sem a restrição
+(`ENOSYS` provado com um filtro `seccomp` que esconde a chamada). Descritores já abertos
+continuam valendo (o `/dev/null` do stdio, o cano de aviso).
+Achado nos testes [F, kernel 6.18 aqui]: com direitos de arquivo, conectar num socket Unix
+por caminho **não** é barrado; o Landlock só trata isso a partir da versão 6 e com outro
+campo (escopo). Hoje a proteção dos sockets é o `SO_PEERCRED` de quem escuta. No kernel do
+QEMU, versão 3, o mesmo vale [?], a conferir. Por isso o `/dev/socket/dds` e o
+`/dev/socket/appsd` não entram na lista acima.
+Consequência para o app: ele não lê o `/proc`. O app de teste passou a repetir uid, grupos,
+capabilities e `no_new_privs` pelas chamadas do sistema e a gravar no `proof.txt` as linhas
+`landlock-*` (ler `/etc/passwd` e `/proc`, escrever nos próprios dados e fora, listar
+`data/system`). Esperado no QEMU: `le-etc-passwd`, `le-proc`, `escreve-fora` e
+`lista-dados-do-sistema` dão `EACCES`; `le-dev-null` e `escreve-nos-proprios-dados` dão `ok`.
+Os testes do `spawnd` que rodam o Landlock de verdade são os `landlock-*` e `cadeia-*` de
+`test_child_real.cpp` (num filho, cada caso). Mutantes: 9, todos mortos depois de dois
+testes novos (arquivo no lugar de pasta; kernel sem a chamada). O app de mentira dos testes
+é dinâmico, então os testes de cadeia liberam `/usr`, `/etc` e `/proc` para leitura
+(`add_read_dir`, só de teste). `seccomp` continua para depois.
+
 App de teste, feito em 12/12 [F] (`system/appsd/testapp/`): `testapp-install <raiz> <id> <uid>
 <executável> [permissão ...]` instala um app como o instalador deixaria (registro e manifesto
 gravados pelas funções do próprio instalador, `apps/<id>/current/bin/app` com modo 0755 e
@@ -523,7 +558,7 @@ O app que não declarou tipo nunca entra na classe 2.
 - **Como o app nasce [D]:** uid próprio, `no_new_privs` e Landlock: leitura do app
   instalado, leitura e escrita nos próprios dados e o que o app precisa do sistema
   (sockets do DDS e do `appsd`, bibliotecas). O filtro `seccomp` fica para depois.
-  O kernel do OS tem Landlock (conferido em 08/11, não retestado) [?].
+  O kernel do OS tem Landlock (provado no QEMU em 12/12, ver acima) [F].
 - **O que o app pode tocar [D, 04/12]:** lista curta e fixa no código do `spawnd`
   (não em arquivo de dados; mudar exige recompilar). Leitura e execução: `/lib`,
   `/lib64` e `apps/<id>` do próprio app. Leitura e escrita: `data/<id>` do próprio

@@ -24,8 +24,17 @@ public:
     int close_fds(int keep_fd) override;
     int stdio_null() override;
     int change_dir(const char* dir) override;
+    // Landlock: leitura e execucao em apps/<id>, /lib e /lib64; leitura e escrita em data/<id>
+    // e /dev/null; o resto dos arquivos fica negado. Sem Landlock no kernel devolve o errno
+    // (ENOSYS ou EOPNOTSUPP): o app nao nasce sem a restricao.
+    int landlock(const LaunchPlan& plan) override;
+    // So para testes: mais um caminho de leitura e execucao (ate 8). Guarda o ponteiro, que
+    // precisa viver ate o landlock(). Falso se a lista encheu.
+    bool add_read_dir(const char* dir);
     int exec(const char* path, char* const argv[], char* const envp[]) override;
 
 private:
     bool slow_close_;
+    const char* extra_[8] = {};
+    int extra_n_ = 0;
 };

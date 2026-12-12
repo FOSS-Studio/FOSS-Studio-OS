@@ -131,6 +131,7 @@ struct FakeOps : ChildOps {
     int close_fds(int) override { return at(ChildStep::CloseFds); }
     int stdio_null() override { return at(ChildStep::StdioNull); }
     int change_dir(const char*) override { return at(ChildStep::ChangeDir); }
+    int landlock(const LaunchPlan&) override { return at(ChildStep::Landlock); }
     int exec(const char*, char* const[], char* const[]) override {
         const int e = at(ChildStep::Exec);
         if (e) return e;
@@ -407,6 +408,9 @@ int main(int argc, char** argv) {
                 }
             } cg;
             RealChildOps ops;
+            // o app de mentira e este teste, dinamico (e, sob sanitizador, le o /proc): o resto
+            // do sistema que ele precisa entra como leitura extra
+            for (const char* d : {"/usr", "/etc", "/proc"}) ops.add_read_dir(d);
             SpawnEnv env{&cg, &ops};
             check("root-prepara-o-app", copy_self(p.exec_path));
             const SpawnOutcome o = spawn_app(env, p);

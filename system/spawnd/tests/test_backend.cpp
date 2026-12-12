@@ -131,6 +131,7 @@ struct FakeOps : ChildOps {
     int close_fds(int) override { return at(ChildStep::CloseFds); }
     int stdio_null() override { return at(ChildStep::StdioNull); }
     int change_dir(const char*) override { return at(ChildStep::ChangeDir); }
+    int landlock(const LaunchPlan&) override { return at(ChildStep::Landlock); }
     int exec(const char*, char* const[], char* const[]) override {
         const int e = at(ChildStep::Exec);
         if (e) return e;

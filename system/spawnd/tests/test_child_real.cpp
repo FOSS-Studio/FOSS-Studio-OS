@@ -5,15 +5,22 @@
 #include "child_real.h"
 
 #include <errno.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <ftw.h>
 #include <grp.h>
 #include <linux/capability.h>
 #include <signal.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <string>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <linux/audit.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
 #include <sys/prctl.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -21,6 +28,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#ifndef __NR_landlock_create_ruleset
+#define __NR_landlock_create_ruleset 444
+#endif
 #ifndef PR_GET_NO_NEW_PRIVS
 #define PR_GET_NO_NEW_PRIVS 39
 #endif
@@ -95,6 +105,10 @@ static int selftest_child(int argc, char** argv) {
         if (!is_dev_null(fd)) return 18;
     if (!ends_with(argv[0], "/apps/br.exemplo.selftest/current/bin/calc")) return 19;
     if (!caps_all_zero()) return 20;
+    // fora da pasta de dados e do codigo: <raiz>/fora.txt, dois niveis acima do HOME
+    const std::string out = std::string(environ[0] + 5) + "/../../fora.txt";
+    if (open(out.c_str(), O_WRONLY) >= 0) return 21;
+    if (errno != EACCES) return 22;
     return 0;
 }
 
@@ -107,6 +121,30 @@ template <class F> static int in_child(F f) {
     int st = 0;
     if (waitpid(p, &st, 0) != p) return -2;
     return WIFEXITED(st) ? WEXITSTATUS(st) : -100 - (WIFSIGNALED(st) ? WTERMSIG(st) : 0);  // morto por sinal: -100 - sinal
+}
+
+// O kernel tem Landlock e deixa este processo usar (versao >= 1)?
+static bool ll_supported() {
+    const long v = syscall(__NR_landlock_create_ruleset, nullptr, size_t(0), 1u << 0);
+    return v >= 1;
+}
+static bool can_read(const char* p) {
+    const int fd = open(p, O_RDONLY);
+    if (fd < 0) return false;
+    close(fd);
+    return true;
+}
+static bool can_write(const char* p) {
+    const int fd = open(p, O_WRONLY);
+    if (fd < 0) return false;
+    close(fd);
+    return true;
+}
+static void write_file(const std::string& p, const char* text) {
+    FILE* f = fopen(p.c_str(), "w");
+    if (!f) return;
+    fputs(text, f);
+    fclose(f);
 }
 
 static int rm_cb(const char* p, const struct stat*, int, struct FTW*) { return remove(p); }
@@ -340,6 +378,196 @@ int main(int argc, char** argv) {
         printf("pulado: troca de uid de verdade (precisa de root; uid=%d)\n", int(getuid()));
     }
 
+    // Landlock: cada caso roda num filho, com um plano apontando para pastas de mentira. Kernel
+    // sem Landlock (ou com a chamada filtrada, como no Android) devolve ENOSYS, EOPNOTSUPP,
+    // EPERM ou morre por SIGSYS: nesse caso so se confere que o passo recusa.
+    {
+        const std::string R = T + "/ll";
+        const std::string A = R + "/apps/br.exemplo.ll", H = R + "/data/br.exemplo.ll", O = R + "/outro";
+        mkdir(R.c_str(), 0755);
+        mkdir((R + "/apps").c_str(), 0755);
+        mkdir(A.c_str(), 0755);
+        mkdir((R + "/data").c_str(), 0755);
+        mkdir(H.c_str(), 0755);
+        mkdir(O.c_str(), 0755);
+        write_file(A + "/leia.txt", "app");
+        write_file(O + "/segredo.txt", "segredo");
+        write_file(H + "/meu.txt", "meu");
+        chmod((A + "/leia.txt").c_str(), 0644);
+        chmod((O + "/segredo.txt").c_str(), 0644);
+        LaunchIn in;
+        in.root = R.c_str();
+        in.cgroup_base = R.c_str();
+        in.id = "br.exemplo.ll";
+        in.uid = kAppUid;
+        in.executable = "bin/x";
+        in.mem_total = uint64_t(8192) << 20;
+        LaunchPlan plan;
+        check("landlock-plano", launch_plan(in, &plan) == LaunchError::Ok);
+
+        // 0 = restringiu; 1 = o kernel recusou o Landlock (nao ha o que provar); 2.. = erro de verdade
+        auto sandboxed = [&](auto probe) {
+            return in_child([&] {
+                RealChildOps o;
+                if (!ll_supported()) return 1;
+                if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 2;
+                if (o.landlock(plan) != 0) return 3;
+                return probe() ? 0 : 4;
+            });
+        };
+        const bool supported = in_child([&] { return ll_supported() ? 0 : 1; }) == 0;
+        check("landlock-sem-suporte-recusa-ou-com-suporte-restringe", [&] {
+            if (supported) return true;
+            return in_child([&] {
+                RealChildOps o;
+                return o.landlock(plan) != 0 ? 0 : 1;  // sem Landlock o passo nao pode "dar certo"
+            }) == 0;
+        }());
+        if (!supported) printf("pulado: Landlock real (kernel sem Landlock ou chamada filtrada)\n");
+        if (supported) {
+            check("landlock-le-o-proprio-app", sandboxed([&] { return can_read((A + "/leia.txt").c_str()); }) == 0);
+            check("landlock-le-e-escreve-nos-proprios-dados", sandboxed([&] {
+                      return can_read((H + "/meu.txt").c_str()) && can_write((H + "/meu.txt").c_str());
+                  }) == 0);
+            check("landlock-cria-arquivo-nos-proprios-dados", sandboxed([&] {
+                      const std::string n = H + "/novo.txt";
+                      const int fd = open(n.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0644);
+                      if (fd < 0) return false;
+                      close(fd);
+                      return unlink(n.c_str()) == 0;
+                  }) == 0);
+            check("landlock-nao-le-outra-pasta", sandboxed([&] {
+                      return !can_read((O + "/segredo.txt").c_str()) && errno == EACCES;
+                  }) == 0);
+            check("landlock-nao-escreve-em-outra-pasta", sandboxed([&] {
+                      return !can_write((O + "/segredo.txt").c_str()) && errno == EACCES;
+                  }) == 0);
+            check("landlock-nao-cria-em-outra-pasta", sandboxed([&] {
+                      const int fd = open((O + "/novo.txt").c_str(), O_WRONLY | O_CREAT, 0644);
+                      if (fd >= 0) { close(fd); return false; }
+                      return errno == EACCES;
+                  }) == 0);
+            check("landlock-nao-escreve-no-codigo-do-proprio-app", sandboxed([&] {
+                      return !can_write((A + "/leia.txt").c_str()) && errno == EACCES;
+                  }) == 0);
+            check("landlock-nao-cria-no-codigo-do-proprio-app", sandboxed([&] {
+                      const int fd = open((A + "/novo.txt").c_str(), O_WRONLY | O_CREAT, 0644);
+                      if (fd >= 0) { close(fd); return false; }
+                      return errno == EACCES;
+                  }) == 0);
+            check("landlock-nao-apaga-no-codigo-do-proprio-app", sandboxed([&] {
+                      return unlink((A + "/leia.txt").c_str()) != 0 && errno == EACCES;
+                  }) == 0);
+            check("landlock-nao-troca-nome-para-fora-dos-dados", sandboxed([&] {
+                      return rename((H + "/meu.txt").c_str(), (O + "/meu.txt").c_str()) != 0;
+                  }) == 0);
+            check("landlock-nao-lista-a-outra-pasta", sandboxed([&] {
+                      DIR* d = opendir(O.c_str());
+                      if (d) { closedir(d); return false; }
+                      return errno == EACCES;
+                  }) == 0);
+            check("landlock-nao-le-etc", sandboxed([&] { return !can_read("/etc/passwd"); }) == 0);
+            check("landlock-nao-le-proc", sandboxed([&] { return !can_read("/proc/self/status"); }) == 0);
+            check("landlock-dev-null-segue-aberto", sandboxed([&] {
+                      const int fd = open("/dev/null", O_RDWR);
+                      if (fd < 0) return false;
+                      close(fd);
+                      return true;
+                  }) == 0);
+            check("landlock-descritor-aberto-antes-continua-valendo", in_child([&] {
+                      RealChildOps o;
+                      if (!ll_supported()) return 1;
+                      const int fd = open((O + "/segredo.txt").c_str(), O_RDONLY);
+                      if (fd < 0 || prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0 || o.landlock(plan) != 0) return 2;
+                      char c;
+                      return read(fd, &c, 1) == 1 ? 0 : 3;  // o que ja estava aberto nao e fechado
+                  }) == 0);
+            check("landlock-conecta-em-socket-de-fora", [&] {
+                const std::string sp = O + "/s.sock";
+                const int srv = socket(AF_UNIX, SOCK_STREAM, 0);
+                struct sockaddr_un a;
+                memset(&a, 0, sizeof a);
+                a.sun_family = AF_UNIX;
+                snprintf(a.sun_path, sizeof a.sun_path, "%s", sp.c_str());
+                const bool up = srv >= 0 && bind(srv, (struct sockaddr*)&a, sizeof a) == 0 && listen(srv, 1) == 0;
+                const int rc = sandboxed([&] {
+                    const int c = socket(AF_UNIX, SOCK_STREAM, 0);
+                    const bool ok = c >= 0 && connect(c, (struct sockaddr*)&a, sizeof a) == 0;
+                    if (c >= 0) close(c);
+                    return ok;
+                });
+                if (srv >= 0) close(srv);
+                unlink(sp.c_str());
+                return up && rc == 0;  // com as regras de arquivo, conectar em socket nao e barrado: ver docs/appsd.md
+            }());
+            check("landlock-sem-no_new_privs-recusa", in_child([&] {
+                      RealChildOps o;
+                      if (!ll_supported()) return 1;
+                      if (getuid() == 0) return 0;  // root tem CAP_SYS_ADMIN: o kernel deixa sem no_new_privs
+                      return o.landlock(plan) == EPERM ? 0 : 2;
+                  }) == 0);
+            check("landlock-app-dir-que-nao-existe-recusa", in_child([&] {
+                      RealChildOps o;
+                      if (!ll_supported()) return 1;
+                      LaunchPlan p2 = plan;
+                      snprintf(p2.app_dir, sizeof p2.app_dir, "%s/nao-existe", R.c_str());
+                      return o.landlock(p2) == ENOENT ? 0 : 2;
+                  }) == 0);
+            check("landlock-pasta-de-dados-que-nao-existe-recusa", in_child([&] {
+                      RealChildOps o;
+                      if (!ll_supported()) return 1;
+                      LaunchPlan p2 = plan;
+                      snprintf(p2.home, sizeof p2.home, "%s/nao-existe", R.c_str());
+                      return o.landlock(p2) == ENOENT ? 0 : 2;
+                  }) == 0);
+            check("landlock-pasta-extra-de-leitura", in_child([&] {
+                      RealChildOps o;
+                      if (!ll_supported()) return 1;
+                      if (!o.add_read_dir(O.c_str())) return 2;
+                      if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0 || o.landlock(plan) != 0) return 3;
+                      return can_read((O + "/segredo.txt").c_str()) && !can_write((O + "/segredo.txt").c_str()) ? 0 : 4;
+                  }) == 0);
+            check("landlock-extra-que-e-arquivo-vale", in_child([&] {
+                      RealChildOps o;
+                      if (!ll_supported()) return 1;
+                      const std::string arq = O + "/segredo.txt";  // add_read_dir guarda o ponteiro
+                      if (!o.add_read_dir(arq.c_str())) return 2;
+                      if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0 || o.landlock(plan) != 0) return 3;
+                      return can_read((O + "/segredo.txt").c_str()) ? 0 : 4;
+                  }) == 0);
+            check("landlock-kernel-sem-a-chamada-recusa-com-ENOSYS", in_child([&] {
+                      // filtro de syscalls que esconde o Landlock, como num kernel que nao o tem
+#if defined(__x86_64__)
+                      const uint32_t arch = AUDIT_ARCH_X86_64;
+#elif defined(__aarch64__)
+                      const uint32_t arch = AUDIT_ARCH_AARCH64;
+#else
+                      return 0;
+#endif
+                      struct sock_filter f[] = {
+                          BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch)),
+                          BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, arch, 1, 0),
+                          BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+                          BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
+                          BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_landlock_create_ruleset, 0, 1),
+                          BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | ENOSYS),
+                          BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+                      };
+                      struct sock_fprog prog = {sizeof f / sizeof f[0], f};
+                      if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 2;
+                      if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &prog) != 0) return 3;
+                      RealChildOps o;
+                      return o.landlock(plan) == ENOSYS ? 0 : 4;
+                  }) == 0);
+            check("landlock-lista-de-pastas-extras-tem-limite", [&] {
+                RealChildOps o;
+                for (int i = 0; i < 8; i++)
+                    if (!o.add_read_dir("/")) return false;
+                return !o.add_read_dir("/") && !o.add_read_dir(nullptr);
+            }());
+        }
+    }
+
     // o caminho inteiro: child_run com as operacoes reais e exec do app de mentira
     bool ran = false;
     if (root) {
@@ -357,6 +585,9 @@ int main(int argc, char** argv) {
         const std::string procs = R + "/cg/app-" + std::to_string(kAppUid) + "/cgroup.procs";
         FILE* f = fopen(procs.c_str(), "w");
         if (f) fclose(f);
+        write_file(R + "/fora.txt", "fora");
+        chmod((R + "/fora.txt").c_str(), 0666);
+        for (const char* d : {"/lib", "/lib64", "/usr", "/etc", "/proc"}) ops.add_read_dir(d);  // o app de mentira e este teste, dinamico
         const bool copied = copy_file("/proc/self/exe", (bin + "/calc").c_str());
         check("cadeia-prepara-o-app-de-mentira", copied);
 
@@ -371,6 +602,7 @@ int main(int argc, char** argv) {
         LaunchPlan plan;
         check("cadeia-plano", launch_plan(in, &plan) == LaunchError::Ok);
 
+        const bool ll_ok = in_child([&] { return ll_supported() ? 0 : 1; }) == 0;
         int pf[2];
         check("cadeia-cano", pipe2(pf, O_CLOEXEC) == 0);
         // descritores extras que o filho tem de fechar
@@ -390,13 +622,18 @@ int main(int argc, char** argv) {
         waitpid(pid, &st, 0);
         close(pf[0]);
         close(extra);
-        check("cadeia-pai-ve-exec-ok", k == ReportKind::ExecOk);
-        check("cadeia-app-confere-tudo", WIFEXITED(st) && WEXITSTATUS(st) == 0);
-        if (!(WIFEXITED(st) && WEXITSTATUS(st) == 0))
+        if (ll_ok) {
+            check("cadeia-pai-ve-exec-ok", k == ReportKind::ExecOk);
+            check("cadeia-app-confere-tudo", WIFEXITED(st) && WEXITSTATUS(st) == 0);
+        } else {  // sem Landlock o app nao nasce: o passo recusa e avisa
+            check("cadeia-sem-landlock-o-app-nao-nasce", k == ReportKind::Failed && step == ChildStep::Landlock);
+        }
+        if (ll_ok && !(WIFEXITED(st) && WEXITSTATUS(st) == 0))
             printf("  saiu com %d (sinal=%d), passo=%d err=%d\n", WIFEXITED(st) ? WEXITSTATUS(st) : -1,
                    WIFSIGNALED(st) ? WTERMSIG(st) : 0, int(step), err);
         const std::string c = read_all(procs);
         check("cadeia-pid-no-cgroup", !c.empty() && atoi(c.c_str()) == int(pid));
+        if (!ll_ok) unlink((bin + "/calc").c_str());
 
         // exec que falha: o pai recebe passo 9 e o errno
         unlink((bin + "/calc").c_str());
@@ -417,6 +654,7 @@ int main(int argc, char** argv) {
             int st2 = 0;
             waitpid(q, &st2, 0);
             close(p2[0]);
+            if (!ll_ok) return k2 == ReportKind::Failed && s2 == ChildStep::Landlock;  // falha antes de chegar ao exec
             return k2 == ReportKind::Failed && s2 == ChildStep::Exec && e2 == ENOENT && WIFEXITED(st2) &&
                    WEXITSTATUS(st2) == 100 + int(ChildStep::Exec);
         }());

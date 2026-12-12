@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 // App de TESTE (nao faz parte do sistema): escreve em $HOME/proof.txt o que o spawnd lhe deu
 // (uid, gid, grupos, capabilities, no_new_privs, mascara de sinais, cgroup, pasta atual,
-// descritores abertos) e fica dormindo. O stdio do app aponta para /dev/null, por isso o
+// descritores abertos) e fica dormindo. Tambem testa o que o Landlock deixa o app tocar
+// (landlock-*) e repete uid, no_new_privs e capabilities pelas chamadas do sistema, porque o
+// Landlock nega a leitura do /proc, de onde vem o resto. O stdio do app aponta para /dev/null, por isso o
 // relatorio vai para arquivo.
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/capability.h>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,6 +32,50 @@ static void copy_lines(FILE* out, const char* path, const char* const* keys, int
             if (strncmp(line, keys[i], strlen(keys[i])) == 0) fputs(line, out);
     }
     fclose(f);
+}
+
+// O que o app consegue fazer com um arquivo: "ok" ou o nome do erro. Com o Landlock do
+// spawnd, so a propria pasta de dados e o codigo do app valem; o resto da "EACCES".
+static const char* outcome(int fd) {
+    if (fd >= 0) {
+        close(fd);
+        return "ok";
+    }
+    switch (errno) {
+        case EACCES: return "EACCES";
+        case ENOENT: return "ENOENT";
+        case EPERM: return "EPERM";
+        default: return "outro-erro";
+    }
+}
+
+// Pelas chamadas do sistema, sem depender do /proc (que o Landlock nega ao app).
+static void report_syscalls(FILE* f) {
+    struct __user_cap_header_struct h = {_LINUX_CAPABILITY_VERSION_3, 0};
+    struct __user_cap_data_struct d[2] = {};
+    if (syscall(SYS_capget, &h, d) == 0)
+        fprintf(f, "caps-sys: eff=%08x%08x prm=%08x%08x\n", d[1].effective, d[0].effective, d[1].permitted, d[0].permitted);
+    fprintf(f, "nnp-sys: %d\n", prctl(PR_GET_NO_NEW_PRIVS, 0, 0, 0, 0));
+    fprintf(f, "grupos-sys: %d\n", getgroups(0, nullptr));
+}
+
+static void report_landlock(FILE* f, const char* dir) {
+    fprintf(f, "landlock-le-etc-passwd: %s\n", outcome(open("/etc/passwd", O_RDONLY)));
+    fprintf(f, "landlock-le-proc: %s\n", outcome(open("/proc/self/status", O_RDONLY)));
+    fprintf(f, "landlock-le-dev-null: %s\n", outcome(open("/dev/null", O_RDONLY)));
+    char p[400];
+    snprintf(p, sizeof p, "%s/escrita.tmp", dir);
+    const char* mine = outcome(open(p, O_WRONLY | O_CREAT | O_TRUNC, 0644));
+    unlink(p);
+    fprintf(f, "landlock-escreve-nos-proprios-dados: %s\n", mine);
+    snprintf(p, sizeof p, "%s/../fora.tmp", dir);  // a pasta acima dos dados do app
+    const char* out = outcome(open(p, O_WRONLY | O_CREAT | O_TRUNC, 0644));
+    unlink(p);
+    fprintf(f, "landlock-escreve-fora: %s\n", out);
+    snprintf(p, sizeof p, "%s/../system", dir);
+    DIR* d = opendir(p);
+    fprintf(f, "landlock-lista-dados-do-sistema: %s\n", d ? "ok" : (errno == EACCES ? "EACCES" : "outro-erro"));
+    if (d) closedir(d);
 }
 
 int main() {
@@ -51,6 +100,8 @@ int main() {
             fds -= 3;  // ".", ".." e o proprio descritor da pasta
         }
         fprintf(f, "fds: %d\n", fds);
+        report_syscalls(f);
+        report_landlock(f, dir);
         fclose(f);
         if (rename(tmp, dst) != 0) (void)unlink(tmp);
     }

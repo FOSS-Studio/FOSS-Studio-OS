@@ -23,7 +23,7 @@ struct Fake : ChildOps {
     std::string log;
     int fail_at = 0, fail_err = 0;
     int calls = 0;
-    std::string cg, dir, path, argv0, env0;
+    std::string ll_app, ll_home, cg, dir, path, argv0, env0;
     bool argv1_null = false, env1_null = false;
     uint32_t gid = 0, uid = 0;
     int keep = -1;
@@ -43,6 +43,7 @@ struct Fake : ChildOps {
     int close_fds(int k) override { keep = k; return step("close", 7); }
     int stdio_null() override { return step("null", 8); }
     int change_dir(const char* d) override { dir = d; return step("cd", 9); }
+    int landlock(const LaunchPlan& p) override { ll_app = p.app_dir; ll_home = p.home; return step("ll", 11); }
     int exec(const char* p, char* const argv[], char* const envp[]) override {
         path = p;
         argv0 = argv[0] ? argv[0] : "";
@@ -77,7 +78,7 @@ struct Pipe {
     void close_w() { close(w); w = -1; }
 };
 
-const char* kAll = "cg grp gid uid caps nnp close null cd exec ";
+const char* kAll = "cg grp gid uid caps nnp close null cd ll exec ";
 
 }  // namespace
 
@@ -108,8 +109,10 @@ int main() {
     // falha em cada passo: para ali, avisa o pai com passo e errno
     const char* prefix[] = {"", "cg ", "cg grp ", "cg grp gid ", "cg grp gid uid ", "cg grp gid uid caps ",
                             "cg grp gid uid caps nnp ", "cg grp gid uid caps nnp close ",
-                            "cg grp gid uid caps nnp close null ", "cg grp gid uid caps nnp close null cd ", kAll};
-    for (int k = 1; k <= 10; k++) {
+                            "cg grp gid uid caps nnp close null ", "cg grp gid uid caps nnp close null cd ", kAll,
+                            "cg grp gid uid caps nnp close null cd ll "};
+    // o passo 11 (Landlock) roda antes do 10 (Exec): o texto esperado de cada falha vem por aqui
+    for (int k = 1; k <= 11; k++) {
         Pipe p;
         Fake f;
         f.fail_at = k;
@@ -140,6 +143,11 @@ int main() {
         check("capabilities-zeradas-antes-do-no_new_privs", caps < nnp);
         check("no_new_privs-antes-do-exec", nnp < ex);
         check("nada-de-app-roda-antes-do-uid", f.log.find("exec ") > uid);
+        const size_t cd = f.log.find("cd "), nul = f.log.find("null "), ll = f.log.find(" ll ");
+        check("landlock-depois-do-no_new_privs", nnp < ll);
+        check("landlock-depois-de-abrir-o-dev-null-e-da-pasta-de-trabalho", nul < ll && cd < ll);
+        check("landlock-antes-do-exec", ll < ex);
+        check("landlock-recebe-as-pastas-do-plano", f.ll_app == plan.app_dir && f.ll_home == plan.home);
     }
 
     // argumentos ruins: nenhum passo roda
@@ -196,8 +204,8 @@ int main() {
         };
         mk(0, 5);
         check("decod-passo-0-garbled", child_report_decode(b, 8, &s, &e) == ReportKind::Garbled);
-        mk(11, 5);
-        check("decod-passo-11-garbled", child_report_decode(b, 8, &s, &e) == ReportKind::Garbled);
+        mk(12, 5);
+        check("decod-passo-12-garbled", child_report_decode(b, 8, &s, &e) == ReportKind::Garbled);
         mk(0xFFFFFFFFu, 5);
         check("decod-passo-enorme-garbled", child_report_decode(b, 8, &s, &e) == ReportKind::Garbled);
         mk(3, 0);
@@ -210,6 +218,8 @@ int main() {
         check("decod-errno-4095-ok", child_report_decode(b, 8, &s, &e) == ReportKind::Failed && e == 4095);
         mk(1, 1);
         check("decod-passo-1-ok", child_report_decode(b, 8, &s, &e) == ReportKind::Failed && s == ChildStep::JoinCgroup);
+        mk(11, 5);
+        check("decod-passo-11-landlock-ok", child_report_decode(b, 8, &s, &e) == ReportKind::Failed && s == ChildStep::Landlock);
         mk(10, 1);
         check("decod-passo-10-ok", child_report_decode(b, 8, &s, &e) == ReportKind::Failed && s == ChildStep::Exec);
         mk(5, 1);

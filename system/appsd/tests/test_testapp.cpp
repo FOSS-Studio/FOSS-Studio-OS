@@ -153,6 +153,14 @@ int main(int, char** argv) {
         check("relatorio-home-e-status", proof.find("HOME: " + home + "\n") != std::string::npos && proof.find("NoNewPrivs:") != std::string::npos &&
                                              proof.find("CapEff:") != std::string::npos && proof.find("SigBlk:") != std::string::npos &&
                                              proof.find("cgroup: ") != std::string::npos && proof.find("fds: ") != std::string::npos);
+        check("relatorio-chamadas-do-sistema", proof.find("caps-sys: eff=") != std::string::npos && proof.find("nnp-sys: ") != std::string::npos &&
+                                                   proof.find("grupos-sys: ") != std::string::npos);
+        check("relatorio-testes-do-landlock", proof.find("landlock-le-etc-passwd: ") != std::string::npos &&
+                                                  proof.find("landlock-le-proc: ") != std::string::npos &&
+                                                  proof.find("landlock-le-dev-null: ") != std::string::npos &&
+                                                  proof.find("landlock-escreve-nos-proprios-dados: ok\n") != std::string::npos &&
+                                                  proof.find("landlock-escreve-fora: ") != std::string::npos &&
+                                                  proof.find("landlock-lista-dados-do-sistema: ") != std::string::npos);
         check("relatorio-sem-arquivo-temporario", access((home + "/proof.tmp").c_str(), F_OK) != 0);
         int st = 0;
         check("app-fica-vivo", waitpid(pid, &st, WNOHANG) == 0);
