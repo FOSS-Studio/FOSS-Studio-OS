@@ -179,7 +179,9 @@ int main(int argc, char** argv) {
             return hex == "?" ? hex : std::to_string(strtoull(hex.c_str(), nullptr, 16) & ~0x80000000ULL);
         };
         check("sinais-mascara-original-do-pai-sem-os-do-init", sem32(sig_line(out, "SigBlk:")) == sem32(orig) && sig_line(out, "SigBlk:") != "?");
-        check("sinais-nada-ignorado", sig_line(out, "SigIgn:") == "0000000000000000");
+        const std::string ign_out = sig_line(out, "SigIgn:");
+        if (ign_out != "0000000000000000") fprintf(stderr, "DIAG sinais: filho SigIgn=%s SigBlk=%s pai SigBlk=%s\n", ign_out.c_str(), sig_line(out, "SigBlk:").c_str(), orig.c_str());
+        check("sinais-nada-ignorado", ign_out == "0000000000000000");
     }
     {  // servico root, o caminho feliz
         ServiceSpec s = make("probe", true, 0, 0, 0, probe_exe.c_str(), "--probe");
