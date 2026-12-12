@@ -174,7 +174,11 @@ int main(int argc, char** argv) {
         sigaction(SIGUSR1, &o2, nullptr);
         sigprocmask(SIG_SETMASK, &old, nullptr);
         check("sinais-servico-inicia", r.ok);
-        check("sinais-mascara-original-do-pai-sem-os-do-init", sig_line(out, "SigBlk:") == orig);
+        // o sinal 32 (bit 31) a bionic bloqueia em todo processo no Termux: fora da comparacao
+        auto sem32 = [](const std::string& hex) {
+            return hex == "?" ? hex : std::to_string(strtoull(hex.c_str(), nullptr, 16) & ~0x80000000ULL);
+        };
+        check("sinais-mascara-original-do-pai-sem-os-do-init", sem32(sig_line(out, "SigBlk:")) == sem32(orig) && sig_line(out, "SigBlk:") != "?");
         check("sinais-nada-ignorado", sig_line(out, "SigIgn:") == "0000000000000000");
     }
     {  // servico root, o caminho feliz
