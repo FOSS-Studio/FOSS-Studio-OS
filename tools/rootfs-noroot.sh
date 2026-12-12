@@ -28,12 +28,24 @@ if [ -f $OS/output/appsd-build/appctl ]; then
 else
   echo "aviso: $OS/output/appsd-build/appctl nao existe (rode tools/build.sh)" >&2
 fi
+# App de TESTE, so com WITH_TESTAPP=1 (nao entra no rootfs normal): instala br.foss.testapp como
+# uid 10000, como o instalador deixaria (registro, manifesto, apps/<id>/current/bin/app e
+# data/<id>). Ele grava $HOME/proof.txt com o que o spawnd lhe deu. Ver system/appsd/testapp.
+if [ "${WITH_TESTAPP:-0}" = "1" ]; then
+  A=$OS/system/appsd/testapp
+  T=$OS/output/testapp-build
+  mkdir -p $T
+  g++ -std=c++17 -O2 -static -s $A/testapp.cpp -o $T/testapp
+  g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I$A -I$OS/sdk/app/lib $A/install_main.cpp $A/install.cpp \
+    $OS/sdk/app/lib/registry.cpp $OS/sdk/app/lib/manifest.cpp $OS/sdk/app/lib/manifest_text.cpp -o $T/testapp-install
+  $T/testapp-install $S br.foss.testapp 10000 $T/testapp background.audio
+fi
 ln -sf /lib64/ld-linux-aarch64.so.1 $S/lib/ld-linux-aarch64.so.1
 # Os servicos que nao sao root (dds 1000, spawnd 1010...) precisam atravessar e ler o
 # sistema. A raiz e as pastas do sistema ficam r-x para todos, sem escrita para grupo e
 # outros (a copia herda o modo 700 do repositorio no celular e o init recebia EACCES no exec).
 chmod 755 $S
-for d in system etc bin sbin lib lib64 usr; do
+for d in system etc bin sbin lib lib64 usr apps; do
   [ -d $S/$d ] && chmod -R u+rwX,go+rX,go-w $S/$d
 done
 # O appsd (1002) e o spawnd (1010) leem o registro de apps do instalador (data/system/packages

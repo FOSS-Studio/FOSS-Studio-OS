@@ -81,6 +81,20 @@ ignorado antes do exec (`reset_signals` em `spawnapp.cpp`), com teste. Mutantes:
 mortos; sobram dois equivalentes (restaurar a máscara ao sair do `appsd`; e `SIGCHLD` sem
 bloqueio no `spawnd`, uma corrida de microssegundos que o teste de 150 fins não acerta).
 
+App de teste, feito em 12/12 [F] (`system/appsd/testapp/`): `testapp-install <raiz> <id> <uid>
+<executável> [permissão ...]` instala um app como o instalador deixaria (registro e manifesto
+gravados pelas funções do próprio instalador, `apps/<id>/current/bin/app` com modo 0755 e
+`data/<id>` com modo 0777), e o `testapp` escreve em `$HOME/proof.txt` o que o `spawnd` lhe
+deu (uid, gid, grupos, capabilities, `NoNewPrivs`, máscara e sinais ignorados, cgroup,
+descritores abertos) e dorme. O teste confere que o `spawnd` (`launch_for_uid`) acha o
+executável e o `HOME` e que o `appsd` enxerga o app. `WITH_TESTAPP=1 tools/rootfs-noroot.sh`
+põe `br.foss.testapp` (uid 10000, `background.audio`) no rootfs; sem a variável nada muda.
+Limite [?]: sem root a pasta de dados não vira do uid do app, então fica 0777 só no teste.
+411 `ok` (gcc, clang, UBSan e ASan, sem root); 19 mutações, todas mortas (as que sobravam
+eram buracos nos testes, agora cobertos).
+Prova no QEMU (a rodar): `appctl open 10000`, depois `cat /data/br.foss.testapp/proof.txt`,
+`cat /sys/fs/cgroup/fso/app-10000/cgroup.procs` e `memory.max`.
+
 Fatia 1 do `spawnd`, feita em 03/12 [F]: biblioteca sem socket em
 `system/spawnd/`. `msg.*` (as cinco mensagens, decodificador e codificador),
 `appspawn.*` (`spawn_decide`, `spawn_handle`, `kill_handle`, `state_handle`,
