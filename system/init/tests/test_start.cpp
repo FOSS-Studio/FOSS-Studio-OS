@@ -179,9 +179,12 @@ int main(int argc, char** argv) {
             return hex == "?" ? hex : std::to_string(strtoull(hex.c_str(), nullptr, 16) & ~0x80000000ULL);
         };
         check("sinais-mascara-original-do-pai-sem-os-do-init", sem32(sig_line(out, "SigBlk:")) == sem32(orig) && sig_line(out, "SigBlk:") != "?");
+        // no Termux o shell herda sinais de tempo real ignorados (visto: 38) que o filho nao consegue
+        // limpar; so os sinais 1 a 31 contam aqui
         const std::string ign_out = sig_line(out, "SigIgn:");
-        if (ign_out != "0000000000000000") fprintf(stderr, "DIAG sinais: filho SigIgn=%s SigBlk=%s pai SigBlk=%s\n", ign_out.c_str(), sig_line(out, "SigBlk:").c_str(), orig.c_str());
-        check("sinais-nada-ignorado", ign_out == "0000000000000000");
+        const bool ign_ok = ign_out != "?" && (strtoull(ign_out.c_str(), nullptr, 16) & 0x7fffffffULL) == 0;
+        if (!ign_ok) fprintf(stderr, "DIAG sinais: filho SigIgn=%s SigBlk=%s pai SigBlk=%s\n", ign_out.c_str(), sig_line(out, "SigBlk:").c_str(), orig.c_str());
+        check("sinais-nada-ignorado", ign_ok);
     }
     {  // servico root, o caminho feliz
         ServiceSpec s = make("probe", true, 0, 0, 0, probe_exe.c_str(), "--probe");
