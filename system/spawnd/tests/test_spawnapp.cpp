@@ -96,14 +96,21 @@ struct FakeOps : ChildOps {
     bool check_signals = false;  // no filho: mascara vazia e nada ignorado (senao o passo falha)
     static bool signals_clean() {
         sigset_t cur;
-        if (sigprocmask(SIG_BLOCK, nullptr, &cur) != 0) return false;
+        if (sigprocmask(SIG_BLOCK, nullptr, &cur) != 0) return dirty("sigprocmask falhou", 0);
         for (int sig = 1; sig < NSIG; sig++) {
             if (sig == SIGKILL || sig == SIGSTOP) continue;
-            if (sigismember(&cur, sig) == 1) return false;
+            if (sigismember(&cur, sig) == 1) return dirty("bloqueado", sig);
             struct sigaction sa;
-            if (sigaction(sig, nullptr, &sa) == 0 && !(sa.sa_flags & SA_SIGINFO) && sa.sa_handler == SIG_IGN) return false;
+            if (sigaction(sig, nullptr, &sa) == 0 && !(sa.sa_flags & SA_SIGINFO) && sa.sa_handler == SIG_IGN) return dirty("ignorado", sig);
         }
         return true;
+    }
+    // Diz no stderr do filho o que sobrou (o filho so devolve EINVAL ao pai).
+    static bool dirty(const char* what, int sig) {
+        char l[80];
+        const int n = snprintf(l, sizeof l, "FILHO-SINAL: %s %d\n", what, sig);
+        if (n > 0) (void)!write(2, l, size_t(n));
+        return false;
     }
     int at(ChildStep s) {
         if (check_signals && s == ChildStep::ChangeDir && !signals_clean()) return EINVAL;
