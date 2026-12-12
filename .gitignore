@@ -12,3 +12,6 @@ system/dds/build-san/
 system/dds/build-ub/
 system/appsd/build/
 system/spawnd/build/
+sdk/app/out.txt
+system/*/b_*/
+system/init/build/
