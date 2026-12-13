@@ -2,7 +2,7 @@
 // App de TESTE (nao faz parte do sistema): escreve em $HOME/proof.txt o que o spawnd lhe deu
 // (uid, gid, grupos, capabilities, no_new_privs, mascara de sinais, cgroup, pasta atual,
 // descritores abertos) e fica dormindo. Tambem testa o que o Landlock deixa o app tocar
-// (landlock-*) e repete uid, no_new_privs e capabilities pelas chamadas do sistema, porque o
+// (landlock-*; o /etc/services existe na imagem do QEMU) e repete uid, no_new_privs e capabilities pelas chamadas do sistema, porque o
 // Landlock nega a leitura do /proc, de onde vem o resto. O stdio do app aponta para /dev/null, por isso o
 // relatorio vai para arquivo.
 #include <dirent.h>
@@ -60,7 +60,7 @@ static void report_syscalls(FILE* f) {
 }
 
 static void report_landlock(FILE* f, const char* dir) {
-    fprintf(f, "landlock-le-etc-passwd: %s\n", outcome(open("/etc/passwd", O_RDONLY)));
+    fprintf(f, "landlock-le-etc-services: %s\n", outcome(open("/etc/services", O_RDONLY)));
     fprintf(f, "landlock-le-proc: %s\n", outcome(open("/proc/self/status", O_RDONLY)));
     fprintf(f, "landlock-le-dev-null: %s\n", outcome(open("/dev/null", O_RDONLY)));
     char p[400];
@@ -91,15 +91,16 @@ int main() {
         char cwd[300];
         fprintf(f, "cwd: %s\n", getcwd(cwd, sizeof cwd) ? cwd : "(erro)");
         const char* keys[] = {"Uid:", "Gid:", "Groups:", "NoNewPrivs:", "CapEff:", "CapPrm:", "CapBnd:", "Seccomp:", "SigBlk:", "SigIgn:"};
-        copy_lines(f, "/proc/self/status", keys, 10, "");
+        copy_lines(f, "/proc/self/status", keys, 10, "status");
         copy_lines(f, "/proc/self/cgroup", nullptr, 0, "cgroup");
-        int fds = 0;
         if (DIR* d = opendir("/proc/self/fd")) {
+            int fds = 0;
             while (readdir(d)) fds++;
             closedir(d);
-            fds -= 3;  // ".", ".." e o proprio descritor da pasta
+            fprintf(f, "fds: %d\n", fds - 3);  // ".", ".." e o proprio descritor da pasta
+        } else {
+            fprintf(f, "fds: erro %s\n", strerror(errno));  // com o Landlock o /proc nao abre
         }
-        fprintf(f, "fds: %d\n", fds);
         report_syscalls(f);
         report_landlock(f, dir);
         fclose(f);

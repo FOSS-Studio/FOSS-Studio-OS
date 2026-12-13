@@ -119,8 +119,8 @@ QEMU, versão 3, o mesmo vale [?], a conferir. Por isso o `/dev/socket/dds` e o
 `/dev/socket/appsd` não entram na lista acima.
 Consequência para o app: ele não lê o `/proc`. O app de teste passou a repetir uid, grupos,
 capabilities e `no_new_privs` pelas chamadas do sistema e a gravar no `proof.txt` as linhas
-`landlock-*` (ler `/etc/passwd` e `/proc`, escrever nos próprios dados e fora, listar
-`data/system`). Esperado no QEMU: `le-etc-passwd`, `le-proc`, `escreve-fora` e
+`landlock-*` (ler `/etc/services` e `/proc`, escrever nos próprios dados e fora, listar
+`data/system`). Esperado no QEMU: `le-etc-services`, `le-proc`, `escreve-fora` e
 `lista-dados-do-sistema` dão `EACCES`; `le-dev-null` e `escreve-nos-proprios-dados` dão `ok`.
 Os testes do `spawnd` que rodam o Landlock de verdade são os `landlock-*` e `cadeia-*` de
 `test_child_real.cpp` (num filho, cada caso). Mutantes: 9, todos mortos depois de dois
