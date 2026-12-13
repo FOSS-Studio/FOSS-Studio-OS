@@ -309,3 +309,5 @@ void AppsCore::window_new(uint32_t win, uint32_t uid) {
 }
 
 void AppsCore::window_gone(uint32_t win) { plan_.window_gone(win); }
+
+void AppsCore::dds_lost() { plan_.clear_windows(); }

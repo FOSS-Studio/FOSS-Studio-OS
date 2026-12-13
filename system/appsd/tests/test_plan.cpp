@@ -76,6 +76,24 @@ int main() {
         check("sai-a-ultima-janela-do-primeiro-plano-e-o-app-segue-nele", p.fg_uid() == 10001);
         check("trocar-depois-do-gone-nao-manda-background-da-janela-morta", p.switch_to(10002, &o) && cmds(o, {F(5)}));
     }
+    // clear_windows: esquece as janelas e mantem o app da vez
+    {
+        FgPlan p;
+        p.window_new(1, 10001, &o);
+        p.window_new(2, 10002, &o);
+        p.switch_to(10001, &o);
+        p.clear_windows();
+        check("clear-zera-as-janelas-e-mantem-o-primeiro-plano", p.count() == 0 && p.fg_uid() == 10001 && p.windows_of(10001) == 0);
+        check("clear-troca-sem-janelas-nao-manda-nada", p.switch_to(10002, &o) && o.n == 0 && p.fg_uid() == 10002);
+        check("clear-janela-nova-do-primeiro-plano-ganha-foreground", p.window_new(1, 10002, &o) && cmds(o, {F(1)}));
+        FgPlan q;  // tabela cheia volta a aceitar depois do clear
+        uint32_t id = 1, uid = 10000;
+        for (uint32_t i = 0; i < kPlanMaxWindows; i++) {
+            if (!q.window_new(id++, uid, &o)) { uid++; i--; }
+        }
+        q.clear_windows();
+        check("clear-libera-a-tabela-cheia", q.count() == 0 && q.window_new(1, 10000, &o) && q.count() == 1);
+    }
     // bordas da faixa de apps e ordem depois de uma janela sair
     {
         FgPlan p;

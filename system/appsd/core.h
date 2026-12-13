@@ -63,6 +63,9 @@ public:
     // Do dds-ctl (WINDOW_NEW e WINDOW_GONE).
     void window_new(uint32_t win, uint32_t uid);
     void window_gone(uint32_t win);
+    // O canal com o DDS caiu: as janelas conhecidas deixam de valer (o DDS reenvia o que existe
+    // quando o canal volta). O app em primeiro plano continua o mesmo.
+    void dds_lost();
 
     uint32_t fg_uid() const { return plan_.fg_uid(); }
     AppState state_of(uint32_t uid) const;

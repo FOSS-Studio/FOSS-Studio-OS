@@ -54,6 +54,11 @@ void FgPlan::window_gone(uint32_t win) {
     memset(&w_[n_], 0, sizeof w_[n_]);
 }
 
+void FgPlan::clear_windows() {
+    memset(w_, 0, sizeof w_);
+    n_ = 0;
+}
+
 bool FgPlan::switch_to(uint32_t uid, PlanOut* out) {
     out->n = 0;
     if (!is_app(uid)) return false;

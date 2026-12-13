@@ -7,8 +7,8 @@ SDK := ../../sdk/app/lib
 CXXFLAGS := -std=c++17 -O2 -g -fno-exceptions -fno-rtti -Wall -Wextra -Werror -MMD -MP $(SAN) -I. -I$(SDK) -Itestapp -I../spawnd
 
 SDK_OBJ := $(BUILD)/sdk_registry.o $(BUILD)/sdk_manifest.o $(BUILD)/sdk_manifest_text.o
-LIB_OBJ := $(BUILD)/msg.o $(BUILD)/bg.o $(BUILD)/open.o $(BUILD)/plan.o $(BUILD)/core.o $(BUILD)/appreg.o $(BUILD)/spawnclient.o $(BUILD)/appserver.o $(BUILD)/daemon.o $(BUILD)/appctl.o $(BUILD)/sp_msg.o $(BUILD)/sp_lookup.o $(BUILD)/sp_launch.o $(BUILD)/sp_applimits.o $(SDK_OBJ)
-TESTS := $(BUILD)/test_msg $(BUILD)/test_bg $(BUILD)/test_open $(BUILD)/test_plan $(BUILD)/test_core $(BUILD)/test_appreg $(BUILD)/test_spawnclient $(BUILD)/test_appserver $(BUILD)/test_daemon $(BUILD)/test_appctl $(BUILD)/test_testapp
+LIB_OBJ := $(BUILD)/msg.o $(BUILD)/bg.o $(BUILD)/open.o $(BUILD)/plan.o $(BUILD)/core.o $(BUILD)/appreg.o $(BUILD)/spawnclient.o $(BUILD)/ddsclient.o $(BUILD)/dds_msg.o $(BUILD)/appserver.o $(BUILD)/daemon.o $(BUILD)/appctl.o $(BUILD)/sp_msg.o $(BUILD)/sp_lookup.o $(BUILD)/sp_launch.o $(BUILD)/sp_applimits.o $(SDK_OBJ)
+TESTS := $(BUILD)/test_msg $(BUILD)/test_bg $(BUILD)/test_open $(BUILD)/test_plan $(BUILD)/test_core $(BUILD)/test_appreg $(BUILD)/test_spawnclient $(BUILD)/test_ddsclient $(BUILD)/test_appserver $(BUILD)/test_daemon $(BUILD)/test_appctl $(BUILD)/test_testapp
 
 all: $(LIB_OBJ) $(BUILD)/appsd $(BUILD)/appctl
 
@@ -21,6 +21,11 @@ $(BUILD)/%.o: %.cpp
 
 # o formato do canal com o spawnd e o do spawnd; um so codigo para os dois lados
 $(BUILD)/sp_%.o: ../spawnd/%.cpp
+> mkdir -p $(dir $@)
+> $(CXX) $(CXXFLAGS) -c $< -o $@
+
+# idem para o canal com o DDS: o formato e o do DDS
+$(BUILD)/dds_%.o: ../dds/%.cpp
 > mkdir -p $(dir $@)
 > $(CXX) $(CXXFLAGS) -c $< -o $@
 

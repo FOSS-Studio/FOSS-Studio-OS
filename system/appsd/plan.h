@@ -43,6 +43,11 @@ public:
     // kPlanTxnMax; nada muda e out->n = 0.
     bool switch_to(uint32_t uid, PlanOut* out);
 
+    // Esquece todas as janelas e mantem o app em primeiro plano. Para quando o canal com o
+    // DDS cai: ao reconectar o DDS manda um WINDOW_NEW por janela que existe, e as que
+    // sumiram nesse meio tempo nao ficam no plano.
+    void clear_windows();
+
     // Janelas conhecidas de um uid.
     uint32_t windows_of(uint32_t uid) const;
 

@@ -509,6 +509,23 @@ int main() {
         core.window_new(18, B);  // a nona do uid B (com a 3): recusada
         check("janela-demais-recusada-no-log", env.logged("WINDOW_NEW recusado"));
     }
+    {  // dds_lost: janelas esquecidas, primeiro plano mantido, o plano volta com o WINDOW_NEW
+        Env env;
+        env.installed[A] = env.installed[B] = true;
+        AppsCore core(env);
+        core.client_message(1, SYS, open_msg(A));
+        core.spawnd_message(spawn_ok(A));
+        core.window_new(2, A);
+        core.window_new(3, B);
+        const size_t fg0 = size_t(env.count(Ev::Fg));
+        core.dds_lost();
+        check("dds-perdido-mantem-o-primeiro-plano", core.fg_uid() == A && core.plan().count() == 0);
+        core.client_message(1, SYS, open_msg(B));
+        core.spawnd_message(spawn_ok(B));
+        check("dds-perdido-troca-sem-comando", core.fg_uid() == B && env.count(Ev::Fg) == fg0);
+        core.window_new(3, B);
+        check("dds-de-volta-janela-do-primeiro-plano-ganha-foreground", env.count(Ev::Fg) == fg0 + 1 && core.plan().count() == 1);
+    }
     {  // fuzz: toda resposta sai uma vez so; ninguem fica esperando para sempre
         uint32_t seed = 12345;
         auto rnd = [&](uint32_t n) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % n; };

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
-// appsd <root> <socket> <spawnd_socket>. O resto esta em daemon.cpp.
+// appsd <root> <socket> <spawnd_socket> [<dds_ctl_socket>]. O resto esta em daemon.cpp.
 #include "daemon.h"
 
 #include <signal.h>
@@ -12,7 +12,7 @@ static void on_stop(int) { g_stop = 1; }
 int main(int argc, char** argv) {
     DaemonConfig cfg;
     if (!daemon_parse_args(argc, argv, &cfg)) {
-        fprintf(stderr, "uso: appsd <root> <socket> <spawnd_socket>\n");
+        fprintf(stderr, "uso: appsd <root> <socket> <spawnd_socket> [<dds_ctl_socket>]\n");
         return 2;
     }
     struct sigaction sa;

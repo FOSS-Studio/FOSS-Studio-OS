@@ -18,7 +18,7 @@ int64_t now_ms() {
 
 class Daemon : public CoreEnv, public AppHandler {
 public:
-    explicit Daemon(const DaemonConfig& cfg) : cfg_(cfg), core_(*this), server_(this), ep_(-1), watched_(-1), last_try_(0) {}
+    explicit Daemon(const DaemonConfig& cfg) : cfg_(cfg), core_(*this), server_(this), ep_(-1), watched_(-1), last_try_(0), dds_watched_(-1), dds_last_try_(0) {}
     ~Daemon() {
         if (ep_ >= 0) close(ep_);
     }
@@ -34,6 +34,7 @@ public:
         ev.data.u64 = 1;
         if (epoll_ctl(ep_, EPOLL_CTL_ADD, server_.epoll_fd(), &ev) != 0) return false;
         try_spawnd();
+        try_dds();
         return true;
     }
 
@@ -57,17 +58,25 @@ public:
                 if (due <= 0) try_spawnd();
                 else if (wait < 0 || due < wait) wait = int(due);
             }
+            if (cfg_.dds_path && !dds_.connected()) {
+                const int64_t due = dds_last_try_ + cfg_.reconnect_ms - now_ms();
+                if (due <= 0) try_dds();
+                else if (wait < 0 || due < wait) wait = int(due);
+            }
             struct epoll_event evs[4];
             const int n = epoll_pwait(ep_, evs, 4, wait, &wait_mask);
             for (int i = 0; i < n; i++) {
                 if (evs[i].data.u64 == 1) server_.poll(0);
-                else read_spawnd();
+                else if (evs[i].data.u64 == 2) read_spawnd();
+                else read_dds();
             }
             check_spawnd();
+            check_dds();
         }
         sigprocmask(SIG_SETMASK, &orig, nullptr);
         server_.shutdown();
         spawn_.close_fd();
+        dds_.close_fd();
         log("appsd: parou");
     }
 
@@ -87,6 +96,9 @@ public:
                      unsigned(p.cmd[i].win));
             log(l);
         }
+        if (cfg_.dds_path && !dds_.send_plan(p)) log("appsd: dds-ctl fora do ar: comandos perdidos");
+        // Se o envio fechou o canal, quem avisa o miolo e check_dds (no fim da rodada do laco):
+        // este metodo roda por dentro do miolo e ele nao pode ser mexido aqui.
     }
     void log(const char* line) override {
         char b[200];
@@ -103,6 +115,51 @@ public:
 
 private:
     static void on_spawnd_msg(void* ctx, const SpMsg& m) { static_cast<Daemon*>(ctx)->core_.spawnd_message(m); }
+    static void on_dds_msg(void* ctx, const Msg& m) { static_cast<Daemon*>(ctx)->dds_message(m); }
+
+    void dds_message(const Msg& m) {
+        switch (m.type) {
+        case kCtlWindowNew: core_.window_new(uint32_t(m.v[0]), uint32_t(m.v[1])); break;
+        case kCtlWindowGone: core_.window_gone(uint32_t(m.v[0])); break;
+        case kCtlUnresponsive: {
+            char l[96];
+            snprintf(l, sizeof l, "appsd: dds janela %u nao responde", unsigned(m.v[0]));
+            log(l);
+            break;
+        }
+        default: break;  // SNAPSHOT_READY: ainda nao ha o que fazer com ele
+        }
+    }
+
+    void try_dds() {
+        if (!cfg_.dds_path) return;
+        dds_last_try_ = now_ms();
+        if (!dds_.connect_to(cfg_.dds_path)) return;
+        struct epoll_event ev;
+        memset(&ev, 0, sizeof ev);
+        ev.events = EPOLLIN | EPOLLRDHUP;
+        ev.data.u64 = 3;
+        if (epoll_ctl(ep_, EPOLL_CTL_ADD, dds_.fd(), &ev) != 0) {
+            dds_.close_fd();
+            return;
+        }
+        dds_watched_ = dds_.fd();
+        log("appsd: dds-ctl conectado");
+    }
+    void read_dds() {
+        (void)dds_.read_all(on_dds_msg, this);
+        check_dds();
+    }
+    // O canal com o DDS fechou (EOF, lixo ou envio que falhou): o plano esquece as janelas, o
+    // DDS reenvia as que existem quando o canal voltar.
+    void check_dds() {
+        if (dds_watched_ >= 0 && !dds_.connected()) {
+            dds_watched_ = -1;
+            dds_last_try_ = now_ms();
+            core_.dds_lost();
+            log("appsd: dds-ctl desconectado");
+        }
+    }
 
     void try_spawnd() {
         last_try_ = now_ms();
@@ -135,20 +192,24 @@ private:
     AppsCore core_;
     AppServer server_;
     SpawnClient spawn_;
+    DdsClient dds_;
     int ep_;
     int watched_;
     int64_t last_try_;
+    int dds_watched_;
+    int64_t dds_last_try_;
 };
 
 }  // namespace
 
 bool daemon_parse_args(int argc, char** argv, DaemonConfig* cfg) {
-    if (argc != 4) return false;
-    for (int i = 1; i < 4; i++)
+    if (argc != 4 && argc != 5) return false;
+    for (int i = 1; i < argc; i++)
         if (!argv[i] || !argv[i][0]) return false;
     cfg->root = argv[1];
     cfg->socket_path = argv[2];
     cfg->spawnd_path = argv[3];
+    cfg->dds_path = argc == 5 ? argv[4] : nullptr;
     return true;
 }
 

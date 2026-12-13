@@ -46,12 +46,12 @@ modo 0666, uid de quem fala pelo `SO_PEERCRED`, até 48 clientes, cada conexão 
 `ConnId` que nunca se repete, para uma resposta nunca ir para outro cliente que herdou a
 vaga; mensagem inválida ou com descritor anexado derruba só aquela conexão) e `daemon.*`
 (laço com epoll; sem `spawnd` ele sobe do mesmo jeito, `OPEN` de app parado responde 4 e
-ele reconecta a cada 1 s; `SIGTERM` sai limpo e apaga o socket). O aviso ao DDS ainda só
-vai para o log (`appsd: dds FOREGROUND janela N`). Testes: 352 `ok` (gcc, clang, UBSan e
+ele reconecta a cada 1 s; `SIGTERM` sai limpo e apaga o socket). O aviso ao DDS era só
+log (`appsd: dds FOREGROUND janela N`); agora vai ao `dds-ctl` (seção "Canal com o DDS"). Testes: 352 `ok` (gcc, clang, UBSan e
 ASan, sem root, repetidos 20 vezes e sob carga), incluindo um teste de ponta a ponta com
 `spawnd` de mentira e o binário inteiro. 30 mutações, 25 mortas; as 5 que sobram são
 equivalentes (EOF detectado por dois caminhos, truncamento já coberto pelo tamanho,
-`check_spawnd` imediato ou no fim do laço). Falta: o cliente do `dds-ctl` e a prova no QEMU.
+`check_spawnd` imediato ou no fim do laço).
 
 Fatia 4, parte 3, feita em 11/12 [F]: `appctl` (`appctl.*`, `appctl_main.cpp`), a ferramenta de
 linha de comando: `appctl [-s socket] open <uid>` manda `OPEN` ao `appsd` e espera o
@@ -188,8 +188,32 @@ Limites [?]: o registro ilegível (erro de leitura) é visto como "não instalad
 app vivo; a conexão do app com o `appsd` (trabalho em segundo plano ativo) cai junto com o
 `appsd`, e o app precisa se reconectar e mandar `BG_BEGIN` de novo (o `appsd` novo o adota na
 primeira mensagem); as janelas do DDS (`WINDOW_NEW`) não são reenviadas, então o plano de
-primeiro plano recomeça sem janelas. Não vai ao DDS nada do que foi adotado, porque o
-cliente do `dds-ctl` ainda não existe.
+primeiro plano recomeça sem janelas. Quando o canal com o DDS está de pé, as janelas voltam sozinhas: o DDS manda um
+`WINDOW_NEW` por janela ao conectar.
+
+## Canal com o DDS (dds-ctl) [F: testes; QEMU ainda não]
+
+`appsd <root> <socket> <spawnd_socket> [<dds_ctl_socket>]`. O quarto argumento é opcional; sem
+ele o `appsd` se comporta como antes (comandos de primeiro plano só no log). Com ele:
+
+- `ddsclient.*`: conexão `SOCK_SEQPACKET` não bloqueante, no mesmo molde do `spawnclient`. O
+  formato é o do DDS (`../dds/msg.cpp`, `Chan::Ctl`), compilado nos dois lados. Sem fila de
+  saída: envio que falha, EOF, lixo, mensagem de direção errada ou descritor anexado fecham a
+  conexão e o laço reconecta a cada `reconnect_ms` (1 s).
+- Envio: um comando vai solto; dois ou mais vão entre `CTL_BEGIN` e `CTL_END` (a troca de apps
+  cai num quadro só; o plano tem no máximo 16 comandos, como o DDS).
+- Recepção: `WINDOW_NEW`/`WINDOW_GONE` alimentam o plano; `UNRESPONSIVE` vai para o log
+  (`appsd: dds janela N nao responde`); `SNAPSHOT_READY` é ignorado por enquanto.
+- Canal caiu: o plano esquece as janelas (`AppsCore::dds_lost`) e mantém o app em primeiro
+  plano. Ao reconectar o DDS reenvia o que existe, e a janela do app em primeiro plano ganha
+  `FOREGROUND` de novo (idempotente no DDS). Logs: `appsd: dds-ctl conectado` e
+  `appsd: dds-ctl desconectado`.
+- Limite [?]: um `BACKGROUND` perdido enquanto o canal estava fora não é reenviado; só o
+  `FOREGROUND` do app da vez é refeito. Sem DDS o `appsd` acorda a cada `reconnect_ms` para
+  tentar de novo (como com o `spawnd` ausente).
+- `etc/services` ainda não passa o quarto argumento: o `dds` que sobe hoje
+  (`/system/server/dds`) é o antigo e não cria `/dev/socket/dds-ctl`. Quando o novo entrar, é só
+  acrescentar `/dev/socket/dds-ctl` à linha do `appsd`.
 
 App de teste, feito em 12/12 [F] (`system/appsd/testapp/`): `testapp-install <raiz> <id> <uid>
 <executável> [permissão ...]` instala um app como o instalador deixaria (registro e manifesto

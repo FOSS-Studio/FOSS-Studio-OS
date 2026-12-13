@@ -6,6 +6,7 @@
 #include "daemon.h"
 
 #include "fixture.h"
+#include "../dds/msg.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -41,7 +42,7 @@ static bool uid_fn(int, void*, uint32_t* u) { *u = *g_uid; return true; }
 static volatile sig_atomic_t g_stop = 0;
 static void on_term(int) { g_stop = 1; }
 
-static std::string g_dir, g_sock, g_spawnd, g_root;
+static std::string g_dir, g_sock, g_spawnd, g_root, g_dds;
 
 static SpMsg sp(uint32_t type, uint32_t uid) {
     SpMsg m;
@@ -136,7 +137,7 @@ static uint32_t open_code(int fd, uint32_t uid, int ms = 1500) {
     return recv_bg(fd, &r, ms) == 1 && r.type == kBgOpenResult && r.uid == uid ? r.code : 0xFFFF;
 }
 
-static pid_t start_daemon(int log_fd) {
+static pid_t start_daemon(int log_fd, const char* dds = nullptr) {
     const pid_t pid = fork();
     if (pid == 0) {
         struct sigaction sa;
@@ -154,6 +155,7 @@ static pid_t start_daemon(int log_fd) {
         cfg.root = g_root.c_str();
         cfg.socket_path = g_sock.c_str();
         cfg.spawnd_path = g_spawnd.c_str();
+        cfg.dds_path = dds;
         cfg.reconnect_ms = 50;
         cfg.uid_fn = uid_fn;
         cfg.log_fd = log_fd;
@@ -180,10 +182,17 @@ static void test_args() {
     char* ok[] = {a0, a1, a2, a3};
     check("args-ok", daemon_parse_args(4, ok, &c) && !strcmp(c.root, "/") && !strcmp(c.socket_path, "/s") && !strcmp(c.spawnd_path, "/p"));
     char* few[] = {a0, a1, a2};
-    char* many[] = {a0, a1, a2, a3, a4};
+    char* with_dds[] = {a0, a1, a2, a3, a4};
+    char a5[] = "y";
+    char* many[] = {a0, a1, a2, a3, a4, a5};
     char* empty[] = {a0, a1, e, a3};
     check("args-poucos", !daemon_parse_args(3, few, &c));
-    check("args-demais", !daemon_parse_args(5, many, &c));
+    check("args-demais", !daemon_parse_args(6, many, &c));
+    DaemonConfig d;
+    check("args-com-dds", daemon_parse_args(5, with_dds, &d) && !strcmp(d.dds_path, "x") && !strcmp(d.root, "/"));
+    check("args-sem-dds-deixa-nulo", c.dds_path == nullptr);
+    char* empty_dds[] = {a0, a1, a2, a3, e};
+    check("args-dds-vazio", !daemon_parse_args(5, empty_dds, &c));
     check("args-vazio", !daemon_parse_args(4, empty, &c));
     DaemonConfig n;
     check("sem-config-nao-sobe", daemon_run(n, &g_stop) == 1);
@@ -387,6 +396,145 @@ static void test_adopt() {
     close(lp[1]);
 }
 
+// ---- lado do "DDS" de mentira (dds-ctl)
+static int g_dlis = -1, g_dd = -1;
+static bool dds_listen() {
+    g_dlis = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
+    struct sockaddr_un sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sun_family = AF_UNIX;
+    memcpy(sa.sun_path, g_dds.c_str(), g_dds.size());
+    unlink(g_dds.c_str());
+    return bind(g_dlis, (struct sockaddr*)&sa, sizeof sa) == 0 && listen(g_dlis, 4) == 0 && fcntl(g_dlis, F_SETFL, O_NONBLOCK) == 0;
+}
+static bool dds_accept(int ms) {
+    const int64_t end = now_ms() + ms;
+    while (now_ms() < end) {
+        const int fd = accept(g_dlis, nullptr, nullptr);
+        if (fd >= 0) { g_dd = fd; return true; }
+        usleep(5000);
+    }
+    return false;
+}
+static void dds_send(uint32_t type, int64_t a, int64_t b = 0) {
+    Msg m;
+    memset(&m, 0, sizeof m);
+    m.type = type;
+    m.v[0] = a;
+    m.v[1] = b;
+    uint8_t buf[kMsgMaxSize];
+    size_t n = 0;
+    if (msg_encode(Chan::Ctl, m, Dir::ToClient, buf, sizeof buf, &n)) (void)!send(g_dd, buf, n, MSG_NOSIGNAL);
+}
+static bool dds_recv(Msg* m, int ms) {
+    const int64_t end = now_ms() + ms;
+    while (now_ms() < end) {
+        uint8_t b[kMsgMaxSize + 8];
+        const ssize_t n = recv(g_dd, b, sizeof b, MSG_DONTWAIT);
+        if (n > 0) return msg_decode(Chan::Ctl, b, size_t(n), 0, Dir::ToServer, m) == DecodeError::Ok;
+        if (n == 0) return false;
+        usleep(2000);
+    }
+    return false;
+}
+// espera uma mensagem de comando com tipo e janela esperados
+static bool dds_expect(uint32_t type, int64_t win = -1) {
+    Msg m;
+    return dds_recv(&m, 2000) && m.type == type && (win < 0 || m.v[0] == win);
+}
+
+// O OPEN que o appsd recebe vira FOREGROUND/BACKGROUND no dds-ctl; WINDOW_NEW e WINDOW_GONE
+// do DDS alimentam o plano; se o canal cai o plano esquece as janelas e o appsd reconecta.
+static void test_dds() {
+    int lp[2];
+    (void)!pipe(lp);
+    fcntl(lp[0], F_SETFL, O_NONBLOCK);
+    check("dds-spawnd-escuta", spawnd_listen());
+    check("dds-escuta", dds_listen());
+    const pid_t pid = start_daemon(lp[1], g_dds.c_str());
+    check("dds-spawnd-conectou", spawnd_accept(3000));
+    check("dds-conectou", dds_accept(3000));
+    // o DDS manda o estado atual ao conectar: duas janelas do app 10000 e uma do 10001
+    dds_send(kCtlWindowNew, 7, 10000);
+    dds_send(kCtlWindowNew, 8, 10000);
+    dds_send(kCtlWindowNew, 9, 10001);
+    dds_send(kCtlWindowNew, 3, 1000);  // de sistema: fica fora
+    usleep(100000);
+    int a = connect_app(1000);
+    SpMsg m;
+    // abre o 10000: sem app antes, so FOREGROUND das duas janelas, numa transacao
+    check("dds-open-1-spawn", send_bg(a, bg(kBgOpen, 0, 10000)) && spawnd_recv(&m, 2000) && m.type == kSpSpawn);
+    SpMsg res = sp(kSpResult, 10000);
+    res.code = kSpOk;
+    spawnd_send(res);
+    BgMsg r;
+    check("dds-open-1-ok", recv_bg(a, &r, 2000) == 1 && r.code == kOpenOk);
+    check("dds-open-1-begin", dds_expect(kCtlBegin));
+    check("dds-open-1-fg-7", dds_expect(kCtlForeground, 7));
+    check("dds-open-1-fg-8", dds_expect(kCtlForeground, 8));
+    check("dds-open-1-end", dds_expect(kCtlEnd));
+    // troca para o 10001: BACKGROUND das janelas do antigo, FOREGROUND da do novo
+    check("dds-open-2-spawn", send_bg(a, bg(kBgOpen, 0, 10001)));
+    while (spawnd_recv(&m, 1000) && m.type != kSpSpawn) {}
+    res = sp(kSpResult, 10001);
+    res.code = kSpOk;
+    spawnd_send(res);
+    check("dds-open-2-ok", recv_bg(a, &r, 2000) == 1 && r.code == kOpenOk);
+    check("dds-open-2-begin", dds_expect(kCtlBegin));
+    check("dds-open-2-bg-7", dds_expect(kCtlBackground, 7));
+    check("dds-open-2-bg-8", dds_expect(kCtlBackground, 8));
+    check("dds-open-2-fg-9", dds_expect(kCtlForeground, 9));
+    check("dds-open-2-end", dds_expect(kCtlEnd));
+    // janela nova do app em primeiro plano ganha FOREGROUND solto
+    dds_send(kCtlWindowNew, 10, 10001);
+    check("dds-janela-nova-do-primeiro-plano", dds_expect(kCtlForeground, 10));
+    // o canal cai: o appsd reconecta e o plano recomeca das janelas que o DDS mandar
+    close(g_dd);
+    g_dd = -1;
+    check("dds-reconecta", dds_accept(3000));
+    dds_send(kCtlWindowNew, 20, 10000);  // so esta e a do 10001 existem agora
+    dds_send(kCtlWindowNew, 21, 10001);
+    check("dds-depois-de-reconectar-primeiro-plano-de-novo", dds_expect(kCtlForeground, 21));
+    // volta ao 10000: so as janelas que o DDS reenviou entram (a 9 e a 10 sumiram do plano)
+    check("dds-open-3", send_bg(a, bg(kBgOpen, 0, 10000)));
+    check("dds-open-3-ok", recv_bg(a, &r, 2000) == 1 && r.code == kOpenOk);
+    check("dds-open-3-begin", dds_expect(kCtlBegin));
+    check("dds-open-3-bg-21", dds_expect(kCtlBackground, 21));
+    check("dds-open-3-fg-20", dds_expect(kCtlForeground, 20));
+    check("dds-open-3-end", dds_expect(kCtlEnd));
+    // janela que acaba sai do plano
+    dds_send(kCtlWindowGone, 20);
+    dds_send(kCtlUnresponsive, 21);
+    usleep(100000);
+    check("dds-open-4", send_bg(a, bg(kBgOpen, 0, 10001)));
+    check("dds-open-4-ok", recv_bg(a, &r, 2000) == 1 && r.code == kOpenOk);
+    check("dds-open-4-so-foreground-21", dds_expect(kCtlForeground, 21));
+    // lixo do DDS derruba o canal e o appsd volta
+    const uint8_t junk[3] = {1, 2, 3};
+    (void)!send(g_dd, junk, sizeof junk, MSG_NOSIGNAL);
+    close(g_dd);
+    g_dd = -1;
+    check("dds-reconecta-depois-do-lixo", dds_accept(3000));
+    char buf[4096];
+    const ssize_t n = read(lp[0], buf, sizeof buf - 1);
+    buf[n > 0 ? n : 0] = 0;
+    check("dds-log-conectado", strstr(buf, "dds-ctl conectado") != nullptr);
+    check("dds-log-desconectado", strstr(buf, "dds-ctl desconectado") != nullptr);
+    check("dds-log-nao-responde", strstr(buf, "dds janela 21 nao responde") != nullptr);
+    close(a);
+    safe_kill(pid, SIGTERM);
+    int code = -1;
+    check("dds-termina", wait_exit(pid, &code, 3000) && code == 0);
+    if (code == -1) safe_kill(pid, SIGKILL);
+    close(g_sd);
+    close(g_lis);
+    close(g_dd);
+    close(g_dlis);
+    g_sd = g_lis = g_dd = g_dlis = -1;
+    close(lp[0]);
+    close(lp[1]);
+}
+
 static void test_bad_socket() {
     const pid_t pid = fork();
     if (pid == 0) {
@@ -450,11 +598,13 @@ int main(int, char** argv) {
     g_dir = r;
     g_sock = g_dir + "/appsd.sock";
     g_spawnd = g_dir + "/spawnd.sock";
+    g_dds = g_dir + "/dds-ctl.sock";
     check("monta-registro", fx_add_app(r, "br.t.musica", 10000, "background.audio\n") && fx_add_app(r, "br.t.outro", 10001, ""));
 
     test_args();
     test_flow();
     test_adopt();
+    test_dds();
     test_bad_socket();
     test_binary(bin.c_str());
     fx_rm_rf(r);
