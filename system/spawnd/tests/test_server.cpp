@@ -149,6 +149,106 @@ static void test_kill_state() {
     close(c);
 }
 
+// Quem conecta depois (appsd reiniciado) recebe um LIVE por app que roda, com o estado.
+static uint8_t* filler_buf_sink() {
+    static uint8_t b[kSpMaxSize + 8];
+    return b;
+}
+
+static void test_live() {
+    BE.reset();
+    SpawnServer S(&BE);
+    S.set_uid_fn(uid_tbl, nullptr);
+    int c = connect_client(S);
+    SpMsg r;
+    check("live-sem-apps-nao-manda-nada", recv_sp(c, &r) == 0);
+    (void)rt(S, c, mk(kSpSpawn, 10000), &r);
+    (void)rt(S, c, mk(kSpSpawn, 10002), &r);
+    (void)rt(S, c, mk(kSpSpawn, 10005), &r);
+    (void)rt(S, c, mk(kSpSpawn, 10007), &r);
+    check("live-estado-vai-para-a-tabela", send_sp(c, mk(kSpSetState, 10002, kSpBackground)) && (S.poll(0), true) &&
+                                               S.table().state_of(10002) == kSpBackground && S.table().state_of(10000) == kSpForeground);
+    check("live-set-state-de-quem-nao-roda-nao-grava", send_sp(c, mk(kSpSetState, 10009, kSpBackground)) && (S.poll(0), true) &&
+                                                          S.table().state_of(10009) == kSpForeground);
+    check("live-nao-e-reenviado-ao-cliente-atual", recv_sp(c, &r) == 0);
+    (void)S.notify_exited(10007, kSpExit, 0);
+    recv_sp(c, &r);  // o EXITED
+    close(c);
+    S.poll(0);
+    check("live-appsd-saiu", !S.connected() && S.table().count() == 3);
+    c = connect_client(S);
+    check("live-conectou", c >= 0 && S.connected());
+    SpMsg a, b, d, e;
+    check("live-tres-apps", recv_sp(c, &a) == 1 && recv_sp(c, &b) == 1 && recv_sp(c, &d) == 1 && recv_sp(c, &e) == 0);
+    check("live-em-ordem-de-uid", a.type == kSpLive && a.uid == 10000 && b.uid == 10002 && d.uid == 10005);
+    check("live-com-estado", a.state == kSpForeground && b.state == kSpBackground && d.state == kSpForeground);
+    check("live-sem-o-app-que-morreu", a.uid != 10007 && b.uid != 10007 && d.uid != 10007);
+    check("live-so-os-campos-do-live", a.code == 0 && a.how == 0 && a.value == 0);
+    // depois do LIVE a conversa segue normal
+    check("live-spawn-de-quem-ja-roda-4", rt(S, c, mk(kSpSpawn, 10002), &r) && r.type == kSpResult && r.code == kSpRunning);
+    check("live-kill-de-adotado-vale", send_sp(c, mk(kSpKill, 10005)) && (S.poll(0), true) && BE.n_kill == 1 && BE.last_kill == 10005);
+    check("live-set-state-de-adotado-vale", send_sp(c, mk(kSpSetState, 10000, kSpBackground)) && (S.poll(0), true) &&
+                                                BE.last_state_uid == 10000 && BE.last_state == kSpBackground);
+    // o estado muda no novo appsd e a terceira conexao ve o estado mais novo
+    close(c);
+    S.poll(0);
+    c = connect_client(S);
+    SpMsg x, y, z;
+    check("live-ve-o-estado-mais-novo", recv_sp(c, &x) == 1 && recv_sp(c, &y) == 1 && recv_sp(c, &z) == 1 && x.uid == 10000 &&
+                                          x.state == kSpBackground && y.state == kSpBackground && z.state == kSpForeground);
+    // o app que morre e volta nasce em primeiro plano
+    (void)S.notify_exited(10002, kSpExit, 0);
+    recv_sp(c, &r);
+    (void)rt(S, c, mk(kSpSpawn, 10002), &r);
+    close(c);
+    S.poll(0);
+    c = connect_client(S);
+    SpMsg p, q, w;
+    check("live-app-novo-do-mesmo-uid-em-primeiro-plano", recv_sp(c, &p) == 1 && recv_sp(c, &q) == 1 && recv_sp(c, &w) == 1 && q.uid == 10002 &&
+                                                         q.state == kSpForeground);
+    close(c);
+    S.poll(0);
+    // outro uid tentando conectar nao ve nada
+    g_uid = 1500;
+    int sv[2];
+    check("live-uid-errado-nao-recebe", socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv) == 0 && !S.add_client(sv[0]) &&
+                                           recv_sp(sv[1], &r) == -1);
+    close(sv[1]);
+    g_uid = 1002;
+}
+
+// Muitos apps vivos e uma conexao que nao aguenta: cai, e quem reconecta recebe tudo de novo.
+static void test_live_overflow() {
+    BE.reset();
+    SpawnServer S(&BE);
+    S.set_uid_fn(uid_tbl, nullptr);
+    int c = connect_client(S);
+    SpMsg r;
+    for (uint32_t u = 10000; u < 10016; u++) (void)rt(S, c, mk(kSpSpawn, u), &r);
+    close(c);
+    S.poll(0);
+    check("live-excesso-tabela-cheia", S.table().count() == 16);
+    int sv[2];
+    bool ok = socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv) == 0;
+    // a fila do cliente ja esta cheia: o primeiro LIVE nao cabe e a conexao cai
+    const uint8_t filler[16] = {};
+    int filled = 0;
+    while (ok && send(sv[0], filler, sizeof filler, MSG_DONTWAIT | MSG_NOSIGNAL) == ssize_t(sizeof filler)) filled++;
+    check("live-excesso-fila-encheu", filled > 0);
+    ok = ok && S.add_client(sv[0]);
+    check("live-excesso-conexao-cai", ok && !S.connected());
+    int dropped = 0;
+    while (recv(sv[1], filler_buf_sink(), 16, MSG_DONTWAIT) > 0) dropped++;
+    check("live-excesso-nada-do-live-entrou", dropped == filled);
+    close(sv[1]);
+    S.poll(0);
+    int c2 = connect_client(S);
+    int again = 0;
+    while (recv_sp(c2, &r) == 1) again++;
+    check("live-excesso-quem-reconecta-recebe", S.connected() && again == 16);
+    close(c2);
+}
+
 static void test_exited() {
     BE.reset();
     SpawnServer S(&BE);
@@ -527,6 +627,8 @@ static void test_real_socket() {
 int main() {
     test_spawn_paths();
     test_kill_state();
+    test_live();
+    test_live_overflow();
     test_exited();
     test_access();
     test_bad_input();

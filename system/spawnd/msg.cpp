@@ -21,6 +21,7 @@ size_t sp_msg_size(uint32_t type, SpDir dir) {
     } else {
         if (type == kSpResult) return kSpHeader + 8;  // uid, codigo
         if (type == kSpExited) return kSpHeader + 12;  // uid, como, valor
+        if (type == kSpLive) return kSpHeader + 8;     // uid, estado
     }
     return 0;
 }
@@ -43,6 +44,7 @@ SpDecodeError sp_decode(const uint8_t* p, size_t n, uint32_t nfds, SpDir dir, Sp
     case kSpKill:
         break;
     case kSpSetState:
+    case kSpLive:
         m.state = le32(p + kSpHeader + 4);
         if (m.state > kSpStateMax) return SpDecodeError::BadField;
         break;
@@ -81,13 +83,16 @@ bool sp_encode(const SpMsg& m, SpDir dir, uint8_t* out, size_t cap, size_t* n) {
     case kSpExited:
         if (m.code != 0 || m.state != 0 || m.how > kSpHowMax) return false;
         break;
+    case kSpLive:
+        if (m.code != 0 || m.how != 0 || m.value != 0 || m.state > kSpStateMax) return false;
+        break;
     default:
         return false;
     }
     put32(out, m.type);
     put32(out + 4, uint32_t(total));
     put32(out + kSpHeader, m.uid);
-    if (m.type == kSpSetState) put32(out + kSpHeader + 4, m.state);
+    if (m.type == kSpSetState || m.type == kSpLive) put32(out + kSpHeader + 4, m.state);
     if (m.type == kSpResult) put32(out + kSpHeader + 4, m.code);
     if (m.type == kSpExited) {
         put32(out + kSpHeader + 4, m.how);

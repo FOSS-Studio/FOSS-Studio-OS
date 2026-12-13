@@ -11,9 +11,10 @@ constexpr uint32_t kSpHeader = 8;
 constexpr uint32_t kSpMaxSize = 64;
 
 // appsd -> spawnd: SPAWN (1), KILL (2) e SET_STATE (3). spawnd -> appsd:
-// SPAWN_RESULT (101) e EXITED (102). Os numeros repetem os de outros canais de proposito (sockets
+// SPAWN_RESULT (101), EXITED (102) e LIVE (103: um app que ja rodava quando o appsd conectou,
+// com o estado atual; o spawnd manda um por app logo depois de aceitar a conexao). Os numeros repetem os de outros canais de proposito (sockets
 // separados); o decodificador de cada canal so conhece os seus.
-enum SpType : uint32_t { kSpSpawn = 1, kSpKill = 2, kSpSetState = 3, kSpResult = 101, kSpExited = 102 };
+enum SpType : uint32_t { kSpSpawn = 1, kSpKill = 2, kSpSetState = 3, kSpResult = 101, kSpExited = 102, kSpLive = 103 };
 
 // Codigos do SPAWN_RESULT. 0 so depois de o programa do app ter sido executado de
 // fato; se o exec falhar, 3.
@@ -43,7 +44,7 @@ struct SpMsg {
     uint32_t code;   // SPAWN_RESULT (SpCode)
     uint32_t how;    // EXITED (SpHow)
     uint32_t value;  // EXITED
-    uint32_t state;  // SET_STATE (SpState)
+    uint32_t state;  // SET_STATE e LIVE (SpState)
 };
 
 enum class SpDecodeError : uint8_t { Ok, TooShort, BadLength, UnknownType, BadField, BadFds };

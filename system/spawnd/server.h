@@ -62,6 +62,7 @@ private:
     bool handle(const SpMsg& m);
     bool send_msg(const SpMsg& m);
     void drop_client();
+    void send_live();
 
     SpawnBackend* be_;
     RunTable table_;

@@ -166,6 +166,31 @@ falta de memória no cgroup), `SIGSEGV`, `SIGABRT`, `SIGBUS`, `SIGFPE`, `SIGILL`
 `morto pelo sinal N`. Sem mudança de protocolo. O número da chamada que faltou na lista do
 seccomp continua só no `dmesg` (`audit: ... syscall=N`): o kernel não o entrega ao `wait`.
 
+Adoção dos apps vivos, 13/12 [F nos testes; a prova no QEMU vem depois] [D: o dono escolheu
+adotar, com estado completo e conferência cruzada]: o `appsd` não guarda nada em disco; quem
+sabe o que roda é o `spawnd`, que é o pai dos apps. Mensagem nova do `spawnd` para o `appsd`:
+`LIVE` (103: uid e estado, 16 bytes). Logo depois de aceitar a conexão do `appsd`, o `spawnd`
+manda um `LIVE` por app que roda, em ordem de uid, com o último estado que o `appsd` pediu
+(`SET_STATE`; processo novo nasce em primeiro plano). O `RunTable` do `spawnd` ganhou o estado
+por app e a lista dos que rodam. Se a conexão não aguentar a lista (fila cheia), ela cai e o
+`appsd` reconecta e recebe tudo de novo. No `appsd` (`AppsCore::live`):
+- uid fora de 10000 a 19999: ignorado, com log;
+- app que o `appsd` já conhece (um `OPEN` em andamento, ou só o `spawnd` que voltou): fica
+  como está;
+- instalado no registro: entra como rodando, com os tipos de segundo plano do manifesto, e o
+  log diz `appsd: app N adotado (primeiro plano|segundo plano)`; em primeiro plano ele toma
+  a frente do plano (se vierem dois, fica o último e o outro recebe `SET_STATE` de segundo
+  plano); em segundo plano não toma a frente;
+- não instalado: `appsd: app N vivo mas nao instalado: morto` e um `KILL` ao `spawnd`;
+- tabela de apps cheia: log, sem adotar e sem matar.
+Depois disso um `OPEN` do app adotado responde `OK` na hora, sem pedir processo novo.
+Limites [?]: o registro ilegível (erro de leitura) é visto como "não instalado" e mataria o
+app vivo; a conexão do app com o `appsd` (trabalho em segundo plano ativo) cai junto com o
+`appsd`, e o app precisa se reconectar e mandar `BG_BEGIN` de novo (o `appsd` novo o adota na
+primeira mensagem); as janelas do DDS (`WINDOW_NEW`) não são reenviadas, então o plano de
+primeiro plano recomeça sem janelas. Não vai ao DDS nada do que foi adotado, porque o
+cliente do `dds-ctl` ainda não existe.
+
 App de teste, feito em 12/12 [F] (`system/appsd/testapp/`): `testapp-install <raiz> <id> <uid>
 <executável> [permissão ...]` instala um app como o instalador deixaria (registro e manifesto
 gravados pelas funções do próprio instalador, `apps/<id>/current/bin/app` com modo 0755 e
@@ -765,5 +790,5 @@ O app que não declarou tipo nunca entra na classe 2.
    atual; até lá a concessão é só pelo `configuracoes`.
 6. Quem reinicia o `appsd` se ele cair: o `init` (supervisor de `system/init`, 5 s depois
    do início anterior, só registra no log; `docs/init.md`). O `launchd` do Apple também
-   reinicia serviços que travam [F, macOS]. Ainda em aberto: o que acontece quando só o
-   `appsd` cai e volta com o `spawnd` e os apps vivos [?].
+   reinicia serviços que travam [F, macOS]. O que acontece quando só o `appsd` cai e volta
+   com o `spawnd` e os apps vivos: os apps ficam e são **adotados** (abaixo, "Adoção").

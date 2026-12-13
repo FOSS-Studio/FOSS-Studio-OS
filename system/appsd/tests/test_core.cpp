@@ -86,6 +86,7 @@ static BgMsg begin_msg(uint32_t kind) { BgMsg m{}; m.type = kBgBegin; m.kind = k
 static BgMsg end_msg(uint32_t kind) { BgMsg m{}; m.type = kBgEnd; m.kind = kind; return m; }
 static SpMsg spawn_ok(uint32_t uid, uint32_t code = kSpOk) { SpMsg m{}; m.type = kSpResult; m.uid = uid; m.code = code; return m; }
 static SpMsg exited_how_msg(uint32_t uid, uint32_t how, uint32_t value) { SpMsg m{}; m.type = kSpExited; m.uid = uid; m.how = how; m.value = value; return m; }
+static SpMsg live_msg(uint32_t uid, uint32_t state) { SpMsg m{}; m.type = kSpLive; m.uid = uid; m.state = state; return m; }
 static SpMsg exited_msg(uint32_t uid) { SpMsg m{}; m.type = kSpExited; m.uid = uid; m.how = kSpExit; m.value = 0; return m; }
 
 constexpr uint32_t SYS = 0;      // root
@@ -253,6 +254,104 @@ int main() {
         core.client_message(1, SYS, open_msg(A));
         core.spawnd_message(spawn_ok(A, kSpRunning));
         check("codigo-4-conta-como-rodando", core.state_of(A) == AppState::Running && env.open_result(1)->b.code == kOpenOk && core.fg_uid() == A);
+    }
+    {  // LIVE: o appsd reiniciou e o spawnd conta o que ja roda
+        Env env;
+        env.installed[A] = env.installed[B] = true;
+        env.declared[A] = 1;
+        AppsCore core(env);
+        core.spawnd_message(live_msg(A, kSpForeground));
+        check("live-adota-em-primeiro-plano", core.state_of(A) == AppState::Running && core.app_count() == 1 && core.fg_uid() == A);
+        check("live-nao-pede-spawn", env.spawn_msgs(kSpSpawn, A) == 0 && env.spawn_msgs(kSpKill, A) == 0);
+        check("live-loga-a-adocao", env.logged("app 10010 adotado (primeiro plano)"));
+        core.spawnd_message(live_msg(B, kSpBackground));
+        check("live-segundo-plano-adota-sem-tomar-a-frente", core.state_of(B) == AppState::Running && core.fg_uid() == A);
+        check("live-loga-segundo-plano", env.logged("app 10011 adotado (segundo plano)"));
+        // OPEN de app adotado responde na hora, sem criar processo
+        core.client_message(7, SYS, open_msg(A));
+        const Ev* r = env.open_result(7);
+        check("live-open-do-adotado-responde-ok", r && r->b.code == kOpenOk && env.spawn_msgs(kSpSpawn, A) == 0);
+        core.client_message(8, SYS, open_msg(B));
+        r = env.open_result(8);
+        check("live-open-do-adotado-em-segundo-plano-ok-e-vai-para-a-frente", r && r->b.code == kOpenOk && env.spawn_msgs(kSpSpawn, B) == 0 && core.fg_uid() == B);
+        check("live-troca-de-plano-avisa-o-spawnd", env.spawn_msgs(kSpSetState, A) >= 1 && env.spawn_msgs(kSpSetState, B) >= 1);
+        // o fim do app adotado limpa o estado
+        core.spawnd_message(exited_msg(A));
+        check("live-fim-do-adotado-limpa", core.state_of(A) == AppState::None && core.app_count() == 1);
+    }
+    {  // trabalho em segundo plano do adotado segue a declaracao do manifesto
+        Env env;
+        env.installed[A] = env.installed[B] = true;
+        env.declared[A] = 1;
+        AppsCore core(env);
+        core.spawnd_message(live_msg(A, kSpForeground));
+        core.spawnd_message(live_msg(B, kSpForeground));
+        core.client_message(9, A, begin_msg(kBgAudio));
+        check("live-adotado-guarda-o-que-declarou", env.bg_code(9) == kBgNotAllowed || env.bg_code(9) == kBgOk);
+        Env e2;
+        e2.installed[A] = e2.installed[B] = true;
+        e2.declared[A] = 1;
+        AppsCore c2(e2);
+        c2.spawnd_message(live_msg(A, kSpForeground));
+        c2.client_message(9, A, begin_msg(kBgAudio));
+        check("live-adotado-no-primeiro-plano-begin-ok", e2.bg_code(9) == kBgOk);
+        c2.spawnd_message(live_msg(B, kSpBackground));
+        c2.client_message(10, B, begin_msg(kBgAudio));
+        check("live-adotado-sem-declaracao-recusa", e2.bg_code(10) == kBgNotDeclared);
+    }
+    {  // LIVE de app nao instalado: morto, nao adotado
+        Env env;
+        AppsCore core(env);
+        core.spawnd_message(live_msg(A, kSpForeground));
+        check("live-nao-instalado-nao-entra", core.state_of(A) == AppState::None && core.app_count() == 0 && core.fg_uid() == 0);
+        check("live-nao-instalado-leva-kill", env.spawn_msgs(kSpKill, A) == 1);
+        check("live-nao-instalado-loga", env.logged("app 10010 vivo mas nao instalado: morto"));
+    }
+    {  // LIVE com spawnd caido ao enviar o KILL nao derruba nada
+        Env env;
+        env.spawnd_up = false;
+        AppsCore core(env);
+        core.spawnd_message(live_msg(A, kSpForeground));
+        check("live-kill-sem-spawnd-nao-quebra", core.app_count() == 0 && env.spawn_msgs(kSpKill, A) == 0);
+    }
+    {  // dois em primeiro plano: o ultimo fica, o outro vai para segundo plano
+        Env env;
+        env.installed[A] = env.installed[B] = true;
+        AppsCore core(env);
+        core.spawnd_message(live_msg(A, kSpForeground));
+        core.spawnd_message(live_msg(B, kSpForeground));
+        check("live-dois-no-primeiro-plano-o-ultimo-fica", core.fg_uid() == B);
+        check("live-o-que-perdeu-a-frente-vai-para-segundo-plano", env.spawn_msgs(kSpSetState, A) >= 1);
+    }
+    {  // app que o appsd ja conhece fica como esta (spawnd que voltou)
+        Env env;
+        env.installed[A] = true;
+        AppsCore core(env);
+        core.client_message(7, SYS, open_msg(A));
+        core.spawnd_message(spawn_ok(A));
+        const size_t before = env.ev.size();
+        core.spawnd_message(live_msg(A, kSpBackground));
+        check("live-de-app-conhecido-ignora", core.app_count() == 1 && core.fg_uid() == A && env.ev.size() == before);
+        Env e2;
+        e2.installed[A] = true;
+        AppsCore c2(e2);
+        c2.client_message(7, SYS, open_msg(A));  // criando (Starting), sem o resultado ainda
+        c2.spawnd_message(live_msg(A, kSpForeground));
+        check("live-de-app-sendo-criado-ignora", c2.state_of(A) == AppState::Starting && c2.app_count() == 1);
+        c2.spawnd_message(spawn_ok(A, kSpRunning));
+        check("live-e-depois-o-resultado-4-continua-valendo", c2.state_of(A) == AppState::Running && e2.open_result(7) && e2.open_result(7)->b.code == kOpenOk);
+    }
+    {  // uids de fora da faixa e tabela cheia
+        Env env;
+        AppsCore core(env);
+        for (uint32_t u : {0u, 1u, 9999u, 20000u, 0xFFFFFFFFu}) core.spawnd_message(live_msg(u, kSpForeground));
+        check("live-fora-da-faixa-ignorado", core.app_count() == 0 && env.spawn_msgs(kSpKill, 9999) == 0 && env.logged("fora da faixa"));
+        Env e2;
+        for (uint32_t u = 10000; u < 10000 + 70; u++) e2.installed[u] = true;
+        AppsCore c2(e2);
+        for (uint32_t u = 10000; u < 10000 + 70; u++) c2.spawnd_message(live_msg(u, kSpBackground));
+        check("live-tabela-cheia-adota-ate-o-limite", c2.app_count() == kCoreMaxApps && e2.logged("tabela de apps cheia, app vivo nao adotado"));
+        check("live-tabela-cheia-nao-mata-os-que-nao-coube", e2.spawn_msgs(kSpKill, 10069) == 0);
     }
     {  // texto do fim do app
         char t[96];

@@ -121,6 +121,35 @@ int main() {
         check("todos-terminam", ok && t.count() == 0);
     }
 
+    // estado e lista dos que rodam (para o LIVE)
+    {
+        RunTable t;
+        check("estado-de-quem-nao-roda-e-primeiro-plano", t.state_of(10000) == kSpForeground && t.state_of(5) == kSpForeground);
+        check("estado-de-quem-nao-roda-recusa", !t.set_state(10000, kSpBackground) && t.state_of(10000) == kSpForeground);
+        t.mark_started(10000);
+        t.mark_started(10003);
+        t.mark_started(19999);
+        check("processo-novo-nasce-em-primeiro-plano", t.state_of(10000) == kSpForeground && t.state_of(10003) == kSpForeground);
+        check("segundo-plano", t.set_state(10003, kSpBackground) && t.state_of(10003) == kSpBackground && t.state_of(10000) == kSpForeground);
+        check("volta-ao-primeiro-plano", t.set_state(10003, kSpForeground) && t.state_of(10003) == kSpForeground);
+        check("estado-invalido-recusa", !t.set_state(10003, 2) && t.state_of(10003) == kSpForeground);
+        check("estado-fora-da-faixa-recusa", !t.set_state(9999, kSpBackground) && !t.set_state(20000, kSpBackground));
+        t.set_state(10003, kSpBackground);
+        t.set_state(19999, kSpBackground);
+        check("estado-no-ultimo-uid", t.state_of(19999) == kSpBackground && t.state_of(10000) == kSpForeground);
+        t.mark_exited(10003);
+        t.mark_started(10003);
+        check("estado-zera-quando-o-app-morre", t.state_of(10003) == kSpForeground && t.state_of(19999) == kSpBackground);
+        check("lista-do-primeiro", t.next_running(0) == 10000 && t.next_running(10000) == 10000 && t.next_running(9999) == 10000);
+        check("lista-do-seguinte", t.next_running(10001) == 10003 && t.next_running(10004) == 19999);
+        check("lista-do-ultimo", t.next_running(19999) == 19999 && t.next_running(20000) == 0 && t.next_running(0xFFFFFFFFu) == 0);
+        uint32_t seen[4], k = 0;
+        for (uint32_t u = t.next_running(0); u != 0 && k < 4; u = t.next_running(u + 1)) seen[k++] = u;
+        check("lista-percorre-todos-em-ordem", k == 3 && seen[0] == 10000 && seen[1] == 10003 && seen[2] == 19999);
+        RunTable v;
+        check("lista-vazia", v.next_running(0) == 0);
+    }
+
     // modelo de referencia: o spawnd inteiro contra uma lista simples
     {
         RunTable t;

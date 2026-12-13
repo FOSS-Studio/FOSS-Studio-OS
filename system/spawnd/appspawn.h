@@ -19,9 +19,16 @@ public:
     // Marca como terminado. false se fora da faixa ou se nao estava rodando.
     bool mark_exited(uint32_t uid);
     uint32_t count() const { return n_; }
+    // Ultimo estado pedido (SpState) de um app que roda; nasce em primeiro plano. Fora da faixa
+    // ou sem rodar: false e nada muda.
+    bool set_state(uint32_t uid, uint32_t state);
+    uint32_t state_of(uint32_t uid) const;  // kSpForeground se o uid nao roda
+    // Proximo uid que roda, de `from` (inclusive) para cima; 0 se nao ha mais.
+    uint32_t next_running(uint32_t from) const;
 
 private:
     uint8_t bits_[(kSpAppCount + 7) / 8];
+    uint8_t bg_[(kSpAppCount + 7) / 8];  // 1 = segundo plano
     uint32_t n_;
 };
 

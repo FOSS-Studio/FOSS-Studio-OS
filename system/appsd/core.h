@@ -58,7 +58,7 @@ public:
 
     void spawnd_connected();
     void spawnd_lost();  // quem esperava a criacao recebe kOpenFailed
-    void spawnd_message(const SpMsg& m);  // SPAWN_RESULT e EXITED (ToClient)
+    void spawnd_message(const SpMsg& m);  // SPAWN_RESULT, EXITED e LIVE (ToClient)
 
     // Do dds-ctl (WINDOW_NEW e WINDOW_GONE).
     void window_new(uint32_t win, uint32_t uid);
@@ -86,6 +86,7 @@ private:
     void switch_to(uint32_t uid, bool fresh);
     void spawn_result(const SpMsg& m);
     void exited(const SpMsg& m);
+    void live(const SpMsg& m);
     void reply_waiters(Rec* r, uint32_t code);
     bool send_state(uint32_t uid, uint32_t state);
 

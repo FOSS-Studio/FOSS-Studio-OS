@@ -7,7 +7,10 @@ namespace {
 bool in_range(uint32_t uid) { return uid >= kSpAppUidFirst && uid <= kSpAppUidLast; }
 }  // namespace
 
-RunTable::RunTable() : n_(0) { memset(bits_, 0, sizeof bits_); }
+RunTable::RunTable() : n_(0) {
+    memset(bits_, 0, sizeof bits_);
+    memset(bg_, 0, sizeof bg_);
+}
 
 bool RunTable::running(uint32_t uid) const {
     if (!in_range(uid)) return false;
@@ -19,6 +22,7 @@ bool RunTable::mark_started(uint32_t uid) {
     if (!in_range(uid) || running(uid)) return false;
     const uint32_t i = uid - kSpAppUidFirst;
     bits_[i / 8] = uint8_t(bits_[i / 8] | (1u << (i % 8)));
+    bg_[i / 8] = uint8_t(bg_[i / 8] & ~(1u << (i % 8)));  // processo novo: primeiro plano
     n_++;
     return true;
 }
@@ -27,8 +31,30 @@ bool RunTable::mark_exited(uint32_t uid) {
     if (!in_range(uid) || !running(uid)) return false;
     const uint32_t i = uid - kSpAppUidFirst;
     bits_[i / 8] = uint8_t(bits_[i / 8] & ~(1u << (i % 8)));
+    bg_[i / 8] = uint8_t(bg_[i / 8] & ~(1u << (i % 8)));
     n_--;
     return true;
+}
+
+bool RunTable::set_state(uint32_t uid, uint32_t state) {
+    if (!running(uid) || state > kSpStateMax) return false;
+    const uint32_t i = uid - kSpAppUidFirst;
+    if (state == kSpBackground) bg_[i / 8] = uint8_t(bg_[i / 8] | (1u << (i % 8)));
+    else bg_[i / 8] = uint8_t(bg_[i / 8] & ~(1u << (i % 8)));
+    return true;
+}
+
+uint32_t RunTable::state_of(uint32_t uid) const {
+    if (!running(uid)) return kSpForeground;
+    const uint32_t i = uid - kSpAppUidFirst;
+    return (bg_[i / 8] >> (i % 8)) & 1 ? kSpBackground : kSpForeground;
+}
+
+uint32_t RunTable::next_running(uint32_t from) const {
+    if (n_ == 0) return 0;
+    for (uint32_t uid = from < kSpAppUidFirst ? kSpAppUidFirst : from; uid <= kSpAppUidLast; uid++)
+        if (running(uid)) return uid;
+    return 0;
 }
 
 uint32_t spawn_decide(uint32_t uid, bool installed, bool running) {

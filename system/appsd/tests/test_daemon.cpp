@@ -321,6 +321,72 @@ static void test_flow() {
     close(lp[1]);
 }
 
+// O appsd sobe com o spawnd ja tendo apps vivos: o spawnd manda um LIVE por app logo depois de
+// aceitar a conexao, e o appsd adota o que esta instalado e manda matar o resto.
+static void test_adopt() {
+    int lp[2];
+    (void)!pipe(lp);
+    fcntl(lp[0], F_SETFL, O_NONBLOCK);
+    check("adocao-spawnd-escuta", spawnd_listen());
+    const pid_t pid = start_daemon(lp[1]);
+    check("adocao-filho-subiu", pid > 1);
+    check("adocao-conectou", spawnd_accept(3000));
+    SpMsg live = sp(kSpLive, 10000);
+    live.state = kSpForeground;
+    spawnd_send(live);
+    live = sp(kSpLive, 10001);
+    live.state = kSpBackground;
+    spawnd_send(live);
+    live = sp(kSpLive, 10002);  // nao esta instalado
+    live.state = kSpForeground;
+    spawnd_send(live);
+    SpMsg m;
+    bool kill2 = false, other = false;
+    for (int i = 0; i < 6 && spawnd_recv(&m, 600); i++) {
+        if (m.type == kSpKill && m.uid == 10002) kill2 = true;
+        else if (m.type != kSpSetState) other = true;  // so o SET_STATE da adocao e o KILL sao esperados
+    }
+    check("adocao-nao-instalado-leva-kill", kill2);
+    check("adocao-nada-de-spawn-nem-kill-dos-instalados", !other);
+    // OPEN do app adotado responde na hora, sem pedir processo novo
+    int a = connect_app(1000);
+    check("adocao-open-do-adotado-ok", a >= 0 && open_code(a, 10000) == kOpenOk);
+    check("adocao-open-do-adotado-em-segundo-plano-ok", open_code(a, 10001) == kOpenOk);
+    bool spawned = false;
+    while (spawnd_recv(&m, 300)) spawned = spawned || m.type == kSpSpawn;
+    check("adocao-open-nao-pediu-spawn", !spawned);
+    check("adocao-open-do-nao-instalado-3", open_code(a, 10002) == kOpenNotInstalled);
+    // o app adotado morre: o proximo OPEN pede processo novo
+    SpMsg ex = sp(kSpExited, 10000);
+    ex.how = kSpSignal;
+    ex.value = 31;
+    spawnd_send(ex);
+    usleep(100000);
+    check("adocao-depois-do-fim-pede-spawn", send_bg(a, bg(kBgOpen, 0, 10000)));
+    bool asked = false;
+    while (spawnd_recv(&m, 600)) {
+        if (m.type == kSpSpawn && m.uid == 10000) { asked = true; break; }
+    }
+    check("adocao-depois-do-fim-pede-spawn-de-fato", asked);
+    char buf[4096];
+    const ssize_t n = read(lp[0], buf, sizeof buf - 1);
+    buf[n > 0 ? n : 0] = 0;
+    check("adocao-log-primeiro-plano", strstr(buf, "app 10000 adotado (primeiro plano)") != nullptr);
+    check("adocao-log-segundo-plano", strstr(buf, "app 10001 adotado (segundo plano)") != nullptr);
+    check("adocao-log-morto", strstr(buf, "app 10002 vivo mas nao instalado: morto") != nullptr);
+    check("adocao-log-motivo-da-morte", strstr(buf, "app 10000 terminou: morto por SIGSYS") != nullptr);
+    close(a);
+    safe_kill(pid, SIGTERM);
+    int code = -1;
+    check("adocao-termina", wait_exit(pid, &code, 3000) && code == 0);
+    if (code == -1) safe_kill(pid, SIGKILL);
+    close(g_sd);
+    close(g_lis);
+    g_sd = g_lis = -1;
+    close(lp[0]);
+    close(lp[1]);
+}
+
 static void test_bad_socket() {
     const pid_t pid = fork();
     if (pid == 0) {
@@ -388,6 +454,7 @@ int main(int, char** argv) {
 
     test_args();
     test_flow();
+    test_adopt();
     test_bad_socket();
     test_binary(bin.c_str());
     fx_rm_rf(r);

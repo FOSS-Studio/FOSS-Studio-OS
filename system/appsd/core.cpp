@@ -235,9 +235,43 @@ void AppsCore::exited(const SpMsg& m) {
     remove_at(i);  // trabalho em segundo plano ativo some junto
 }
 
+// O spawnd conta, ao conectar, o que ja roda (o appsd reiniciou e nao guardou nada). Cada app
+// vivo e conferido no registro: instalado entra como rodando, com o estado que tinha; o que
+// nao e reconhecido leva KILL. Um app que o appsd ja conhece (um OPEN em andamento, ou so o
+// spawnd que voltou) fica como esta.
+void AppsCore::live(const SpMsg& m) {
+    if (!app_uid(m.uid)) {
+        env_.log("appsd: LIVE de uid fora da faixa de apps, ignorado");
+        return;
+    }
+    if (find(m.uid) >= 0) return;
+    AppMeta meta;
+    memset(&meta, 0, sizeof meta);
+    char line[96];
+    if (!env_.app_lookup(m.uid, &meta)) {
+        snprintf(line, sizeof line, "appsd: app %u vivo mas nao instalado: morto", unsigned(m.uid));
+        env_.log(line);
+        SpMsg k;
+        memset(&k, 0, sizeof k);
+        k.type = kSpKill;
+        k.uid = m.uid;
+        (void)env_.send_spawnd(k);
+        return;
+    }
+    if (add(m.uid, AppState::Running, meta.bg_declared) == nullptr) {
+        env_.log("appsd: tabela de apps cheia, app vivo nao adotado");
+        return;
+    }
+    snprintf(line, sizeof line, "appsd: app %u adotado (%s)", unsigned(m.uid),
+             m.state == kSpForeground ? "primeiro plano" : "segundo plano");
+    env_.log(line);
+    if (m.state == kSpForeground) switch_to(m.uid, false);
+}
+
 void AppsCore::spawnd_message(const SpMsg& m) {
     if (m.type == kSpResult) spawn_result(m);
     else if (m.type == kSpExited) exited(m);
+    else if (m.type == kSpLive) live(m);
 }
 
 void AppsCore::spawnd_connected() { env_.log("appsd: spawnd conectado"); }

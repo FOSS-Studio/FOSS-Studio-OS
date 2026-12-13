@@ -113,7 +113,24 @@ bool SpawnServer::add_client(int fd) {
         return false;
     }
     fd_ = fd;
+    send_live();
     return true;
+}
+
+// Conta ao appsd novo o que ja roda (ele nao guarda isso e o spawnd e o pai dos apps): um
+// LIVE por app, com o ultimo estado pedido. Se a conexao nao aguentar, cai e o appsd reconecta.
+void SpawnServer::send_live() {
+    for (uint32_t uid = table_.next_running(0); uid != 0; uid = table_.next_running(uid + 1)) {
+        SpMsg m;
+        memset(&m, 0, sizeof m);
+        m.type = kSpLive;
+        m.uid = uid;
+        m.state = table_.state_of(uid);
+        if (!send_msg(m)) {
+            drop_client();
+            return;
+        }
+    }
 }
 
 void SpawnServer::drop_client() {
@@ -162,7 +179,10 @@ bool SpawnServer::handle(const SpMsg& m) {
     case kSpSetState: {
         bool do_apply = false;
         if (!state_handle(m, table_.running(m.uid), &do_apply)) return false;
-        if (do_apply) be_->set_state(m.uid, m.state);
+        if (do_apply) {
+            be_->set_state(m.uid, m.state);
+            (void)table_.set_state(m.uid, m.state);
+        }
         return true;
     }
     default:

@@ -30,7 +30,7 @@ static bool same(const SpMsg& a, const SpMsg& b) {
     return a.type == b.type && a.uid == b.uid && a.code == b.code && a.how == b.how && a.value == b.value && a.state == b.state;
 }
 static bool zero(const SpMsg& m) { return m.type == 0 && m.uid == 0 && m.code == 0 && m.how == 0 && m.value == 0 && m.state == 0; }
-static SpDir dir_of(uint32_t type) { return (type == kSpResult || type == kSpExited) ? SpDir::ToClient : SpDir::ToServer; }
+static SpDir dir_of(uint32_t type) { return (type == kSpResult || type == kSpExited || type == kSpLive) ? SpDir::ToClient : SpDir::ToServer; }
 static void put32(uint8_t* p, uint32_t v) { for (int i = 0; i < 4; i++) p[i] = uint8_t(v >> (8 * i)); }
 
 int main() {
@@ -121,7 +121,7 @@ int main() {
     // tipos e direcao
     {
         bool all = true;
-        for (uint32_t t : {0u, 4u, 5u, 100u, 103u, 1000u, 0xFFFFFFFFu}) {
+        for (uint32_t t : {0u, 4u, 5u, 100u, 104u, 1000u, 0xFFFFFFFFu}) {
             uint8_t b[12];
             memset(b, 0, sizeof b);
             put32(b, t);
@@ -192,6 +192,32 @@ int main() {
         check("encode-buffer-exato", sp_encode(mk(kSpSpawn, 10000), SpDir::ToServer, buf, 12, &len) && len == 12);
         check("encode-exited-buffer-19-recusa", !sp_encode(mk(kSpExited, 10000), SpDir::ToClient, buf, 19, &len));
         check("encode-exited-buffer-20-aceita", sp_encode(mk(kSpExited, 10000), SpDir::ToClient, buf, 20, &len) && len == 20);
+        {  // LIVE: um app que ja rodava, com o estado
+            const uint8_t lv[] = {103, 0, 0, 0, 16, 0, 0, 0, 0x14, 0x27, 0, 0, 1, 0, 0, 0};  // uid 10004, segundo plano
+            check("fio-live-uid-10004-segundo-plano", sp_encode(mk(kSpLive, 10004, 0, 0, 0, kSpBackground), SpDir::ToClient, buf, sizeof buf, &n) &&
+                                                          n == sizeof lv && memcmp(buf, lv, n) == 0);
+            check("decod-live", sp_decode(lv, sizeof lv, 0, SpDir::ToClient, &out) == SpDecodeError::Ok &&
+                                    same(out, mk(kSpLive, 10004, 0, 0, 0, kSpBackground)));
+            uint8_t fg[sizeof lv];
+            memcpy(fg, lv, sizeof lv);
+            fg[12] = 0;
+            check("decod-live-primeiro-plano", sp_decode(fg, sizeof fg, 0, SpDir::ToClient, &out) == SpDecodeError::Ok && out.state == kSpForeground);
+            uint8_t bad[sizeof lv];
+            memcpy(bad, lv, sizeof lv);
+            bad[12] = 2;
+            check("decod-live-estado-2", sp_decode(bad, sizeof bad, 0, SpDir::ToClient, &out) == SpDecodeError::BadField && zero(out));
+            check("decod-live-com-fd", sp_decode(lv, sizeof lv, 1, SpDir::ToClient, &out) == SpDecodeError::BadFds);
+            check("live-nao-vale-do-appsd-para-o-spawnd", sp_decode(lv, sizeof lv, 0, SpDir::ToServer, &out) == SpDecodeError::UnknownType);
+            check("decod-live-curta", sp_decode(lv, 12, 0, SpDir::ToClient, &out) == SpDecodeError::BadLength);
+            check("encode-live-com-codigo", !sp_encode(mk(kSpLive, 10004, 1), SpDir::ToClient, buf, sizeof buf, &n));
+            check("encode-live-com-como", !sp_encode(mk(kSpLive, 10004, 0, 1), SpDir::ToClient, buf, sizeof buf, &n));
+            check("encode-live-com-valor", !sp_encode(mk(kSpLive, 10004, 0, 0, 1), SpDir::ToClient, buf, sizeof buf, &n));
+            check("encode-live-estado-2", !sp_encode(mk(kSpLive, 10004, 0, 0, 0, 2), SpDir::ToClient, buf, sizeof buf, &n));
+            check("encode-live-direcao-errada", !sp_encode(mk(kSpLive, 10004), SpDir::ToServer, buf, sizeof buf, &n));
+            check("encode-live-buffer-15-recusa", !sp_encode(mk(kSpLive, 10004), SpDir::ToClient, buf, 15, &n));
+            check("encode-live-buffer-16-aceita", sp_encode(mk(kSpLive, 10004), SpDir::ToClient, buf, 16, &n) && n == 16);
+            check("tamanho-live", sp_msg_size(kSpLive, SpDir::ToClient) == 16 && sp_msg_size(kSpLive, SpDir::ToServer) == 0);
+        }
         check("tamanhos-por-tipo", sp_msg_size(kSpSpawn, SpDir::ToServer) == 12 && sp_msg_size(kSpKill, SpDir::ToServer) == 12 &&
                                        sp_msg_size(kSpResult, SpDir::ToClient) == 16 && sp_msg_size(kSpExited, SpDir::ToClient) == 20 &&
                                        sp_msg_size(kSpSetState, SpDir::ToServer) == 16 && sp_msg_size(kSpSetState, SpDir::ToClient) == 0 &&
