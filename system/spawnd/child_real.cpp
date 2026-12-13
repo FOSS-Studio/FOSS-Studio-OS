@@ -6,6 +6,8 @@
 #include <grp.h>
 #include <linux/capability.h>
 #include <linux/landlock.h>
+#include <linux/seccomp.h>
+#include "seccomp_filter.h"
 #include <stdio.h>
 #include <string.h>
 #include <sys/prctl.h>
@@ -267,4 +269,13 @@ int RealChildOps::landlock(const LaunchPlan& plan) {
     if (e == 0 && syscall(__NR_landlock_restrict_self, rs, 0u) != 0) e = errno;
     close(rs);
     return e;
+}
+
+int RealChildOps::seccomp() {
+    struct sock_filter prog[kSeccompMaxInsns];
+    const size_t n = seccomp_build(prog, kSeccompMaxInsns);
+    if (n == 0) return ENOSYS;  // arquitetura sem filtro: o app nao nasce sem ele
+    struct sock_fprog fp = {static_cast<unsigned short>(n), prog};
+    if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &fp) != 0) return errno;
+    return 0;
 }

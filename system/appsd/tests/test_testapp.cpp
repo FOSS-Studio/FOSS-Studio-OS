@@ -155,6 +155,7 @@ int main(int, char** argv) {
                                              proof.find("cgroup: ") != std::string::npos && proof.find("fds: ") != std::string::npos);
         check("relatorio-chamadas-do-sistema", proof.find("caps-sys: eff=") != std::string::npos && proof.find("nnp-sys: ") != std::string::npos &&
                                                    proof.find("grupos-sys: ") != std::string::npos);
+        check("relatorio-seccomp", proof.find("seccomp-sys: ") != std::string::npos && proof.find("seccomp-ptrace: ") != std::string::npos);
         check("relatorio-testes-do-landlock", proof.find("landlock-le-etc-services: ") != std::string::npos &&
                                                   proof.find("landlock-le-proc: ") != std::string::npos &&
                                                   proof.find("landlock-le-dev-null: ") != std::string::npos &&

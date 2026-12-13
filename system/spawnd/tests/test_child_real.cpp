@@ -6,6 +6,7 @@
 
 #include <errno.h>
 #include <dirent.h>
+#include <pthread.h>
 #include <fcntl.h>
 #include <ftw.h>
 #include <grp.h>
@@ -16,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <string>
+#include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <linux/audit.h>
@@ -109,6 +111,17 @@ static int selftest_child(int argc, char** argv) {
     const std::string out = std::string(environ[0] + 5) + "/../../fora.txt";
     if (open(out.c_str(), O_WRONLY) >= 0) return 21;
     if (errno != EACCES) return 22;
+    if (prctl(PR_GET_SECCOMP) != 2) return 23;  // o filtro do spawnd esta ligado
+    // uma chamada fora da lista (ptrace) mata quem a faz; o filho do app prova sem matar o app
+    fflush(stdout);
+    const pid_t g = fork();
+    if (g < 0) return 24;
+    if (g == 0) {
+        syscall(SYS_ptrace, 0, 0, 0, 0);
+        _exit(0);  // so chega aqui se o filtro deixou passar
+    }
+    int gst = 0;
+    if (waitpid(g, &gst, 0) != g || !WIFSIGNALED(gst) || WTERMSIG(gst) != SIGSYS) return 25;
     return 0;
 }
 
@@ -176,7 +189,7 @@ static bool copy_file(const char* from, const char* to) {
 int main(int argc, char** argv) {
     {  // reexecutado como app de mentira
         const char* h = getenv("HOME");
-        if (h && ends_with(h, "/data/br.exemplo.selftest")) return selftest_child(argc, argv);
+        if (h && ends_with(h, "/data/br.exemplo.selftest")) _exit(selftest_child(argc, argv));  // sem atexit: o LeakSanitizer usaria ptrace, que o filtro mata
     }
 
     const bool root = getuid() == 0;
@@ -567,6 +580,86 @@ int main(int argc, char** argv) {
                     if (!o.add_read_dir("/")) return false;
                 return !o.add_read_dir("/") && !o.add_read_dir(nullptr);
             }());
+        }
+    }
+
+    // Seccomp de verdade: o filtro entra num filho (que nao sai dele) e cada caso confere o
+    // que ainda passa e o que mata por SIGSYS. Sem seccomp utilizavel so se confere a recusa.
+    {
+        const int kSigsys = -100 - SIGSYS;
+        auto filtered = [&](auto probe) {
+            return in_child([&] {
+                RealChildOps o;
+                if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 2;
+                if (o.seccomp() != 0) return 3;
+                return probe();
+            });
+        };
+        const bool sec_ok = filtered([&] { return 0; }) == 0;
+        if (!sec_ok) printf("pulado: seccomp real (kernel sem filtro ou chamada recusada)\n");
+        check("seccomp-sem-no_new_privs-recusa", getuid() == 0 || in_child([&] {
+                  RealChildOps o;
+                  return o.seccomp() == EACCES ? 0 : 1;
+              }) == 0);
+        if (sec_ok) {
+            check("seccomp-liga-o-modo-filtro", filtered([&] { return prctl(PR_GET_SECCOMP) == 2 ? 0 : 1; }) == 0);
+            check("seccomp-getpid-e-write-passam", filtered([&] {
+                      return syscall(SYS_getpid) > 0 && write(2, "", 0) == 0 ? 0 : 1;
+                  }) == 0);
+            check("seccomp-ptrace-mata", filtered([&] { syscall(SYS_ptrace, 0, 0, 0, 0); return 0; }) == kSigsys);
+            check("seccomp-mount-mata", filtered([&] { syscall(SYS_mount, 0, 0, 0, 0, 0); return 0; }) == kSigsys);
+            check("seccomp-bpf-mata", filtered([&] { syscall(SYS_bpf, 0, 0, 0); return 0; }) == kSigsys);
+            check("seccomp-unshare-mata", filtered([&] { syscall(SYS_unshare, 0x10000000); return 0; }) == kSigsys);
+            check("seccomp-reboot-mata", filtered([&] { syscall(SYS_reboot, 0, 0, 0, 0); return 0; }) == kSigsys);
+            check("seccomp-socket-netlink-mata", filtered([&] { socket(AF_NETLINK, SOCK_RAW, 0); return 0; }) == kSigsys);
+            check("seccomp-socket-unix-passa", filtered([&] {
+                      const int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+                      return fd >= 0 ? 0 : 1;
+                  }) == 0);
+            check("seccomp-socket-inet-passa", filtered([&] {
+                      const int fd = socket(AF_INET, SOCK_DGRAM, 0);
+                      return fd >= 0 ? 0 : 1;
+                  }) == 0);
+            check("seccomp-clone3-responde-ENOSYS", filtered([&] {
+                      errno = 0;
+                      return syscall(__NR_clone3, nullptr, 0) == -1 && errno == ENOSYS ? 0 : 1;
+                  }) == 0);
+            check("seccomp-fork-e-wait-passam", filtered([&] {
+                      fflush(stdout);
+                      const pid_t c = fork();
+                      if (c == 0) _exit(7);
+                      int st = 0;
+                      return c > 0 && waitpid(c, &st, 0) == c && WIFEXITED(st) && WEXITSTATUS(st) == 7 ? 0 : 1;
+                  }) == 0);
+            check("seccomp-thread-passa", filtered([&] {
+                      pthread_t t;
+                      int v = 0;
+                      auto fn = [](void* p) -> void* { *static_cast<int*>(p) = 42; return nullptr; };
+                      if (pthread_create(&t, nullptr, fn, &v) != 0) return 1;
+                      pthread_join(t, nullptr);
+                      return v == 42 ? 0 : 2;
+                  }) == 0);
+            check("seccomp-filho-herda-o-filtro", filtered([&] {
+                      fflush(stdout);
+                      const pid_t c = fork();
+                      if (c == 0) {
+                          syscall(SYS_ptrace, 0, 0, 0, 0);
+                          _exit(0);
+                      }
+                      int st = 0;
+                      return c > 0 && waitpid(c, &st, 0) == c && WIFSIGNALED(st) && WTERMSIG(st) == SIGSYS ? 0 : 1;
+                  }) == 0);
+            check("seccomp-mmap-e-futex-passam", filtered([&] {
+                      void* m = mmap(nullptr, 4096, PROT_READ | PROT_WRITE, MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
+                      if (m == MAP_FAILED) return 1;
+                      munmap(m, 4096);
+                      return syscall(SYS_futex, &m, 1 /* FUTEX_WAKE */, 1, 0, 0, 0) >= 0 ? 0 : 2;
+                  }) == 0);
+            check("seccomp-exec-passa", access("/bin/true", X_OK) != 0 || filtered([&] {
+                      const char* const av[] = {"true", nullptr};
+                      execv("/bin/true", const_cast<char* const*>(av));
+                      return 9;
+                  }) == 0);
         }
     }
 

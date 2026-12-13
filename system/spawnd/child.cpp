@@ -54,6 +54,8 @@ ChildResult child_run(ChildOps& ops, const LaunchPlan& plan, int report_fd) {
 
     if ((e = ops.landlock(plan)) != 0) return fail(report_fd, ChildStep::Landlock, e);
 
+    if ((e = ops.seccomp()) != 0) return fail(report_fd, ChildStep::Seccomp, e);
+
     char* const argv[] = {const_cast<char*>(plan.exec_path), nullptr};
     char* const envp[] = {const_cast<char*>(plan.env_home), nullptr};
     e = ops.exec(plan.exec_path, argv, envp);

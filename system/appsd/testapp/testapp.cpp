@@ -3,14 +3,16 @@
 // (uid, gid, grupos, capabilities, no_new_privs, mascara de sinais, cgroup, pasta atual,
 // descritores abertos) e fica dormindo. Tambem testa o que o Landlock deixa o app tocar
 // (landlock-*; o /etc/services existe na imagem do QEMU) e repete uid, no_new_privs e capabilities pelas chamadas do sistema, porque o
-// Landlock nega a leitura do /proc, de onde vem o resto. O stdio do app aponta para /dev/null, por isso o
+// Landlock nega a leitura do /proc, de onde vem o resto. O seccomp-* mostra o filtro de chamadas. O stdio do app aponta para /dev/null, por isso o
 // relatorio vai para arquivo.
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/capability.h>
 #include <sys/prctl.h>
+#include <signal.h>
 #include <sys/syscall.h>
+#include <sys/wait.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -57,6 +59,23 @@ static void report_syscalls(FILE* f) {
         fprintf(f, "caps-sys: eff=%08x%08x prm=%08x%08x\n", d[1].effective, d[0].effective, d[1].permitted, d[0].permitted);
     fprintf(f, "nnp-sys: %d\n", prctl(PR_GET_NO_NEW_PRIVS, 0, 0, 0, 0));
     fprintf(f, "grupos-sys: %d\n", getgroups(0, nullptr));
+    fprintf(f, "seccomp-sys: %d\n", prctl(PR_GET_SECCOMP, 0, 0, 0, 0));  // 2 = filtro ligado
+}
+
+// Uma chamada fora da lista do seccomp mata quem a faz: um filho de teste faz ptrace e o app
+// conta como ele morreu (o app em si continua vivo).
+static void report_seccomp(FILE* f) {
+    fflush(f);
+    const pid_t c = fork();
+    if (c == 0) {
+        syscall(SYS_ptrace, 0, 0, 0, 0);
+        _exit(0);  // so chega aqui sem filtro
+    }
+    int st = 0;
+    if (c > 0 && waitpid(c, &st, 0) == c)
+        fprintf(f, "seccomp-ptrace: %s\n", WIFSIGNALED(st) && WTERMSIG(st) == SIGSYS ? "SIGSYS" : WIFEXITED(st) ? "passou" : "outro");
+    else
+        fprintf(f, "seccomp-ptrace: erro %s\n", strerror(errno));
 }
 
 static void report_landlock(FILE* f, const char* dir) {
@@ -102,6 +121,7 @@ int main() {
             fprintf(f, "fds: erro %s\n", strerror(errno));  // com o Landlock o /proc nao abre
         }
         report_syscalls(f);
+        report_seccomp(f);
         report_landlock(f, dir);
         fclose(f);
         if (rename(tmp, dst) != 0) (void)unlink(tmp);

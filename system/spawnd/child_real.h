@@ -27,6 +27,8 @@ public:
     // Landlock: leitura e execucao em apps/<id>, /lib e /lib64; leitura e escrita em data/<id>
     // e /dev/null; o resto dos arquivos fica negado. Sem Landlock no kernel devolve o errno
     // (ENOSYS ou EOPNOTSUPP): o app nao nasce sem a restricao.
+    // Instala o filtro de seccomp.h/seccomp_filter.cpp (precisa de no_new_privs, ja ligado).
+    int seccomp() override;
     int landlock(const LaunchPlan& plan) override;
     // So para testes: mais um caminho de leitura e execucao (ate 8). Guarda o ponteiro, que
     // precisa viver ate o landlock(). Falso se a lista encheu.

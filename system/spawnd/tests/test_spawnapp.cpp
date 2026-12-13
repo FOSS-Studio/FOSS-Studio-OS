@@ -132,6 +132,7 @@ struct FakeOps : ChildOps {
     int stdio_null() override { return at(ChildStep::StdioNull); }
     int change_dir(const char*) override { return at(ChildStep::ChangeDir); }
     int landlock(const LaunchPlan&) override { return at(ChildStep::Landlock); }
+    int seccomp() override { return at(ChildStep::Seccomp); }
     int exec(const char*, char* const[], char* const[]) override {
         const int e = at(ChildStep::Exec);
         if (e) return e;
@@ -182,7 +183,7 @@ int main(int argc, char** argv) {
     if (argc == 1 && strcmp(argv[0], "app-sai") == 0) return 7;
     // o app da cadeia real: executado pelo caminho instalado, com o uid dele
     if (argc == 1 && strstr(argv[0], "/apps/br.exemplo.selftest/current/bin/calc"))
-        return getuid() == kAppUid ? 0 : 11;
+        _exit(getuid() == kAppUid ? 0 : 11);  // sem atexit: o LeakSanitizer usaria ptrace, que o filtro mata
 
     umask(0);
     alarm(120);

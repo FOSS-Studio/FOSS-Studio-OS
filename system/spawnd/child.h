@@ -19,10 +19,11 @@ enum class ChildStep : uint8_t {
     StdioNull = 8,   // 0, 1 e 2 apontam para /dev/null
     ChangeDir = 9,   // pasta de trabalho = HOME do app
     Exec = 10,
+    Seccomp = 12,    // filtro de chamadas do sistema; por ultimo de todos, depois do Landlock
     Landlock = 11,   // restringe os arquivos que o app enxerga; roda por ultimo, logo antes do Exec (o numero so identifica o passo)
 };
 constexpr uint32_t kChildStepFirst = 1;
-constexpr uint32_t kChildStepLast = 11;
+constexpr uint32_t kChildStepLast = 12;
 
 // Cada operacao devolve 0 se deu certo ou um errno (> 0). Producao: chamadas do
 // sistema; testes: um falso que anota a ordem.
@@ -38,6 +39,7 @@ public:
     virtual int close_fds(int keep_fd) = 0;               // fecha de 3 em diante, menos keep_fd
     virtual int stdio_null() = 0;
     virtual int change_dir(const char* dir) = 0;
+    virtual int seccomp() = 0;                             // so as chamadas da lista fixa; a outra mata o app
     virtual int landlock(const LaunchPlan& plan) = 0;     // so enxerga o que a lista fixa do spawnd permite
     // So volta se falhar; o falso dos testes pode devolver 0 (= "o exec aconteceu").
     virtual int exec(const char* path, char* const argv[], char* const envp[]) = 0;

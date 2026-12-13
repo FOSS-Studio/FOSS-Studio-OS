@@ -126,7 +126,36 @@ Os testes do `spawnd` que rodam o Landlock de verdade são os `landlock-*` e `ca
 `test_child_real.cpp` (num filho, cada caso). Mutantes: 9, todos mortos depois de dois
 testes novos (arquivo no lugar de pasta; kernel sem a chamada). O app de mentira dos testes
 é dinâmico, então os testes de cadeia liberam `/usr`, `/etc` e `/proc` para leitura
-(`add_read_dir`, só de teste). `seccomp` continua para depois.
+(`add_read_dir`, só de teste). O `seccomp` veio em seguida (abaixo).
+
+Seccomp, feito em 13/12 [F no código e nos testes; a prova no QEMU vem depois]: passo novo
+`Seccomp` (número 12 no aviso ao pai), o ÚLTIMO de todos: depois do Landlock, logo antes do
+`exec`. Política [D]: lista de chamadas do sistema PERMITIDAS (`seccomp_allow.inc`, 255
+nomes, só os que a arquitetura tem); qualquer outra mata o processo inteiro com `SIGSYS`
+(`SECCOMP_RET_KILL_PROCESS`). O filtro continua valendo depois do `exec` e nos filhos e
+threads do app, então `execve` está na lista. Fica de fora (entre outras): `ptrace`,
+`mount`/`umount2`/`pivot_root`/`chroot`, `bpf`, `unshare`/`setns`, `perf_event_open`,
+`io_uring_*`, `userfaultfd`, `keyctl`, `process_vm_*`, `seccomp`, `kexec_*`, `reboot`,
+`*_module`, `setuid` e parentes, `capset`, relógio e hostname, `mknod`, SysV IPC, `fanotify`.
+Regras com argumento:
+- `clone`: mata se pedir espaço de nomes novo (mount, cgroup, uts, ipc, user, pid, net).
+  Thread e `fork` passam. `clone3` responde `ENOSYS` (o filtro não enxerga os argumentos,
+  que vão por ponteiro) e a libc cai para `clone`.
+- `socket` e `socketpair`: só `AF_UNIX`, `AF_INET` e `AF_INET6`. `AF_NETLINK`, `AF_PACKET`,
+  `AF_VSOCK` e o resto matam. Pode quebrar app que use `getifaddrs` por netlink [?].
+- `ioctl`: mata `TIOCSTI` e `TIOCLINUX`; o resto passa.
+- Arquitetura diferente da nativa (32 bits) e, no x86_64, a ABI x32 matam.
+O programa é montado por `seccomp_build` (`seccomp_filter.cpp`) sem tocar no processo; os
+testes de `test_seccomp.cpp` o executam num interpretador de BPF contra todos os números de
+chamada (nada fora da lista passa) e os testes `seccomp-*` de `test_child_real.cpp` instalam
+o filtro num filho de verdade e conferem `SIGSYS`, thread, `fork`, `socket`, `mmap`,
+`futex` e `exec`. Mutantes: 17, 16 mortos e 1 equivalente (`n == 0` só ocorre sem suporte).
+Limites conhecidos [?]: testado em x86_64 e glibc; a lista para aarch64 e para musl/bionic
+só se prova no QEMU (a ação é matar, então uma chamada que faltar derruba o app na hora, e o
+nome dela aparece no `dmesg` como `audit: ... syscall=N`). Um app com LeakSanitizer ou
+depurador dentro do sandbox morre por `ptrace`. O app de teste mostra `seccomp-sys: 2` e
+`seccomp-ptrace: SIGSYS` no `proof.txt`. O `appsd` ainda não distingue "morreu por SIGSYS"
+no log; o `EXITED` só leva o fim do processo.
 
 App de teste, feito em 12/12 [F] (`system/appsd/testapp/`): `testapp-install <raiz> <id> <uid>
 <executável> [permissão ...]` instala um app como o instalador deixaria (registro e manifesto

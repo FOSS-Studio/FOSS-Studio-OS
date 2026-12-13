@@ -43,6 +43,7 @@ struct Fake : ChildOps {
     int close_fds(int k) override { keep = k; return step("close", 7); }
     int stdio_null() override { return step("null", 8); }
     int change_dir(const char* d) override { dir = d; return step("cd", 9); }
+    int seccomp() override { return step("sec", 12); }
     int landlock(const LaunchPlan& p) override { ll_app = p.app_dir; ll_home = p.home; return step("ll", 11); }
     int exec(const char* p, char* const argv[], char* const envp[]) override {
         path = p;
@@ -78,7 +79,7 @@ struct Pipe {
     void close_w() { close(w); w = -1; }
 };
 
-const char* kAll = "cg grp gid uid caps nnp close null cd ll exec ";
+const char* kAll = "cg grp gid uid caps nnp close null cd ll sec exec ";
 
 }  // namespace
 
@@ -110,9 +111,9 @@ int main() {
     const char* prefix[] = {"", "cg ", "cg grp ", "cg grp gid ", "cg grp gid uid ", "cg grp gid uid caps ",
                             "cg grp gid uid caps nnp ", "cg grp gid uid caps nnp close ",
                             "cg grp gid uid caps nnp close null ", "cg grp gid uid caps nnp close null cd ", kAll,
-                            "cg grp gid uid caps nnp close null cd ll "};
+                            "cg grp gid uid caps nnp close null cd ll ", "cg grp gid uid caps nnp close null cd ll sec "};
     // o passo 11 (Landlock) roda antes do 10 (Exec): o texto esperado de cada falha vem por aqui
-    for (int k = 1; k <= 11; k++) {
+    for (int k = 1; k <= 12; k++) {
         Pipe p;
         Fake f;
         f.fail_at = k;
@@ -146,7 +147,9 @@ int main() {
         const size_t cd = f.log.find("cd "), nul = f.log.find("null "), ll = f.log.find(" ll ");
         check("landlock-depois-do-no_new_privs", nnp < ll);
         check("landlock-depois-de-abrir-o-dev-null-e-da-pasta-de-trabalho", nul < ll && cd < ll);
+        const size_t sec = f.log.find(" sec ");
         check("landlock-antes-do-exec", ll < ex);
+        check("seccomp-depois-do-landlock-e-antes-do-exec", ll < sec && sec < ex);
         check("landlock-recebe-as-pastas-do-plano", f.ll_app == plan.app_dir && f.ll_home == plan.home);
     }
 
@@ -204,8 +207,8 @@ int main() {
         };
         mk(0, 5);
         check("decod-passo-0-garbled", child_report_decode(b, 8, &s, &e) == ReportKind::Garbled);
-        mk(12, 5);
-        check("decod-passo-12-garbled", child_report_decode(b, 8, &s, &e) == ReportKind::Garbled);
+        mk(13, 5);
+        check("decod-passo-13-garbled", child_report_decode(b, 8, &s, &e) == ReportKind::Garbled);
         mk(0xFFFFFFFFu, 5);
         check("decod-passo-enorme-garbled", child_report_decode(b, 8, &s, &e) == ReportKind::Garbled);
         mk(3, 0);
@@ -218,6 +221,8 @@ int main() {
         check("decod-errno-4095-ok", child_report_decode(b, 8, &s, &e) == ReportKind::Failed && e == 4095);
         mk(1, 1);
         check("decod-passo-1-ok", child_report_decode(b, 8, &s, &e) == ReportKind::Failed && s == ChildStep::JoinCgroup);
+        mk(12, 5);
+        check("decod-passo-12-seccomp-ok", child_report_decode(b, 8, &s, &e) == ReportKind::Failed && s == ChildStep::Seccomp);
         mk(11, 5);
         check("decod-passo-11-landlock-ok", child_report_decode(b, 8, &s, &e) == ReportKind::Failed && s == ChildStep::Landlock);
         mk(10, 1);
