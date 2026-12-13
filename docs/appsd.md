@@ -157,6 +157,15 @@ depurador dentro do sandbox morre por `ptrace`. O app de teste mostra `seccomp-s
 `seccomp-ptrace: SIGSYS` no `proof.txt`. O `appsd` ainda não distingue "morreu por SIGSYS"
 no log; o `EXITED` só leva o fim do processo.
 
+Motivo da morte no log, 13/12 [F nos testes; a prova no QEMU vem depois]: o `EXITED` do
+`spawnd` já levava como o app terminou (`how`: código de saída ou sinal, e o `value`); o
+`appsd` só o descartava. Agora, para um app que ele conhece, o `appsd` escreve
+`appsd: app <uid> terminou: <texto>` (`describe_exit`, `core.cpp`): `saiu com codigo N`,
+ou `morto por SIGSYS (chamada do sistema fora do filtro de seccomp)`, `SIGKILL` (kill ou
+falta de memória no cgroup), `SIGSEGV`, `SIGABRT`, `SIGBUS`, `SIGFPE`, `SIGILL`, `SIGTERM`, ou
+`morto pelo sinal N`. Sem mudança de protocolo. O número da chamada que faltou na lista do
+seccomp continua só no `dmesg` (`audit: ... syscall=N`): o kernel não o entrega ao `wait`.
+
 App de teste, feito em 12/12 [F] (`system/appsd/testapp/`): `testapp-install <raiz> <id> <uid>
 <executável> [permissão ...]` instala um app como o instalador deixaria (registro e manifesto
 gravados pelas funções do próprio instalador, `apps/<id>/current/bin/app` com modo 0755 e

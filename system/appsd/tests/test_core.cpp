@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 #include "core.h"
 
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -84,6 +85,7 @@ static BgMsg open_msg(uint32_t uid) { BgMsg m{}; m.type = kBgOpen; m.uid = uid; 
 static BgMsg begin_msg(uint32_t kind) { BgMsg m{}; m.type = kBgBegin; m.kind = kind; return m; }
 static BgMsg end_msg(uint32_t kind) { BgMsg m{}; m.type = kBgEnd; m.kind = kind; return m; }
 static SpMsg spawn_ok(uint32_t uid, uint32_t code = kSpOk) { SpMsg m{}; m.type = kSpResult; m.uid = uid; m.code = code; return m; }
+static SpMsg exited_how_msg(uint32_t uid, uint32_t how, uint32_t value) { SpMsg m{}; m.type = kSpExited; m.uid = uid; m.how = how; m.value = value; return m; }
 static SpMsg exited_msg(uint32_t uid) { SpMsg m{}; m.type = kSpExited; m.uid = uid; m.how = kSpExit; m.value = 0; return m; }
 
 constexpr uint32_t SYS = 0;      // root
@@ -251,6 +253,48 @@ int main() {
         core.client_message(1, SYS, open_msg(A));
         core.spawnd_message(spawn_ok(A, kSpRunning));
         check("codigo-4-conta-como-rodando", core.state_of(A) == AppState::Running && env.open_result(1)->b.code == kOpenOk && core.fg_uid() == A);
+    }
+    {  // texto do fim do app
+        char t[96];
+        describe_exit(kSpExit, 0, t, sizeof t);
+        check("fim-codigo-0", strcmp(t, "saiu com codigo 0") == 0);
+        describe_exit(kSpExit, 3, t, sizeof t);
+        check("fim-codigo-3", strcmp(t, "saiu com codigo 3") == 0);
+        describe_exit(kSpSignal, SIGSYS, t, sizeof t);
+        check("fim-sigsys", strstr(t, "SIGSYS") && strstr(t, "seccomp"));
+        describe_exit(kSpSignal, SIGKILL, t, sizeof t);
+        check("fim-sigkill", strstr(t, "SIGKILL") && strstr(t, "memoria"));
+        describe_exit(kSpSignal, SIGSEGV, t, sizeof t);
+        check("fim-sigsegv", strstr(t, "SIGSEGV") != nullptr);
+        describe_exit(kSpSignal, SIGABRT, t, sizeof t);
+        check("fim-sigabrt", strstr(t, "SIGABRT") != nullptr);
+        describe_exit(kSpSignal, SIGTERM, t, sizeof t);
+        check("fim-sigterm", strstr(t, "SIGTERM") != nullptr);
+        describe_exit(kSpSignal, 50, t, sizeof t);
+        check("fim-sinal-desconhecido", strcmp(t, "morto pelo sinal 50") == 0);
+        describe_exit(kSpExit, 31, t, sizeof t);
+        check("fim-codigo-31-nao-e-sinal", strcmp(t, "saiu com codigo 31") == 0);
+        char tiny[8];
+        describe_exit(kSpSignal, SIGSYS, tiny, sizeof tiny);
+        check("fim-buffer-pequeno-termina-em-zero", strlen(tiny) == 7);
+        describe_exit(kSpSignal, SIGSYS, tiny, 0);
+        check("fim-buffer-zero-nao-escreve", strlen(tiny) == 7);
+    }
+    {  // o log do EXITED diz como o app terminou
+        Env env;
+        env.installed[A] = true;
+        AppsCore core(env);
+        core.client_message(1, SYS, open_msg(A));
+        core.spawnd_message(spawn_ok(A));
+        core.spawnd_message(exited_how_msg(A, kSpSignal, SIGSYS));
+        check("exited-sigsys-vai-para-o-log", env.logged("app 10010 terminou: morto por SIGSYS") && core.app_count() == 0);
+        core.client_message(1, SYS, open_msg(A));
+        core.spawnd_message(spawn_ok(A));
+        core.spawnd_message(exited_how_msg(A, kSpExit, 5));
+        check("exited-codigo-vai-para-o-log", env.logged("app 10010 terminou: saiu com codigo 5"));
+        const size_t antes = env.ev.size();
+        core.spawnd_message(exited_how_msg(B, kSpSignal, SIGSYS));
+        check("exited-de-desconhecido-nao-loga", env.ev.size() == antes);
     }
     {  // EXITED
         Env env;

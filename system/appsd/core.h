@@ -40,6 +40,10 @@ public:
 
 enum class AppState : uint8_t { None, Starting, Running };
 
+// Texto do fim de um app (EXITED): "saiu com codigo 3" ou "morto por SIGSYS (...)". `how` e
+// `value` vem do spawnd (SpHow: codigo de saida ou numero do sinal). Sempre termina em '\0'.
+void describe_exit(uint32_t how, uint32_t value, char* out, size_t cap);
+
 class AppsCore {
 public:
     explicit AppsCore(CoreEnv& env);

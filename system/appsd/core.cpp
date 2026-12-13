@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 #include "core.h"
 
+#include <signal.h>
+
 #include <stdio.h>
 #include <string.h>
 
@@ -195,9 +197,38 @@ void AppsCore::spawn_result(const SpMsg& m) {
     remove_at(i);
 }
 
+void describe_exit(uint32_t how, uint32_t value, char* out, size_t cap) {
+    if (cap == 0) return;
+    if (how == kSpExit) {
+        snprintf(out, cap, "saiu com codigo %u", unsigned(value));
+        return;
+    }
+    const char* why = nullptr;
+    const char* name = nullptr;
+    switch (value) {
+        case SIGSYS: name = "SIGSYS"; why = "chamada do sistema fora do filtro de seccomp"; break;
+        case SIGKILL: name = "SIGKILL"; why = "kill ou falta de memoria no cgroup"; break;
+        case SIGSEGV: name = "SIGSEGV"; why = "acesso invalido a memoria"; break;
+        case SIGABRT: name = "SIGABRT"; why = "abortou"; break;
+        case SIGBUS: name = "SIGBUS"; why = "acesso invalido a memoria"; break;
+        case SIGFPE: name = "SIGFPE"; why = "erro aritmetico"; break;
+        case SIGILL: name = "SIGILL"; why = "instrucao ilegal"; break;
+        case SIGTERM: name = "SIGTERM"; why = "pediram para terminar"; break;
+        default: break;
+    }
+    if (name) snprintf(out, cap, "morto por %s (%s)", name, why);
+    else snprintf(out, cap, "morto pelo sinal %u", unsigned(value));
+}
+
 void AppsCore::exited(const SpMsg& m) {
     const int i = find(m.uid);
     if (i < 0) return;
+    {
+        char why[96], line[160];
+        describe_exit(m.how, m.value, why, sizeof why);
+        snprintf(line, sizeof line, "appsd: app %u terminou: %s", unsigned(m.uid), why);
+        env_.log(line);
+    }
     Rec& r = rec_[i];
     if (r.state == AppState::Starting) reply_waiters(&r, kOpenFailed);
     if (want_fg_ == m.uid) want_fg_ = 0;
