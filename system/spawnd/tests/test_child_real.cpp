@@ -418,10 +418,12 @@ int main(int argc, char** argv) {
         const bool supported = in_child([&] { return ll_supported() ? 0 : 1; }) == 0;
         check("landlock-sem-suporte-recusa-ou-com-suporte-restringe", [&] {
             if (supported) return true;
-            return in_child([&] {
+            // recusar = devolver erro, ou o filho morto por SIGSYS (filtro de syscalls do Android)
+            const int rc = in_child([&] {
                 RealChildOps o;
                 return o.landlock(plan) != 0 ? 0 : 1;  // sem Landlock o passo nao pode "dar certo"
-            }) == 0;
+            });
+            return rc == 0 || rc == -100 - SIGSYS;
         }());
         if (!supported) printf("pulado: Landlock real (kernel sem Landlock ou chamada filtrada)\n");
         if (supported) {
