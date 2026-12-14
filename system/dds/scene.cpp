@@ -153,6 +153,17 @@ bool Scene::set_buffer(uint32_t id, const uint8_t* px, uint32_t stride, uint32_t
     return true;
 }
 
+bool Scene::swap_buffer(uint32_t id, const uint8_t* px, uint32_t stride, uint32_t w, uint32_t h, const Rect& dmg, bool full) {
+    const int i = find(id);
+    if (i < 0) return false;
+    Layer& l = layers_[i];
+    if (full || !px || !l.px || l.w != w || l.h != h) return set_buffer(id, px, stride, w, h);
+    if (stride < w * 4u) return false;
+    l.px = px;
+    l.stride = stride;
+    return damage_layer(id, dmg.x0, dmg.y0, uint32_t(dmg.x1 - dmg.x0 > 0 ? dmg.x1 - dmg.x0 : 0), uint32_t(dmg.y1 - dmg.y0 > 0 ? dmg.y1 - dmg.y0 : 0));
+}
+
 bool Scene::damage_layer(uint32_t id, int32_t x, int32_t y, uint32_t w, uint32_t h) {
     const int i = find(id);
     if (i < 0) return false;

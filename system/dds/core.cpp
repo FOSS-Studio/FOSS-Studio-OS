@@ -37,6 +37,12 @@ bool is_system(uint32_t uid) { return uid < kSystemUidLimit; }
 
 uint32_t band_for(uint32_t uid) { return is_system(uid) ? 500 : 300; }  // provisorio [P]
 
+}  // namespace
+
+uint32_t core_band_for(uint32_t uid) { return band_for(uid); }
+
+namespace {
+
 Action blank(ActionKind k, int c, uint32_t uid) {
     Action a;
     memset(&a, 0, sizeof a);
@@ -136,6 +142,28 @@ int Core::find_by_id(uint32_t id) const {
     for (uint32_t i = 0; i < kMaxWindows; i++)
         if (wins_[i].used && wins_[i].id == id) return int(i);
     return -1;
+}
+
+uint64_t Core::shown_handle(uint32_t win) const {
+    const int wi = find_by_id(win);
+    if (wi < 0 || wins_[wi].shown < 0) return 0;
+    return wins_[wi].hnd[wins_[wi].shown];
+}
+uint64_t Core::snapshot_handle(uint32_t win) const {
+    const int wi = find_by_id(win);
+    return wi < 0 ? 0 : wins_[wi].snap;
+}
+uint64_t Core::retired_handle(uint32_t win) const {
+    const int wi = find_by_id(win);
+    return wi < 0 ? 0 : wins_[wi].retired;
+}
+bool Core::geometry_of(uint32_t win, uint32_t* w, uint32_t* h, uint32_t* stride) const {
+    const int wi = find_by_id(win);
+    if (wi < 0) return false;
+    *w = wins_[wi].w;
+    *h = wins_[wi].h;
+    *stride = wins_[wi].stride;
+    return true;
 }
 
 int Core::wstate_of(uint32_t id) const {

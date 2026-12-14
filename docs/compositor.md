@@ -54,3 +54,37 @@ camadas de tela cheia (uma opaca, uma translúcida): ~5 ms por quadro; com opaci
 camada de cima a 90% de escala: ~27 ms. A escala em tela cheia **não cabe em 16 ms** nesta
 medida [?]: é o primeiro candidato a NEON à mão, e a animação de abrir/fechar app pode usar um
 tamanho menor de camada. Nada disso foi medido em aarch64 ainda.
+
+## Ligação com o núcleo (`compositor.{h,cpp}`, `mapped_alloc.{h,cpp}`)
+
+O `Compositor` entra no `Server` como `ActionSink` e vê toda ação do núcleo:
+
+- `WindowCreated`/`WindowDestroyed`: cria e destrói a camada (faixa = `core_band_for(uid)`, a mesma
+  que o `WELCOME` informou; flags opaca/segura do `CREATE_WINDOW`).
+- `MOVE`, `SET_OPACITY`, `ANIMATE`: vão direto para a cena.
+- `COMMIT`: só marca a janela e soma a área suja. O buffer só passa a ser o exibido em `frame()`,
+  que chama `Core::on_present` e compõe **tudo o que chegou de uma vez**. Isso dá a atomicidade
+  dos grupos `TXN_BEGIN`/`TXN_END`: a composição só roda fora de qualquer callback do `Server`.
+  Dois commits da mesma janela no mesmo quadro somam as áreas sujas (a tela ainda mostra o quadro
+  de antes dos dois).
+- `SnapshotCopy`: copia o buffer exibido para o snapshot, passa a camada a mostrar a cópia e só
+  então avisa o núcleo (`on_snapshot_done`), que solta os buffers. Janela fora do primeiro plano
+  fica invisível; ao voltar mostra o snapshot até o primeiro quadro novo, que troca a camada
+  inteira (o conteúdo veio de outro buffer) e solta o snapshot.
+- O núcleo solta buffers por conta própria (dois `RESIZE` seguidos, janela recolhida sem
+  snapshot). Depois de cada ação o compositor confere se o buffer que a camada mostra ainda é o
+  exibido, o antigo ou o snapshot da janela; se não for, a camada fica **sem buffer** em vez de
+  apontar para memória devolvida. Esse caso (um buffer lido depois de liberado) foi achado por um
+  teste de sequência aleatória sob ASan. Efeito visível [?]: depois de dois `RESIZE` sem commit
+  no meio a janela some até o app mandar o primeiro quadro novo.
+
+Ritmo: `wait_ms(agora)` diz em quantos ms chamar `frame()` (o período da tela; -1 = nada a
+fazer, o laço pode dormir no `epoll`). O laço do DDS é: `poll`; se `due`, `frame` + `copy_rects`;
+`run_actions` (o núcleo gera `BUFFER_RELEASED` dentro de `frame`).
+
+`MmapAllocator` é o `MemfdAllocator` com o buffer mapeado `MAP_SHARED` leitura/escrita no DDS. O
+handle continua `fd + 1`, então o `Server` segue entregando o fd ao app. Os selos do memfd
+(encolher/crescer) impedem o app de causar `SIGBUS` no DDS ao reduzir o arquivo.
+
+Falta (próximos patches): o `main` do DDS (sockets, fb, laço), saída no `/dev/fb0` com a conversão
+de formato do aparelho, a entrada (`inputd`) e tirar o DDS antigo.

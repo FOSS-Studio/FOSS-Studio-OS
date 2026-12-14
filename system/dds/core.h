@@ -73,6 +73,9 @@ struct CoreConfig {
     uint64_t global_quota = 0;  // 0 = sem teto global (kNoGlobalQuota)
 };
 
+// Faixa de empilhamento que o DDS informa (WELCOME) e a cena usa para uma janela do uid.
+uint32_t core_band_for(uint32_t uid);
+
 size_t core_rule_count();
 uint32_t core_rule_type(size_t i);
 bool core_has_rule(uint32_t type);
@@ -122,6 +125,12 @@ public:
     uint64_t uid_mem(uint32_t uid) const;
     uint64_t total_mem() const;
     int wstate_of(uint32_t win) const;  // -1 se nao existe
+    // Para o compositor: o buffer exibido (0 se nao ha), o snapshot (0 se nao ha) e o tamanho
+    // dos buffers da janela. false se a janela nao existe.
+    uint64_t shown_handle(uint32_t win) const;
+    uint64_t snapshot_handle(uint32_t win) const;
+    uint64_t retired_handle(uint32_t win) const;  // o buffer do tamanho antigo, ate o primeiro quadro novo
+    bool geometry_of(uint32_t win, uint32_t* w, uint32_t* h, uint32_t* stride) const;
     bool win_state(uint32_t win, uint32_t* gen, int* pending, int* shown, uint8_t owner[kBuffers]) const;
     bool check_invariants() const;
 

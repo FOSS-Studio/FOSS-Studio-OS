@@ -67,6 +67,9 @@ public:
     // O buffer exibido: ponteiro de leitura, stride em bytes, tamanho. px = nullptr tira o buffer
     // (a camada nao desenha). O ponteiro tem de valer ate o proximo set_buffer.
     bool set_buffer(uint32_t id, const uint8_t* px, uint32_t stride, uint32_t w, uint32_t h);
+    // Troca o buffer exibido por outro do mesmo tamanho e suja so a area dmg (coordenadas do
+    // buffer). Tamanho diferente, camada sem buffer ou full = true: troca inteira (set_buffer).
+    bool swap_buffer(uint32_t id, const uint8_t* px, uint32_t stride, uint32_t w, uint32_t h, const Rect& dmg, bool full);
     // Area suja do buffer (coordenadas do buffer, como o COMMIT).
     bool damage_layer(uint32_t id, int32_t x, int32_t y, uint32_t w, uint32_t h);
 

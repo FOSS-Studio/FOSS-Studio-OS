@@ -269,6 +269,36 @@ int main() {
         check("dano-grande-e-recortado-ao-buffer", n == 1 && r[0].x1 == 6 && r[0].y1 == 6 && sc.at(5, 5) == mk(80, 80, 80, 255));
         check("damage-layer-de-id-que-nao-existe", !s.damage_layer(77, 0, 0, 1, 1));
     }
+    // swap_buffer: so a area suja, com o stride novo
+    {
+        Scene s(8, 8);
+        Screen sc(8, 8);
+        Buf a(4, 4, mk(9, 9, 9, 255));
+        s.create(1, 1, 300, kLayerOpaque);
+        s.set_buffer(1, a.ptr(), a.stride(), 4, 4);
+        compose(s, sc);
+        // outro buffer do mesmo tamanho, com stride maior (linhas de 8 pixels, so 4 usados)
+        std::vector<uint32_t> wide(8 * 4, mk(0, 0, 0, 255));
+        wide[1 * 8 + 1] = mk(50, 60, 70, 255);
+        wide[2 * 8 + 3] = mk(80, 80, 80, 255);  // fora do dano
+        check("swap-troca-o-buffer-e-suja-so-o-dano", s.swap_buffer(1, reinterpret_cast<const uint8_t*>(wide.data()), 32, 4, 4, Rect{1, 1, 2, 2}, false));
+        Rect r[kDamageMax];
+        uint32_t n = 0;
+        compose(s, sc, r, &n);
+        check("swap-refaz-so-a-area", n == 1 && r[0].x0 == 1 && r[0].x1 == 2 && sc.at(1, 1) == mk(50, 60, 70, 255) && sc.at(3, 2) == mk(9, 9, 9, 255));
+        s.damage_layer(1, 0, 0, 4, 4);
+        compose(s, sc);
+        check("swap-usa-o-stride-novo", sc.at(3, 2) == mk(80, 80, 80, 255) && sc.at(0, 3) == mk(0, 0, 0, 255));
+        Buf bigger(6, 4, mk(1, 1, 1, 255));
+        check("swap-de-tamanho-diferente-troca-inteiro", s.swap_buffer(1, bigger.ptr(), bigger.stride(), 6, 4, Rect{0, 0, 1, 1}, false));
+        compose(s, sc);
+        check("swap-de-tamanho-diferente-pinta-tudo", sc.at(5, 3) == mk(1, 1, 1, 255));
+        Buf same(6, 4, mk(2, 2, 2, 255));
+        s.swap_buffer(1, same.ptr(), same.stride(), 6, 4, Rect{0, 0, 1, 1}, true);
+        compose(s, sc);
+        check("swap-full-troca-inteiro", sc.at(5, 3) == mk(2, 2, 2, 255));
+        check("swap-com-stride-pequeno-recusado", !s.swap_buffer(1, same.ptr(), 8, 6, 4, Rect{0, 0, 1, 1}, false) && !s.swap_buffer(9, same.ptr(), 24, 6, 4, Rect{0, 0, 1, 1}, false));
+    }
     // animacao
     {
         Scene s(100, 10);
