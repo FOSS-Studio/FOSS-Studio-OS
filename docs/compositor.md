@@ -86,5 +86,38 @@ fazer, o laço pode dormir no `epoll`). O laço do DDS é: `poll`; se `due`, `fr
 handle continua `fd + 1`, então o `Server` segue entregando o fd ao app. Os selos do memfd
 (encolher/crescer) impedem o app de causar `SIGBUS` no DDS ao reduzir o arquivo.
 
-Falta (próximos patches): o `main` do DDS (sockets, fb, laço), saída no `/dev/fb0` com a conversão
-de formato do aparelho, a entrada (`inputd`) e tirar o DDS antigo.
+## O processo (`ddsd.{h,cpp}`, `main.cpp`, `fbout.{h,cpp}`)
+
+```
+dds <fb> <socket> <ctl_socket> [<arquivo_de_uids>]      # ex.: dds /dev/fb0 /dev/socket/dds /dev/socket/dds-ctl
+```
+
+- **Subida:** abre o fb (`Fbdev`), confere o formato, cria `MmapAllocator`, `Core` (tela e taxa do fb),
+  `Scene`, `Compositor` e `Server`, escuta nos dois sockets e marca a tela inteira suja: o primeiro
+  quadro pinta tudo de preto. O uid do appsd vem de `etc/uids` (linha `appsd`); sem a linha o log
+  avisa e vale 1002. Log em stderr: `dds: tela 1024x768 32bpp (r16:8 g8:8 b0:8) 60000 mHz`.
+- **Turno (`Ddsd::step`):** espera no `epoll` até o menor entre o pedido do compositor
+  (`wait_ms`) e 2 s (teto para o sinal de parada, [P]); atende os sockets; se há quadro na hora,
+  `frame` + cópia convertida das áreas sujas + `run_actions`. Sem commit, animação ou área suja o
+  processo dorme.
+- **Formato do fb (`fb_format_from`):** só truecolor, 16/24/32 bpp, canais de 1 a 8 bits que cabem na
+  palavra e não se sobrepõem, sem `nonstd`, sem pan (`xoffset`/`yoffset` 0). Qualquer outra coisa
+  recusa a subida com `dds: nao abri ...`. A conversão descarta o alfa (as camadas já são
+  pré-multiplicadas e o fundo é preto opaco): 32 bpp em BGRA copia direto, 32 bpp em RGBA troca R e
+  B, o resto (565, 1555, 888...) vai pelo caminho genérico, que trunca cada canal (sem dithering
+  [P]). Os bits sem canal (o byte do alfa) ficam indefinidos. Supõe little-endian.
+- **Taxa:** vem do `pixclock` e das margens do `fb_var_screeninfo`; sem `pixclock` ou fora de 20 a
+  240 Hz vale 60 Hz [P]. O fbdev não avisa o vsync [?]: o quadro é cronometrado pelo relógio, então
+  pode haver tearing que só aparece em tela real.
+- **Teste:** `tests/test_ddsd.cpp` sobe o DDS inteiro com um fb em memória (BGRA e RGB565) e um
+  cliente de verdade pelo socket: cria janela, desenha no memfd, `COMMIT`, `MOVE` e desconecta; confere
+  o pixel convertido, o preto em volta, o padding da linha intacto e que a janela some com o cliente.
+  `tests/test_fbout.cpp` cobre a leitura do formato, a conversão (pixel conhecido, retângulo, fuzz
+  rápido contra genérico) e as recusas.
+
+**No QEMU:** o DDS novo ainda não está em `etc/services` (o antigo é o que desenha). A troca de duas
+linhas está comentada no próprio `etc/services`. Sem app que desenhe a tela fica preta; o app de
+prova (biblioteca cliente) é o próximo patch.
+
+Falta (próximos patches): a biblioteca cliente (`libdds`) e um app que desenhe, a prova no QEMU
+gráfico, tirar o DDS antigo, a entrada (`inputd`) e a regra do launcher.

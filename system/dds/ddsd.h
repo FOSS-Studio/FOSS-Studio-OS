@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
+// O DDS como processo (docs/compositor.md, "O processo"): junta o Server (sockets), o Core, o
+// Compositor, a cena e a saida no fb. main.cpp so le os argumentos, instala os sinais e chama dds_run.
+//
+// Cada turno de step(): espera por evento ou pelo proximo quadro (o que vier primeiro), atende os
+// sockets e, se o quadro esta na hora e ha o que mostrar, compoe e copia as areas sujas ao fb.
+// Sem nada a fazer (nenhum commit, animacao ou area suja) o processo dorme no epoll.
+#pragma once
+#include "compositor.h"
+#include "fbout.h"
+#include "mapped_alloc.h"
+#include "scene.h"
+#include "server.h"
+
+#include <signal.h>
+
+struct DdsConfig {
+    const char* socket_path = "/dev/socket/dds";         // apps (modo 0666, identidade pelo SO_PEERCRED)
+    const char* ctl_path = "/dev/socket/dds-ctl";        // appsd; nullptr = sem canal de controle
+    uint32_t appsd_uid = kDefaultAppsdUid;
+    FbInfo fb{};                                         // tela ja aberta (mem, formato, tamanho)
+    UidFn uid_fn = nullptr;                              // so para testes; nullptr = SO_PEERCRED
+    void* uid_ctx = nullptr;
+    ClockFn clock = nullptr;                             // so para testes; nullptr = monotonic_ns
+    int log_fd = 2;
+};
+
+class Ddsd {
+public:
+    explicit Ddsd(const DdsConfig& cfg);
+    ~Ddsd();
+    Ddsd(const Ddsd&) = delete;
+    Ddsd& operator=(const Ddsd&) = delete;
+
+    // Aloca o back buffer, escuta nos sockets e marca a tela inteira para o primeiro quadro.
+    // false (com uma linha no log) se algum passo falhar.
+    bool start();
+    // Um turno, esperando no maximo max_wait_ms (-1 = o que o compositor pedir). Devolve quantos
+    // eventos de socket tratou.
+    int step(int max_wait_ms);
+    void shutdown() { server_.shutdown(); }
+
+    Server& server() { return server_; }
+    Core& core() { return core_; }
+    uint64_t frames() const { return comp_.frames(); }
+
+private:
+    void log(const char* msg);
+
+    DdsConfig cfg_;
+    ClockFn clock_;
+    MmapAllocator mem_;
+    Core core_;
+    Scene scene_;
+    Compositor comp_;
+    Server server_;
+    uint8_t* back_;
+    uint32_t back_stride_;
+};
+
+// dds <fb> <socket> <ctl_socket> [<arquivo_de_uids>]. false se faltar argumento ou vier vazio.
+// fb_path e o arquivo de uids (padrao /etc/uids) ficam apontando para o argv.
+bool dds_parse_args(int argc, char** argv, const char** fb_path, DdsConfig* cfg, const char** uids_path);
+// Uid do appsd na tabela (nome "appsd"). false se o arquivo nao abre, tem erro ou nao tem a linha.
+bool dds_resolve_appsd_uid(const char* uids_path, uint32_t* uid);
+
+// Abre o fb, sobe e atende ate *stop ficar diferente de zero. 0 = parada normal; 1 = nao subiu.
+int dds_run(const char* fb_path, const DdsConfig& cfg, const char* uids_path, const volatile sig_atomic_t* stop);

@@ -6,6 +6,10 @@
 # Tela e entrada. O dds antigo (system/server/dds) abre /dev/fb0: dev= entrega o
 # dispositivo ao uid dele. Se a tela nao subir no boot, trocar por "dds root -- /system/server/dds".
 dds dev=/dev/fb0 -- /system/server/dds
+# DDS novo (compositor com camadas, animacao e dano; docs/compositor.md). Para provar no QEMU, troque
+# a linha acima por estas duas (o appsd passa a falar com ele pelo dds-ctl):
+#   dds dev=/dev/fb0 -- /system/dds/dds /dev/fb0 /dev/socket/dds /dev/socket/dds-ctl
+#   appsd -- /system/appsd/appsd / /dev/socket/appsd /dev/socket/spawnd /dev/socket/dds-ctl
 
 # Gerente dos apps. Argumentos: raiz (registro de apps), socket dos apps, socket do spawnd.
 # Sobe sem o spawnd e reconecta sozinho quando ele aparecer.

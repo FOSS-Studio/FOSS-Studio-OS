@@ -109,6 +109,19 @@ if [ "${BUILD_APPSD:-true}" = "true" ]; then
 fi
 
 # ══════════════════════════════════════════════════════════════════
+# DDS NOVO (compositor em system/dds)
+# ══════════════════════════════════════════════════════════════════
+# Gated behind BUILD_DDSD (default: on). O passo ROOTFS instala em /system/dds/dds. Ainda nao
+# esta em etc/services: o dds antigo (abaixo) segue sendo o que desenha. Ver docs/compositor.md.
+if [ "${BUILD_DDSD:-true}" = "true" ]; then
+    step "DDS novo"
+    info "Compiling dds compositor (system/dds)..."
+    make -C $OS_DIR/system/dds $OUTPUT/ddsd-build/dds BUILD=$OUTPUT/ddsd-build \
+        CXX="aarch64-linux-gnu-g++ -static -s" || err "dds novo: compilacao falhou"
+    ok "dds compositor compiled"
+fi
+
+# ══════════════════════════════════════════════════════════════════
 # DDS SERVER
 # ══════════════════════════════════════════════════════════════════
 if [ "$BUILD_DDS" = "true" ]; then
@@ -251,6 +264,12 @@ if [ "$BUILD_ROOTFS" = "true" ]; then
     if [ -f "$OUTPUT/spawnd-build/spawnd" ]; then
         info "  installing spawnd..."
         sudo install -D -m 0755 $OUTPUT/spawnd-build/spawnd /tmp/rootfs_mount/system/spawnd/spawnd
+    fi
+
+    # dds novo -> /system/dds/dds (uid 1000; ainda fora do etc/services, ver docs/compositor.md)
+    if [ -f "$OUTPUT/ddsd-build/dds" ]; then
+        info "  installing dds (compositor)..."
+        sudo install -D -m 0755 $OUTPUT/ddsd-build/dds /tmp/rootfs_mount/system/dds/dds
     fi
 
     # appsd -> /system/appsd/appsd (uid 1002, etc/services) e appctl -> /bin/appctl

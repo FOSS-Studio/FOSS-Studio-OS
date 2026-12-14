@@ -15,6 +15,11 @@ if [ -f $OS/output/spawnd-build/spawnd ]; then
 else
   echo "aviso: $OS/output/spawnd-build/spawnd nao existe (rode tools/build.sh); o init vai pular o spawnd" >&2
 fi
+# dds novo (tools/build.sh, passo "DDS novo") vai para /system/dds/dds; ainda fora do etc/services
+if [ -f $OS/output/ddsd-build/dds ]; then
+  mkdir -p $S/system/dds
+  install -m 0755 $OS/output/ddsd-build/dds $S/system/dds/dds
+fi
 # appsd (tools/build.sh, passo Appsd) vai para /system/appsd/appsd e o appctl para /bin/appctl
 if [ -f $OS/output/appsd-build/appsd ]; then
   mkdir -p $S/system/appsd
