@@ -3,10 +3,10 @@
 CXX ?= g++
 BUILD ?= build
 SAN ?=
-CXXFLAGS := -std=c++17 -O2 -g -fno-exceptions -fno-rtti -Wall -Wextra -Werror -MMD -MP $(SAN) -I.
+CXXFLAGS := -std=c++17 -O2 -g -fno-exceptions -fno-rtti -ftree-vectorize -Wall -Wextra -Werror -MMD -MP $(SAN) -I.
 
-LIB_OBJ := $(BUILD)/msg.o $(BUILD)/core.o $(BUILD)/ctl.o $(BUILD)/uidtab.o $(BUILD)/memfd_alloc.o $(BUILD)/server.o
-TESTS := $(BUILD)/test_msg $(BUILD)/test_core $(BUILD)/test_buffers $(BUILD)/test_lifecycle $(BUILD)/test_server $(BUILD)/test_ctl $(BUILD)/test_uids
+LIB_OBJ := $(BUILD)/msg.o $(BUILD)/core.o $(BUILD)/ctl.o $(BUILD)/uidtab.o $(BUILD)/memfd_alloc.o $(BUILD)/server.o $(BUILD)/scene.o
+TESTS := $(BUILD)/test_msg $(BUILD)/test_core $(BUILD)/test_buffers $(BUILD)/test_lifecycle $(BUILD)/test_server $(BUILD)/test_ctl $(BUILD)/test_uids $(BUILD)/test_blend $(BUILD)/test_scene
 
 all: $(LIB_OBJ)
 
