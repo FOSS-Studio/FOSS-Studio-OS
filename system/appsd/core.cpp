@@ -10,7 +10,7 @@ namespace {
 bool app_uid(uint32_t uid) { return uid >= kOpenAppUidFirst && uid <= kOpenAppUidLast; }
 }  // namespace
 
-AppsCore::AppsCore(CoreEnv& env) : env_(env), n_(0), home_(0), want_fg_(0) { memset(rec_, 0, sizeof rec_); }
+AppsCore::AppsCore(CoreEnv& env) : env_(env), n_(0), want_fg_(0) { memset(rec_, 0, sizeof rec_); }
 
 int AppsCore::find(uint32_t uid) const {
     for (uint32_t i = 0; i < n_; i++)
@@ -83,7 +83,7 @@ void AppsCore::handle_open(ConnId c, uint32_t peer_uid, const BgMsg& m) {
     memset(&meta, 0, sizeof meta);
     const bool target_ok = app_uid(m.uid);
     const bool installed = target_ok && env_.app_lookup(m.uid, &meta);
-    const OpenCaller caller = open_caller(peer_uid, home_ != 0 && peer_uid == home_);
+    const OpenCaller caller = open_caller(peer_uid, peer_uid >= kOpenSystemUidLimit && env_.is_home(peer_uid));
     BgMsg reply;
     bool sw = false;
     if (!open_handle(caller, m, installed, plan_.fg_uid(), &reply, &sw)) {

@@ -8,3 +8,10 @@
 // true = instalado (registro e manifesto validos); *out preenchido. false = nao instalado,
 // uid fora da faixa de apps, ou registro ilegivel/corrompido (o appsd trata igual: nao abre).
 bool registry_app_lookup(const char* root, uint32_t uid, AppMeta* out);
+
+// true se `uid` e o launcher: <root>/data/system/home guarda exatamente "<uid>\n" (5 digitos, de
+// 10000 a 19999; arquivo comum, nao e link, sem escrita para grupo e outros) E esse uid e de um app
+// instalado cujo manifesto tem [action.home]. Qualquer outra coisa (sem arquivo, formato torto, app
+// removido, sem a acao) = ninguem e launcher e so uid de sistema abre apps. Quem escreve o arquivo e
+// o sistema (instalador/configuracoes); um app nao tem acesso a data/system.
+bool registry_is_home(const char* root, uint32_t uid);

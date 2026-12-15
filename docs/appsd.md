@@ -31,8 +31,7 @@ plano com `BACKGROUND`/`FOREGROUND` e `SET_STATE`), `BG_BEGIN`/`BG_END` (regras 
 por ele (por exemplo depois de o `appsd` reiniciar) é **adotado** como rodando, com os tipos
 de segundo plano vindos do manifesto; app de uid de sistema que manda `BG_BEGIN` e qualquer
 mensagem do tipo errado derrubam só a conexão; processo novo sempre recebe `SET_STATE`
-(mesmo se o uid já era o do primeiro plano). Quem é o launcher (`set_home_uid`) ainda não
-tem fonte: sem ele só uid de sistema abre apps [?]. Quando o `spawnd` cai, quem esperava
+(mesmo se o uid já era o do primeiro plano). Quem é o launcher: ver "O launcher" abaixo. Quando o `spawnd` cai, quem esperava
 a criação recebe 4 e os apps que rodam continuam na tabela. 220 `ok` na suíte do
 `appsd` (inclui um teste que embaralha operações e confere que cada `OPEN` recebe
 exatamente uma resposta), gcc, clang, UBSan e ASan; 19 mutações no miolo, 17 mortas, as
@@ -566,6 +565,17 @@ O app que não declarou tipo nunca entra na classe 2.
 - **Quem pode pedir `OPEN`:** só o launcher (o app que atende a ação `home`) e os
   uids de sistema (uid < 10000). Um app comum em primeiro plano não pode: dois apps
   poderiam ficar abrindo um ao outro sem fim [D].
+- **O launcher [P, 15/12]:** é o app que o sistema escolheu em `<raiz>/data/system/home` **e** que
+  declara `[action.home]` no manifesto. O arquivo tem exatamente `"<uid>\n"` (5 dígitos, 10000 a
+  19999), é arquivo comum (link simbólico e pasta são recusados), sem escrita para grupo e outros.
+  Quem escreve é o sistema (instalador ou configurações, ainda não existem; por enquanto à mão:
+  `printf '10060\n' > data/system/home`, modo 0644); um app não tem acesso a `data/system`. O `appsd` **confere a cada `OPEN` de
+  app** (lê o arquivo e o registro na hora, sem guardar): trocar o launcher, removê-lo ou quebrar o
+  manifesto vale no pedido seguinte, e o antigo perde o direito sem reiniciar nada. Sem arquivo,
+  arquivo torto, app removido ou sem a ação: ninguém é launcher e só uid de sistema abre apps. Uid
+  de sistema nem consulta (não lê disco). Vários apps podem declarar `home`; só o escolhido no
+  arquivo vale (como o app de início padrão do Android [?]). A confiança está no arquivo, não no
+  manifesto: um app qualquer que declare `home` não ganha direito nenhum.
 - **Consequência em aberto:** `open` e `send` entre apps precisam passar por um
   caminho do sistema, que ainda não foi desenhado.
 - **O app de destino é identificado pelo uid** (10000 a 19999) [D].

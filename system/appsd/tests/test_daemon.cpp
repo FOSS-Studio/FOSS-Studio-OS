@@ -214,6 +214,19 @@ static void test_flow() {
     int denied = connect_app(10050);  // app comum nao e o launcher
     check("app-comum-nao-abre-1", open_code(denied, 10000) == kOpenDenied);
     close(denied);
+    // o launcher: arquivo data/system/home + manifesto com [action.home], conferido a cada OPEN
+    check("monta-launcher", fx_add_home_app(g_root.c_str(), "br.t.launcher", 10060) && fx_add_app(g_root.c_str(), "br.t.quase", 10061, ""));
+    int lau = connect_app(10060);
+    check("launcher-sem-arquivo-nao-abre", open_code(lau, 10009) == kOpenDenied);
+    check("grava-o-arquivo-do-launcher", fx_write_home(g_root.c_str(), "10060\n", 0644));
+    check("launcher-passa-do-direito-e-para-no-3", open_code(lau, 10009) == kOpenNotInstalled);
+    check("launcher-abre-app-parado-sem-spawnd-falha", open_code(lau, 10000) == kOpenFailed);
+    check("trocar-o-arquivo-tira-o-direito-no-pedido-seguinte", fx_write_home(g_root.c_str(), "10061\n", 0644) && open_code(lau, 10009) == kOpenDenied);
+    int quase = connect_app(10061);  // escolhido no arquivo, mas o manifesto nao tem a acao home
+    check("escolhido-sem-a-acao-home-nao-abre", open_code(quase, 10009) == kOpenDenied);
+    close(quase);
+    check("volta-o-launcher-certo", fx_write_home(g_root.c_str(), "10060\n", 0644) && open_code(lau, 10009) == kOpenNotInstalled);
+    close(lau);
 
     // 2. o spawnd aparece depois: o appsd conecta sozinho
     check("spawnd-escuta", spawnd_listen());

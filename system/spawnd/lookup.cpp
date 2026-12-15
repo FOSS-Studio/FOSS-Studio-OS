@@ -37,6 +37,7 @@ LookupError read_info(const char* root, const char* id, AppInfo* out) {
     memcpy(out->id, m.id, strlen(m.id));
     memcpy(out->executable, m.executable, strlen(m.executable));
     out->permissions = m.permissions;
+    out->home = m.actions[size_t(ActionKind::Home)].present;
     return LookupError::Ok;
 }
 

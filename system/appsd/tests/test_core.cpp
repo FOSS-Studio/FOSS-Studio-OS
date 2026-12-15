@@ -28,6 +28,8 @@ struct Env : CoreEnv {
     bool installed[20000];
     uint8_t declared[20000];
     bool spawnd_up = true;
+    uint32_t home = 0;   // uid que e o launcher agora (0 = nenhum)
+    int home_asks = 0;   // quantas vezes o core perguntou
     Env() {
         memset(installed, 0, sizeof installed);
         memset(declared, 0, sizeof declared);
@@ -37,6 +39,7 @@ struct Env : CoreEnv {
         out->bg_declared = declared[uid];
         return true;
     }
+    bool is_home(uint32_t uid) override { home_asks++; return home != 0 && uid == home; }
     void send_client(ConnId c, const BgMsg& m) override { Ev e{}; e.k = Ev::ToClient; e.c = c; e.b = m; ev.push_back(e); }
     void drop_client(ConnId c) override { Ev e{}; e.k = Ev::Drop; e.c = c; ev.push_back(e); }
     bool send_spawnd(const SpMsg& m) override {
@@ -130,11 +133,26 @@ int main() {
         core.client_message(3, LAUNCHER, open_msg(A));
         check("app-comum-nega-1", env.open_result(3) && env.open_result(3)->b.code == kOpenDenied && env.spawn_msgs(kSpSpawn, A) == 0);
         check("negado-nao-derruba", env.count(Ev::Drop) == 0);
-        core.set_home_uid(LAUNCHER);
+        env.home = LAUNCHER;
         core.client_message(4, LAUNCHER, open_msg(A));
         check("launcher-pode", env.spawn_msgs(kSpSpawn, A) == 1);
         core.client_message(5, 30000, open_msg(A));
         check("uid-fora-de-qualquer-faixa-derruba", env.count(Ev::Drop) == 1);
+        // o launcher e perguntado a cada OPEN: trocar ou revogar vale no pedido seguinte
+        env.installed[10002] = true;
+        env.home = 10002;
+        core.client_message(9, LAUNCHER, open_msg(10002));
+        check("launcher-trocado-o-antigo-perde-o-direito", env.open_result(9) && env.open_result(9)->b.code == kOpenDenied);
+        core.client_message(10, 10002, open_msg(B));  // B nao esta instalado: passar do direito e parar no 3
+        check("launcher-trocado-o-novo-ganha", env.open_result(10) && env.open_result(10)->b.code == kOpenNotInstalled);
+        env.home = 0;
+        core.client_message(11, 10002, open_msg(A));
+        check("sem-launcher-ninguem-de-app-abre", env.open_result(11) && env.open_result(11)->b.code == kOpenDenied);
+        const int asks = env.home_asks;
+        core.client_message(12, SYS, open_msg(A));
+        core.client_message(13, 1002, open_msg(A));
+        check("uid-de-sistema-nem-pergunta-pelo-launcher", env.home_asks == asks);
+        check("pedido-de-app-pergunta-uma-vez", (core.client_message(14, LAUNCHER, open_msg(A)), env.home_asks == asks + 1));
         core.client_message(6, SYS, begin_msg(0));
         core.client_message(8, SYS, BgMsg{kBgResult, 0, 0, 0});
         check("bg-de-sistema-e-tipo-errado-derrubam", env.count(Ev::Drop) == 3);

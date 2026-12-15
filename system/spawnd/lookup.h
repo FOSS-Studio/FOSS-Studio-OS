@@ -12,6 +12,7 @@ struct AppInfo {
     char id[kLaunchIdMax + 1];
     char executable[kLaunchExecMax + 1];
     uint16_t permissions;  // bits de Permission do manifesto (sdk/app/lib/manifest.h); o appsd le os de segundo plano
+    bool home;             // o manifesto tem [action.home]: o app pode ser o launcher (o appsd confere)
 };
 
 enum class LookupError : uint8_t {

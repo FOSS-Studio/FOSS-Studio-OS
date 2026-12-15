@@ -29,6 +29,9 @@ public:
     virtual ~CoreEnv() {}
     // Registro de apps instalados. false = nao instalado (ou registro ilegivel).
     virtual bool app_lookup(uint32_t uid, AppMeta* out) = 0;
+    // Este uid de app e o launcher agora? Perguntado a cada OPEN de app (nao guardado): trocar o launcher
+    // ou desinstala-lo vale no pedido seguinte.
+    virtual bool is_home(uint32_t uid) = 0;
     virtual void send_client(ConnId c, const BgMsg& m) = 0;
     virtual void drop_client(ConnId c) = 0;
     // false se nao ha spawnd conectado: nada foi enviado.
@@ -47,9 +50,6 @@ void describe_exit(uint32_t how, uint32_t value, char* out, size_t cap);
 class AppsCore {
 public:
     explicit AppsCore(CoreEnv& env);
-
-    // uid do app que atende a acao home (o launcher); 0 = ainda nao ha.
-    void set_home_uid(uint32_t uid) { home_ = uid; }
 
     // Mensagem ja decodificada (BgDir::ToServer) de um cliente; peer_uid vem do SO_PEERCRED.
     // Mensagem que esse cliente nao pode mandar derruba a conexao (drop_client).
@@ -97,6 +97,5 @@ private:
     FgPlan plan_;
     Rec rec_[kCoreMaxApps];
     uint32_t n_;
-    uint32_t home_;
     uint32_t want_fg_;  // ultimo app pedido com sucesso e ainda sem ir ao primeiro plano
 };

@@ -15,3 +15,7 @@ bool fx_add_app(const char* root, const char* id, uint32_t uid, const char* perm
 bool fx_add_removed(const char* root, const char* id, uint32_t uid);
 // Troca o manifesto guardado por lixo.
 bool fx_break_manifest(const char* root, const char* id);
+// Como fx_add_app, mas o manifesto declara [action.home] (app que pode ser o launcher).
+bool fx_add_home_app(const char* root, const char* id, uint32_t uid);
+// Grava <root>/data/system/home com exatamente `text` e o modo dado (0644 e o normal).
+bool fx_write_home(const char* root, const char* text, unsigned mode);
