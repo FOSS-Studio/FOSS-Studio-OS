@@ -14,6 +14,7 @@
 #include <string.h>
 #include <string>
 #include <sys/mman.h>
+#include <sys/syscall.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -158,7 +159,7 @@ static Msg fmsg(uint32_t type, std::initializer_list<int64_t> v) {
 }
 static void mem3(int* fds, size_t len) {
     for (int i = 0; i < 3; i++) {
-        fds[i] = memfd_create("t", MFD_CLOEXEC);
+        fds[i] = int(syscall(__NR_memfd_create, "t", 1u /* MFD_CLOEXEC */));  // sem o wrapper: a libc do Termux nao o declara
         if (ftruncate(fds[i], off_t(len)) != 0) fds[i] = -1;
     }
 }
