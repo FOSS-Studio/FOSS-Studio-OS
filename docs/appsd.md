@@ -210,8 +210,7 @@ ele o `appsd` se comporta como antes (comandos de primeiro plano só no log). Co
 - Limite [?]: um `BACKGROUND` perdido enquanto o canal estava fora não é reenviado; só o
   `FOREGROUND` do app da vez é refeito. Sem DDS o `appsd` acorda a cada `reconnect_ms` para
   tentar de novo (como com o `spawnd` ausente).
-- `etc/services` passa o `dds-ctl` como quinto argumento (o DDS novo o cria; o antigo, `/system/server/dds`,
-  não cria e faria o `appsd` acordar a cada `reconnect_ms`).
+- `etc/services` passa o `dds-ctl` como quinto argumento; o DDS (`/system/dds/dds`) o cria.
 
 App de teste, feito em 12/12 [F] (`system/appsd/testapp/`): `testapp-install <raiz> <id> <uid>
 <executável> [permissão ...]` instala um app como o instalador deixaria (registro e manifesto

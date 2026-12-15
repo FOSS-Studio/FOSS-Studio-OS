@@ -2,11 +2,14 @@
 // MmapAllocator com memfd de verdade, e o compositor por cima dele.
 #include "compositor.h"
 #include "mapped_alloc.h"
+#include "memfd_alloc.h"
 
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 static int failures = 0;
@@ -29,6 +32,20 @@ static int maps() {  // quantos mapeamentos de buffer do DDS (memfd "dds-buf") o
 }
 
 int main() {
+    {  // memfd do buffer: sem exec, com o selo (quando o kernel conhece o flag)
+        const long probe = syscall(__NR_memfd_create, "probe", 1u | 2u | 8u);
+        const bool kernel_knows = probe >= 0;
+        if (probe >= 0) close(int(probe));
+        MemfdAllocator a;
+        const uint64_t h = a.alloc(4096);
+        const int fd = MemfdAllocator::fd_of(h);
+        const int seals = h ? fcntl(fd, 1034 /* F_GET_SEALS */) : -1;
+        struct stat st;
+        const bool st_ok = h && fstat(fd, &st) == 0;
+        check("memfd-do-buffer-nasce-bem", h != 0 && (seals & 7) == 7);
+        check("memfd-sem-exec-quando-o-kernel-sabe", !kernel_knows || (seals >= 0 && (seals & 0x20) != 0 && st_ok && (st.st_mode & 0111) == 0));
+        a.release(h);
+    }
     {
         MmapAllocator a;
         const int maps0 = maps();

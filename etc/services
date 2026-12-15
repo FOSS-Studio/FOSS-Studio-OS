@@ -4,9 +4,7 @@
 # inicio anterior; executavel que nao existe e pulado (log em /dev/kmsg).
 
 # Tela e entrada: o DDS (compositor, docs/compositor.md). dev= entrega o fb ao uid dele (1000).
-# Argumentos: fb, socket dos apps, canal de controle do appsd. O DDS antigo (system/server/dds, C,
-# outro protocolo) segue no build, mas nao sobe mais; para voltar a ele troque a linha por
-# "dds dev=/dev/fb0 -- /system/server/dds" e tire o ultimo argumento do appsd.
+# Argumentos: fb, socket dos apps, canal de controle do appsd.
 dds dev=/dev/fb0 -- /system/dds/dds /dev/fb0 /dev/socket/dds /dev/socket/dds-ctl
 
 # Gerente dos apps. Argumentos: raiz (registro de apps), socket dos apps, socket do spawnd e canal

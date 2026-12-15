@@ -181,7 +181,7 @@ int main() {
         check("janela-com-3-fds", w == 1 && fds[0] >= 0 && fds[1] >= 0 && fds[2] >= 0);
         struct stat st;
         check("tamanho-do-memfd", fstat(fds[0], &st) == 0 && st.st_size == 448 * 200);
-        check("selos-7", fcntl(fds[0], 1034 /* F_GET_SEALS */) == 7);
+        check("selos-7", (fcntl(fds[0], 1034 /* F_GET_SEALS */) & 7) == 7);  // o 0x20 (EXEC) vem do kernel 6.3 em diante
         errno = 0;
         check("nao-encolhe", ftruncate(fds[0], 10) != 0 && errno == EPERM);
         errno = 0;

@@ -35,7 +35,7 @@ int main() {
     ServiceTable t;
     {
         put(u, "dds 1000\nspawnd 1010\n");
-        put(s, "dds -- /system/server/dds\nspawnd caps=setuid,setgid delegate=fso -- /system/spawnd/spawnd\n");
+        put(s, "dds -- /system/dds/dds\nspawnd caps=setuid,setgid delegate=fso -- /system/spawnd/spawnd\n");
         Log l;
         check("ok-do-arquivo", tables_load(u.c_str(), s.c_str(), &t, l) && t.n == 2 && l.lines.empty());
     }

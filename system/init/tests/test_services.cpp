@@ -45,7 +45,7 @@ int main() {
         check("completa-sem-tty-nem-dev", s.tty[0] == 0 && s.ndev == 0);
     }
     {  // dds com dev
-        check("dev-ok", parse("dds dev=/dev/fb0,/dev/input/event0 -- /system/server/dds\n") == SvcError::Ok);
+        check("dev-ok", parse("dds dev=/dev/fb0,/dev/input/event0 -- /system/dds/dds\n") == SvcError::Ok);
         check("dev-lista", T.s[0].ndev == 2 && strcmp(T.s[0].dev[0], "/dev/fb0") == 0 && strcmp(T.s[0].dev[1], "/dev/input/event0") == 0 &&
                                T.s[0].uid == 1000 && T.s[0].caps == 0 && T.s[0].nofile == 0);
     }

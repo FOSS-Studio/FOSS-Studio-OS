@@ -146,7 +146,7 @@ volta ao preto.
 buffers, `BUFFER_RELEASED`, `FRAME`, `MOVE`, opacidade, `RESIZE`, recolher e voltar pelo canal do
 appsd, até 8 janelas na conexão (a nona é recusada), destruir, vazamento de fd e o demo inteiro.
 
-**No QEMU (prova):** `etc/services` já sobe o DDS novo (`/system/dds/dds`) e o `appsd` com o
+**No QEMU (prova, feita em 15/12 [F]):** `etc/services` já sobe o DDS novo (`/system/dds/dds`) e o `appsd` com o
 `dds-ctl`. Como o celular não abre a janela gtk do `tools/run.sh`, a prova usa `tools/run-shot.sh`:
 QEMU sem janela, o console do sistema e o monitor do QEMU no mesmo terminal (`Ctrl+A` e `C`
 alternam; `Ctrl+A` e `X` saem). Passos: `tools/build.sh`, `tools/rootfs-noroot.sh`,
@@ -157,5 +157,5 @@ cai na faixa 500, visível sem o `appsd`) `ddsdemo 60 &`; `Ctrl+A` `C` e no moni
 com listras que vai e volta na tela, ficando mais transparente e maior na ida; ao fim do demo a
 tela volta ao preto.
 
-Falta (próximos patches): a prova no QEMU gráfico, tirar o DDS antigo, a entrada (`inputd`) e a
-regra do launcher.
+O DDS antigo (`system/server/dds.c`, outro protocolo) foi removido depois da prova. Falta: a entrada
+(`inputd`), a regra do launcher e o resto do que está em docs/estado-do-projeto.md.

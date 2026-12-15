@@ -112,8 +112,7 @@ fi
 # DDS NOVO (compositor em system/dds)
 # ══════════════════════════════════════════════════════════════════
 # Gated behind BUILD_DDSD (default: on). O passo ROOTFS instala o dds em /system/dds/dds e o app de
-# prova em /bin/ddsdemo. Ainda nao
-# esta em etc/services: o dds antigo (abaixo) segue sendo o que desenha. Ver docs/compositor.md.
+# prova em /bin/ddsdemo. O etc/services sobe o /system/dds/dds. Ver docs/compositor.md.
 if [ "${BUILD_DDSD:-true}" = "true" ]; then
     step "DDS novo"
     info "Compiling dds compositor (system/dds)..."
@@ -123,23 +122,12 @@ if [ "${BUILD_DDSD:-true}" = "true" ]; then
 fi
 
 # ══════════════════════════════════════════════════════════════════
-# DDS SERVER
-# ══════════════════════════════════════════════════════════════════
-if [ "$BUILD_DDS" = "true" ]; then
-    step "DDS Server"
-    info "Compiling dds server..."
-    aarch64-linux-gnu-gcc -o $OS_DIR/system/server/dds \
-        $OS_DIR/system/server/dds.c
-    ok "dds server compiled"
-fi
-
-# ══════════════════════════════════════════════════════════════════
 # CPP FRAMEWORK (View/ViewCAPI/Button/45 componentes)
 # ══════════════════════════════════════════════════════════════════
 # Compiles render.c (plain C, no JNI) + every *CAPI.cpp facade into a
 # single static library, libcppframework.a, cross-compiled for the
 # device's real architecture (aarch64) - same toolchain the DDS
-# Server step above already uses. This is what RootC links against.
+# step above already uses. This is what RootC links against.
 if [ "$BUILD_CPP_FRAMEWORK" = "true" ]; then
     step "C++ Framework"
 

@@ -16,7 +16,6 @@ CONFIG_FILE = os.path.expanduser("~/os/tools/build.config")
 SCHEMA = [
     ("__title__", "=== Core Components ===", "title", None, ""),
     ("BUILD_INIT",      "Build init binary",          "bool",   "true",  "Compile init.c → ramdisk/init (aarch64 static)"),
-    ("BUILD_DDS",       "Build DDS server",           "bool",   "true",  "Compile dds.c → system/server/dds"),
     ("BUILD_CPP_FRAMEWORK", "Build C++ framework",   "bool",   "true",  "Compile render.c + *CAPI.cpp → libcppframework.a"),
     ("BUILD_SPLASH",   "Generate splash.h",          "bool",   "true",  "Convert system/splash.png → tools/splash.h"),
 
@@ -32,7 +31,6 @@ SCHEMA = [
 
 HELP = {
     "BUILD_INIT":      "Compiles tools/init.c as a static aarch64 binary.\nOutput: ramdisk/init\nRequires: aarch64-linux-gnu-gcc",
-    "BUILD_DDS":       "Compiles the Display Data Server.\nOutput: system/server/dds\nThe DDS composites frames sent by apps.",
     "BUILD_CPP_FRAMEWORK": "Compiles render.c and every *CAPI.cpp into\nlibcppframework.a (aarch64).\nOutput: output/libcppframework.a",
     "BUILD_SPLASH":   "Runs png2header on system/splash.png.\nOutput: tools/splash.h",
     "BUILD_RAMDISK":   "Packs the ramdisk/ directory using cpio+gzip.\nThe ramdisk contains init and early boot files.",
