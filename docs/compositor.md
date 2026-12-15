@@ -146,11 +146,16 @@ volta ao preto.
 buffers, `BUFFER_RELEASED`, `FRAME`, `MOVE`, opacidade, `RESIZE`, recolher e voltar pelo canal do
 appsd, até 8 janelas na conexão (a nona é recusada), destruir, vazamento de fd e o demo inteiro.
 
-**No QEMU:** o DDS novo ainda não está em `etc/services` (o antigo é o que desenha). A troca de duas
-linhas está comentada no próprio `etc/services`. Depois dela, no shell do QEMU (root; o uid 0 é de
-sistema e cai na faixa 500, visível sem o appsd): `ddsdemo 20`. Esperado: fundo azul em degradê e
-uma caixa laranja translúcida com listras que vai e volta na tela, ficando mais transparente e maior
-na ida; ao fim a tela volta ao preto. O log do DDS (`dds: tela WxH ...`) mostra o formato do fb.
+**No QEMU (prova):** `etc/services` já sobe o DDS novo (`/system/dds/dds`) e o `appsd` com o
+`dds-ctl`. Como o celular não abre a janela gtk do `tools/run.sh`, a prova usa `tools/run-shot.sh`:
+QEMU sem janela, o console do sistema e o monitor do QEMU no mesmo terminal (`Ctrl+A` e `C`
+alternam; `Ctrl+A` e `X` saem). Passos: `tools/build.sh`, `tools/rootfs-noroot.sh`,
+`tools/run-shot.sh`; no console esperar `dds: tela WxH ...`; no shell (root, uid 0 é de sistema e
+cai na faixa 500, visível sem o `appsd`) `ddsdemo 60 &`; `Ctrl+A` `C` e no monitor
+`screendump /caminho/foto1.ppm` (de novo uns segundos depois para ver a caixa em outro lugar);
+`Ctrl+A` `C` volta ao console. Esperado: fundo azul em degradê e uma caixa laranja translúcida
+com listras que vai e volta na tela, ficando mais transparente e maior na ida; ao fim do demo a
+tela volta ao preto.
 
 Falta (próximos patches): a prova no QEMU gráfico, tirar o DDS antigo, a entrada (`inputd`) e a
 regra do launcher.

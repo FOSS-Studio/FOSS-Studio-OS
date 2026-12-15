@@ -75,8 +75,10 @@ int main() {
         const ServiceSpec* sh = services_find(t, "shell");
         check("etc-quatro-servicos", t.n == 4 && dds && ap && sp && sh);
         if (dds && ap && sp && sh) {
-            check("etc-dds", dds->uid == 1000 && !dds->root && dds->ndev == 1 && strcmp(dds->dev[0], "/dev/fb0") == 0 && strcmp(dds->argv[0], "/system/server/dds") == 0);
-            check("etc-appsd", ap->uid == 1002 && !ap->root && ap->caps == 0);
+            check("etc-dds", dds->uid == 1000 && !dds->root && dds->ndev == 1 && strcmp(dds->dev[0], "/dev/fb0") == 0 && strcmp(dds->argv[0], "/system/dds/dds") == 0 &&
+                                   dds->argc == 4 && strcmp(dds->argv[1], "/dev/fb0") == 0 && strcmp(dds->argv[2], "/dev/socket/dds") == 0 &&
+                                   strcmp(dds->argv[3], "/dev/socket/dds-ctl") == 0);
+            check("etc-appsd", ap->uid == 1002 && !ap->root && ap->caps == 0 && ap->argc == 5 && strcmp(ap->argv[4], "/dev/socket/dds-ctl") == 0);
             check("etc-spawnd", sp->uid == 1010 && sp->caps == ((uint64_t(1) << 6) | (uint64_t(1) << 7)) && sp->nofile == 32768 &&
                                     strcmp(sp->delegate, "fso") == 0 && sp->argc == 4 && strcmp(sp->argv[2], "/sys/fs/cgroup/fso") == 0 &&
                                     strcmp(sp->argv[3], "/dev/socket/spawnd") == 0);

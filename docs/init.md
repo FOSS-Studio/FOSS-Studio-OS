@@ -107,8 +107,8 @@ Os serviços de hoje:
 
 | Serviço | uid | Programa | Observação |
 |---|---|---|---|
-| `dds` | 1000 | `/system/server/dds` (C, antigo) | `dev=/dev/fb0`. **Risco [?]:** antes rodava como root; se a tela não subir no boot, trocar a linha por `dds root -- /system/server/dds` |
-| `appsd` | 1002 | `/system/appsd/appsd / /dev/socket/appsd /dev/socket/spawnd` | raiz do registro, socket dos apps, socket do `spawnd` e, opcional, o `dds-ctl` do DDS. Sobe sem o `spawnd` e reconecta sozinho |
+| `dds` | 1000 | `/system/dds/dds /dev/fb0 /dev/socket/dds /dev/socket/dds-ctl` | `dev=/dev/fb0`. O compositor novo (docs/compositor.md). **Risco [?]:** nunca rodou no QEMU gráfico até a prova de 15/12; se a tela não subir, o `dds` antigo volta com a linha `dds dev=/dev/fb0 -- /system/server/dds` |
+| `appsd` | 1002 | `/system/appsd/appsd / /dev/socket/appsd /dev/socket/spawnd` | raiz do registro, socket dos apps, socket do `spawnd` e o `dds-ctl` do DDS (opcional no programa, presente no `etc/services`). Sobe sem o `spawnd` ou sem o DDS e reconecta sozinho |
 | `spawnd` | 1010 | `/system/spawnd/spawnd / /sys/fs/cgroup/fso /dev/socket/spawnd` | `caps=setuid,setgid`, `nofile=32768`, `delegate=fso`. O caminho do socket é [P] |
 | `shell` | root | `/bin/sh` em `/dev/ttyAMA0` | console; antes o PID 1 virava o shell, o que impede supervisionar |
 
