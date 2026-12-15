@@ -20,6 +20,10 @@ if [ -f $OS/output/ddsd-build/dds ]; then
   mkdir -p $S/system/dds
   install -m 0755 $OS/output/ddsd-build/dds $S/system/dds/dds
 fi
+if [ -f $OS/output/ddsd-build/ddsdemo ]; then
+  mkdir -p $S/bin
+  install -m 0755 $OS/output/ddsd-build/ddsdemo $S/bin/ddsdemo
+fi
 # appsd (tools/build.sh, passo Appsd) vai para /system/appsd/appsd e o appctl para /bin/appctl
 if [ -f $OS/output/appsd-build/appsd ]; then
   mkdir -p $S/system/appsd

@@ -115,9 +115,42 @@ dds <fb> <socket> <ctl_socket> [<arquivo_de_uids>]      # ex.: dds /dev/fb0 /dev
   `tests/test_fbout.cpp` cobre a leitura do formato, a conversão (pixel conhecido, retângulo, fuzz
   rápido contra genérico) e as recusas.
 
-**No QEMU:** o DDS novo ainda não está em `etc/services` (o antigo é o que desenha). A troca de duas
-linhas está comentada no próprio `etc/services`. Sem app que desenhe a tela fica preta; o app de
-prova (biblioteca cliente) é o próximo patch.
+## Biblioteca cliente e app de prova (`client.{h,cpp}`, `demo.{h,cpp}`, `demo_main.cpp`)
 
-Falta (próximos patches): a biblioteca cliente (`libdds`) e um app que desenhe, a prova no QEMU
-gráfico, tirar o DDS antigo, a entrada (`inputd`) e a regra do launcher.
+`DdsClient` é o que um app usa para ter janelas: `connect_to` (HELLO e WELCOME), `create_window`
+(devolve o id e mapeia os 3 buffers), `acquire`/`commit` (a posse dos buffers segue o protocolo:
+`commit` tira o buffer do app na hora e `BUFFER_RELEASED` devolve), `request_frame`, `move`,
+`set_opacity`, `animate`, `resize`, `begin_txn`/`end_txn`, `destroy_window`, e `pump(timeout)` para
+tratar o que chegou (`take_frame`, `reclaimed`, `take_trim`, `error`). Pontos de projeto:
+
+- **Várias janelas por conexão (até 8).** Um uid de app só pode ter **uma** conexão no DDS
+  (`kConnsPerAppUid`), então o app que quer duas janelas as cria na mesma conexão. Os ids das janelas
+  vêm do DDS e valem no DDS inteiro.
+- Uma thread só; nada bloqueia além do `timeout_ms` pedido. O `fd()` serve para o `epoll` do app.
+- A biblioteca recusa antes de enviar o que o DDS recusaria (buffer sem posse, área fora do buffer,
+  tamanho fora de 1..16384, `MOVE`/`ANIMATE` fora da faixa), em vez de tomar `ERROR` e ser desconectada.
+- Mensagem inválida, EOF ou buffers que não servem (`stride` curto, memfd menor que o dito) fecham a
+  conexão; fd recebido sem uso é sempre fechado.
+- O app não precisa cooperar para a memória cair: em segundo plano o DDS manda `BUFFERS_RECLAIMED`,
+  a biblioteca desmapeia e `acquire`/`commit` passam a falhar até o `WINDOW_BUFFERS` novo (volta ao
+  primeiro plano).
+
+`ddsdemo [<segundos> [<socket>]]` (padrão 20 s) é o app de prova: uma janela opaca de tela cheia com
+um degradê e uma caixa translúcida listrada que o DDS anima sozinho (posição com ease, opacidade e
+escala, em transação) e que o app redesenha a cada `FRAME`. Mostra de uma vez camadas, mistura,
+oclusão, animação no DDS, buffers triplos e o ritmo de FRAME. Ao sair destrói as janelas e a tela
+volta ao preto.
+
+`tests/test_client.cpp` roda o DDS de verdade numa thread (fb em memória) e usa a biblioteca e o
+`ddsdemo` por socket: conexão que não responde ou responde lixo, desenho e commit, posse dos
+buffers, `BUFFER_RELEASED`, `FRAME`, `MOVE`, opacidade, `RESIZE`, recolher e voltar pelo canal do
+appsd, até 8 janelas na conexão (a nona é recusada), destruir, vazamento de fd e o demo inteiro.
+
+**No QEMU:** o DDS novo ainda não está em `etc/services` (o antigo é o que desenha). A troca de duas
+linhas está comentada no próprio `etc/services`. Depois dela, no shell do QEMU (root; o uid 0 é de
+sistema e cai na faixa 500, visível sem o appsd): `ddsdemo 20`. Esperado: fundo azul em degradê e
+uma caixa laranja translúcida com listras que vai e volta na tela, ficando mais transparente e maior
+na ida; ao fim a tela volta ao preto. O log do DDS (`dds: tela WxH ...`) mostra o formato do fb.
+
+Falta (próximos patches): a prova no QEMU gráfico, tirar o DDS antigo, a entrada (`inputd`) e a
+regra do launcher.

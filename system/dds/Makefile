@@ -3,12 +3,18 @@
 CXX ?= g++
 BUILD ?= build
 SAN ?=
-CXXFLAGS := -std=c++17 -O2 -g -fno-exceptions -fno-rtti -ftree-vectorize -Wall -Wextra -Werror -MMD -MP $(SAN) -I.
+CXXFLAGS := -std=c++17 -O2 -g -fno-exceptions -fno-rtti -ftree-vectorize -pthread -Wall -Wextra -Werror -MMD -MP $(SAN) -I.
 
 LIB_OBJ := $(BUILD)/msg.o $(BUILD)/core.o $(BUILD)/ctl.o $(BUILD)/uidtab.o $(BUILD)/memfd_alloc.o $(BUILD)/server.o $(BUILD)/scene.o $(BUILD)/mapped_alloc.o $(BUILD)/compositor.o $(BUILD)/fbout.o $(BUILD)/ddsd.o
-TESTS := $(BUILD)/test_msg $(BUILD)/test_core $(BUILD)/test_buffers $(BUILD)/test_lifecycle $(BUILD)/test_server $(BUILD)/test_ctl $(BUILD)/test_uids $(BUILD)/test_blend $(BUILD)/test_scene $(BUILD)/test_compositor $(BUILD)/test_mapped $(BUILD)/test_fbout $(BUILD)/test_ddsd
+CLIENT_OBJ := $(BUILD)/client.o $(BUILD)/demo.o
+TESTS := $(BUILD)/test_msg $(BUILD)/test_core $(BUILD)/test_buffers $(BUILD)/test_lifecycle $(BUILD)/test_server $(BUILD)/test_ctl $(BUILD)/test_uids $(BUILD)/test_blend $(BUILD)/test_scene $(BUILD)/test_compositor $(BUILD)/test_mapped $(BUILD)/test_fbout $(BUILD)/test_ddsd $(BUILD)/test_client
 
-all: $(LIB_OBJ) $(BUILD)/dds
+all: $(LIB_OBJ) $(CLIENT_OBJ) $(BUILD)/dds $(BUILD)/ddsdemo
+
+# app de prova: so precisa do formato das mensagens e da biblioteca cliente
+$(BUILD)/ddsdemo: demo_main.cpp $(CLIENT_OBJ) $(BUILD)/msg.o
+> mkdir -p $(dir $@)
+> $(CXX) $(CXXFLAGS) $(filter %.cpp %.o,$^) -o $@
 
 $(BUILD)/dds: main.cpp $(LIB_OBJ)
 > mkdir -p $(dir $@)
@@ -21,7 +27,7 @@ $(BUILD)/%.o: %.cpp
 > mkdir -p $(dir $@)
 > $(CXX) $(CXXFLAGS) -c $< -o $@
 
-$(BUILD)/test_%: tests/test_%.cpp $(LIB_OBJ)
+$(BUILD)/test_%: tests/test_%.cpp $(LIB_OBJ) $(CLIENT_OBJ)
 > mkdir -p $(dir $@)
 > $(CXX) $(CXXFLAGS) $(filter %.cpp %.o,$^) -o $@
 
