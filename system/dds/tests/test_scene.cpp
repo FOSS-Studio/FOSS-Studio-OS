@@ -523,6 +523,67 @@ int main() {
         }
         check("fuzz-incremental-igual-a-referencia", all_ok && checks > 2000 && frames_drawn > 500);
     }
+    // entrada: teste de acerto
+    {
+        static uint32_t px_a[100 * 100], px_b[20 * 20];
+        Scene s(100, 100);
+        uint32_t id = 0;
+        int32_t lx = -9, ly = -9;
+        check("hit-sem-camada", !s.hit(5, 5, &id, &lx, &ly) && !s.top_visible(300, &id));
+        s.create(1, 10000, 300, kLayerOpaque);
+        check("hit-camada-sem-buffer-nao-recebe", !s.hit(5, 5, &id, &lx, &ly) && !s.touchable(1));
+        s.set_buffer(1, reinterpret_cast<const uint8_t*>(px_a), 400, 100, 100);
+        s.set_visible(1, true);
+        check("hit-camada-cheia", s.hit(5, 7, &id, &lx, &ly) && id == 1 && lx == 5 && ly == 7 && s.touchable(1));
+        check("hit-borda-direita-fora", !s.hit(100, 5, &id, &lx, &ly) && !s.hit(5, 100, &id, &lx, &ly) && !s.hit(-1, 5, &id, &lx, &ly) && !s.hit(5, -1, &id, &lx, &ly));
+        check("hit-ultimo-pixel", s.hit(99, 99, &id, &lx, &ly) && lx == 99 && ly == 99);
+        s.create(2, 10001, 300, 0);
+        s.set_buffer(2, reinterpret_cast<const uint8_t*>(px_b), 80, 20, 20);
+        s.set_visible(2, true);
+        s.move(2, 30, 40);
+        check("hit-a-de-cima-ganha", s.hit(35, 45, &id, &lx, &ly) && id == 2 && lx == 5 && ly == 5);
+        check("hit-fora-da-de-cima-cai-na-de-baixo", s.hit(29, 45, &id, &lx, &ly) && id == 1 && s.hit(50, 45, &id, &lx, &ly) && id == 1 && s.hit(35, 60, &id, &lx, &ly) && id == 1);
+        check("hit-limites-da-de-cima", s.hit(30, 40, &id, &lx, &ly) && id == 2 && lx == 0 && ly == 0 && s.hit(49, 59, &id, &lx, &ly) && id == 2 && lx == 19 && ly == 19);
+        s.set_opacity(2, 0);
+        check("hit-opacidade-zero-passa-para-baixo", s.hit(35, 45, &id, &lx, &ly) && id == 1 && !s.touchable(2));
+        s.set_opacity(2, 255);
+        s.set_visible(2, false);
+        check("hit-invisivel-passa-para-baixo", s.hit(35, 45, &id, &lx, &ly) && id == 1 && !s.touchable(2));
+        s.set_visible(2, true);
+        s.raise(1);
+        check("hit-raise-muda-quem-ganha", s.hit(35, 45, &id, &lx, &ly) && id == 1);
+        s.raise(2);
+        s.create(3, 1007, 500, 0);  // faixa de sistema: sempre na frente
+        s.set_buffer(3, reinterpret_cast<const uint8_t*>(px_b), 80, 20, 20);
+        s.set_visible(3, true);
+        s.move(3, 30, 40);
+        check("hit-faixa-maior-ganha", s.hit(35, 45, &id, &lx, &ly) && id == 3);
+        check("top-visible-por-faixa", s.top_visible(300, &id) && id == 2 && s.top_visible(500, &id) && id == 3 && !s.top_visible(200, &id));
+        s.set_visible(3, false);
+        check("top-visible-ignora-invisivel", !s.top_visible(500, &id));
+        // to_local vale fora da camada e acompanha a posicao
+        check("to-local-fora-da-camada", s.to_local(2, 2, 90, &lx, &ly) && lx == -28 && ly == 50 && !s.to_local(77, 1, 1, &lx, &ly));
+        // escala: a camada de 20x20 a 200% (40x40, centrada na posicao antiga): 20..60 x 30..70
+        s.set_scale(2, 2000);
+        check("hit-com-escala", s.hit(21, 31, &id, &lx, &ly) && id == 2 && lx == 0 && ly == 0 && s.hit(59, 69, &id, &lx, &ly) && id == 2 && lx == 19 && ly == 19 &&
+                                    s.hit(40, 50, &id, &lx, &ly) && id == 2 && lx == 10 && ly == 10);
+        check("hit-com-escala-fora-do-novo-contorno", s.hit(19, 31, &id, &lx, &ly) && id == 1 && s.hit(60, 50, &id, &lx, &ly) && id == 1);
+        // camada que nao e quadrada, com escala: 40x20 a 200% fica 80x40 e a posicao local acompanha cada eixo
+        static uint32_t px_c[40 * 20];
+        s.create(4, 10002, 300, 0);
+        s.set_buffer(4, reinterpret_cast<const uint8_t*>(px_c), 160, 40, 20);
+        s.set_visible(4, true);
+        s.move(4, 0, 0);
+        s.set_scale(4, 2000);
+        s.raise(4);
+        Rect bb;
+        s.bounds_of(4, &bb);
+        check("hit-camada-retangular-com-escala", s.hit(bb.x0 + 40, bb.y0 + 20, &id, &lx, &ly) && id == 4 && lx == 20 && ly == 10 &&
+                                                       s.hit(bb.x0 + 79, bb.y0 + 39, &id, &lx, &ly) && id == 4 && lx == 39 && ly == 19 &&
+                                                       s.to_local(4, bb.x0 + 80, bb.y0 + 40, &lx, &ly) && lx == 40 && ly == 20);
+        s.destroy(2);
+        check("hit-camada-destruida", s.hit(35, 45, &id, &lx, &ly) && id == 1 && !s.touchable(2));
+    }
     if (failures) printf("%d FALHOU\n", failures);
     return failures ? 1 : 0;
 }

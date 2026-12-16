@@ -60,7 +60,7 @@ static void test_table() {
     check("ctl-numeros", kCtlBackground == 1 && kCtlForeground == 2 && kCtlBegin == 3 && kCtlEnd == 4 &&
                              kCtlUnresponsive == 101 && kCtlWindowGone == 102 && kCtlSnapshotReady == 103 &&
                              kCtlWindowNew == 104 && kCtlTxnMax == 16);
-    check("ctl-tabela-8-e-app-19", msg_spec_count(Chan::Ctl) == 8 && msg_spec_count() == 19);
+    check("ctl-tabela-8-e-app-21", msg_spec_count(Chan::Ctl) == 8 && msg_spec_count() == 21);
 
     bool rt = true;
     for (size_t i = 0; i < msg_spec_count(Chan::Ctl); i++) {

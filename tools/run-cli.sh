@@ -12,5 +12,7 @@ qemu-system-aarch64 \
   -drive file=$OUTPUT/rootfs.img,format=raw,if=none,id=hd0 \
   -device virtio-blk-device,drive=hd0 \
   -device virtio-gpu-pci \
+  -device virtio-keyboard-pci \
+  -device virtio-tablet-pci \
   -nographic \
   -append "root=/dev/vda rw console=ttyAMA0 init=/init"

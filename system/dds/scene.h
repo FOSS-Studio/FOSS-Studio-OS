@@ -92,6 +92,16 @@ public:
     bool scale_of(uint32_t id, uint32_t* s) const;
     bool pos_of(uint32_t id, int32_t* x, int32_t* y) const;
 
+    // Entrada: a camada de cima que se ve (visivel, com buffer, opacidade > 0) e cobre o pixel (x, y)
+    // da tela. lx e ly saem em pixels da janela (com escala diferente de 1 a posicao e reescalada).
+    bool hit(int32_t x, int32_t y, uint32_t* id, int32_t* lx, int32_t* ly);
+    // Posicao (x, y) da tela em pixels da camada, mesmo fora dela (o dedo que saiu da janela).
+    bool to_local(uint32_t id, int32_t x, int32_t y, int32_t* lx, int32_t* ly) const;
+    // A camada de cima que se ve numa faixa (para dar o teclado a quem esta na frente).
+    bool top_visible(uint32_t band, uint32_t* id);
+    // A camada se ve e aceita entrada (visivel, com buffer, opacidade > 0).
+    bool touchable(uint32_t id) const;
+
     void damage_all();
     void damage_rect(const Rect& r);
     bool has_damage() const { return dmg_.count() > 0; }

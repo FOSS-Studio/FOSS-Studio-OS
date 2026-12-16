@@ -17,9 +17,10 @@ CoreConfig core_cfg(const DdsConfig& c) { return CoreConfig{c.fb.w, c.fb.h, c.fb
 
 Ddsd::Ddsd(const DdsConfig& cfg)
     : cfg_(cfg), clock_(cfg.clock ? cfg.clock : monotonic_ns), mem_(), core_(core_cfg(cfg), &mem_), scene_(cfg.fb.w, cfg.fb.h),
-      comp_(core_, mem_, scene_, clock_), server_(core_, &comp_), back_(nullptr), back_stride_((cfg.fb.w * 4 + 63) / 64 * 64) {
+      comp_(core_, mem_, scene_, clock_), server_(core_, &comp_), router_(core_, scene_, &server_), back_(nullptr), back_stride_((cfg.fb.w * 4 + 63) / 64 * 64) {
     server_.set_clock(clock_);
     if (cfg.uid_fn) server_.set_uid_fn(cfg.uid_fn, cfg.uid_ctx);
+    server_.set_input_handler(this);
 }
 
 Ddsd::~Ddsd() {
@@ -53,16 +54,34 @@ bool Ddsd::start() {
         log("dds: nao consegui escutar no canal de controle");
         return false;
     }
+    if (cfg_.input_path && !server_.listen_input(cfg_.input_path, cfg_.inputd_uid)) {
+        log("dds: nao consegui escutar no canal de entrada");
+        return false;
+    }
     // A cena nasce toda suja: o primeiro quadro pinta a tela inteira (preto).
     return true;
+}
+
+void Ddsd::on_input(const Msg& m) {
+    if (m.type == kInTouch)
+        router_.on_touch(uint32_t(m.v[kInTouchId]), uint32_t(m.v[kInTouchPhase]), uint32_t(m.v[kInTouchX]), uint32_t(m.v[kInTouchY]),
+                         uint64_t(m.v[kInTouchTime]));
+    else if (m.type == kInKey)
+        router_.on_key(uint32_t(m.v[kInKeyCode]), uint32_t(m.v[kInKeyState]), uint64_t(m.v[kInKeyTime]));
 }
 
 int Ddsd::step(int max_wait_ms) {
     uint64_t now = clock_();
     int wait = comp_.wait_ms(now);
+    const int rwait = router_.wait_ms(now);  // MOVE guardados esperando o proximo periodo
+    if (rwait >= 0 && (wait < 0 || rwait < wait)) wait = rwait;
     if (max_wait_ms >= 0 && (wait < 0 || max_wait_ms < wait)) wait = max_wait_ms;
     const int handled = server_.poll(wait);
     now = clock_();
+    if (router_.pending()) {
+        router_.flush(now);
+        server_.run_actions();
+    }
     if (comp_.due(now)) {
         Rect rects[kDamageMax];
         const uint32_t n = comp_.frame(now, back_, back_stride_, rects);
@@ -73,22 +92,25 @@ int Ddsd::step(int max_wait_ms) {
 }
 
 bool dds_parse_args(int argc, char** argv, const char** fb_path, DdsConfig* cfg, const char** uids_path) {
-    if (argc != 4 && argc != 5) return false;
+    if (argc < 4 || argc > 6) return false;
     for (int i = 1; i < argc; i++)
         if (!argv[i][0]) return false;
     *fb_path = argv[1];
     cfg->socket_path = argv[2];
     cfg->ctl_path = argv[3];
-    *uids_path = argc == 5 ? argv[4] : "/etc/uids";
+    cfg->input_path = argc >= 5 ? argv[4] : nullptr;
+    *uids_path = argc == 6 ? argv[5] : "/etc/uids";
     return true;
 }
 
-bool dds_resolve_appsd_uid(const char* uids_path, uint32_t* uid) {
+bool dds_resolve_uid(const char* uids_path, const char* name, uint32_t* uid) {
     UidTable t;
     size_t bad = 0;
     if (uid_table_load(uids_path, &t, &bad) != UidTabError::Ok) return false;
-    return uid_table_get(t, "appsd", uid);
+    return uid_table_get(t, name, uid);
 }
+
+bool dds_resolve_appsd_uid(const char* uids_path, uint32_t* uid) { return dds_resolve_uid(uids_path, "appsd", uid); }
 
 int dds_run(const char* fb_path, const DdsConfig& base, const char* uids_path, const volatile sig_atomic_t* stop) {
     DdsConfig cfg = base;
@@ -103,6 +125,11 @@ int dds_run(const char* fb_path, const DdsConfig& base, const char* uids_path, c
     if (!dds_resolve_appsd_uid(uids_path, &cfg.appsd_uid)) {
         cfg.appsd_uid = kDefaultAppsdUid;
         if (cfg.log_fd >= 0 && write(cfg.log_fd, "dds: sem 'appsd' em etc/uids, usando 1002\n", 41) < 0) return 1;
+    }
+    if (cfg.input_path && !dds_resolve_uid(uids_path, "inputd", &cfg.inputd_uid)) {
+        cfg.inputd_uid = kDefaultInputdUid;
+        static const char kNoInputd[] = "dds: sem 'inputd' em etc/uids, usando 1001\n";
+        if (cfg.log_fd >= 0 && write(cfg.log_fd, kNoInputd, sizeof kNoInputd - 1) < 0) return 1;
     }
     Ddsd d(cfg);
     if (!d.start()) return 1;

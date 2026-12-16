@@ -1,7 +1,8 @@
-# Protocolo do DDS, rascunho 0.7
+# Protocolo do DDS, rascunho 0.8
 
 Compositor e gerente de janelas. Recebe buffers de apps, empilha por papel
-(uid) e compõe na tela. Não vê a entrada (toque e teclado são do inputd).
+(uid) e compõe na tela. Recebe a entrada pronta do inputd (toque e teclado, seção "Entrada") e só
+escolhe a janela de cada evento; não interpreta gestos.
 
 Tudo little-endian. Marcas: [D] decidido, [P] proposta, [?] não conferido.
 
@@ -73,6 +74,8 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
 | 106 | ERROR | u32 código | recusa; o DDS desconecta em seguida |
 | 107 | SCREEN_CHANGED | u32 tela_l, u32 tela_a, u32 rotação, u32 refresh_mHz | a tela mudou; cada app responde com RESIZE [P] |
 | 108 | TRIM | nada | pede ao app que devolva buffers (pressão de memória) [P] |
+| 110 | TOUCH | u32 janela, u32 dedo (0 a 9), u32 fase, i32 x, i32 y, u64 tempo_ns | toque na janela; x e y em pixels da janela, podem sair dela [P] |
+| 111 | KEY | u32 janela, u32 código (1 a 767), u32 estado, u32 modificadores, u64 tempo_ns | tecla na janela em foco [P] |
 
 ## Buffers [D]
 
@@ -286,15 +289,31 @@ FRAME [P]:
   (Core::needs_tick); sem isso nenhum tique acorda o aparelho.
 - FRAME não liga prazo de resposta: app sem nada novo para desenhar não responde
   e não pode ser punido. O prazo (5 s aviso, 15 s desconexão) vale só depois de
-  FOREGROUND. Consequência: até existir detecção pela entrada (inputd manda
-  evento que ninguém consome), um app em primeiro plano que trava depois do
+  FOREGROUND. Consequência: o DDS já entrega TOUCH e KEY, mas ainda não há
+  prazo para o app consumi-los; um app em primeiro plano que trava depois do
   primeiro quadro não é detectado.
 - SNAPSHOT_READY sai quando Core::on_snapshot_done termina a cópia (a cópia em
   si é da fatia 4).
 
+## Entrada (revisão 0.8) [P]
+
+Canal `dds-input` (SOCK_SEQPACKET, só o uid do inputd, uma conexão, sem fds, sem resposta; mensagem
+fora da tabela derruba o canal). Cabeçalho como o das outras mensagens. Tempo: `CLOCK_MONOTONIC` em ns.
+
+| Tipo | Nome | Corpo |
+|---|---|---|
+| 1 | IN_TOUCH | u32 dedo (0 a 9), u32 fase, u32 x (0 a 65535), u32 y (0 a 65535), u64 tempo_ns |
+| 2 | IN_KEY | u32 código (1 a 767), u32 estado, u64 tempo_ns |
+
+Fase: 0 `DOWN`, 1 `MOVE`, 2 `UP`, 3 `CANCEL`. Estado da tecla: 0 solta, 1 desce, 2 repete. Código:
+o do evdev (`linux/input-event-codes.h`). Modificadores (`KEY`): 1 shift, 2 ctrl, 4 alt, 8 meta.
+Coordenada normalizada: 0 é a borda de cima/esquerda e 65535 a de baixo/direita; o pixel é
+`n * tamanho >> 16`. O DDS entrega ao app `TOUCH` e `KEY` na conexão do dono da janela; as regras
+(hit-test, captura, MOVE juntados, foco, CANCEL) estão em `docs/inputd.md`.
+
 ## Em aberto
 
-- Detecção de app em primeiro plano travado, pela entrada (inputd).
+- Detecção de app em primeiro plano travado, pela entrada (inputd): prazo para consumir TOUCH/KEY.
 - Prazo para o CTL_END.
 - Curvas de animação além das duas, e animação da janela de partida.
 - Mapeamento exato uid → faixa e onde mora /etc/dds-bands.

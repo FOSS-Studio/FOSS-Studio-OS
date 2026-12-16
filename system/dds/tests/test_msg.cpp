@@ -101,6 +101,8 @@ int main() {
     add(kMsgScreenChanged, {1080, 2400, 1, 60000});
     add(kMsgTrim, {});
     add(kMsgBuffersReclaimed, {1});
+    add(kMsgTouch, {1, 3, 1, -100, 2000, 5000000000ll});
+    add(kMsgKey, {1, 30, 1, 2, 123456789});
 
     // ---- a tabela ----
     {
@@ -114,7 +116,7 @@ int main() {
             for (uint32_t k = 0; k < s->nfields; k++) ok = ok && s->f[k].min <= s->f[k].max;
         }
         check("tabela-consistente", ok);
-        check("19-tipos", msg_spec_count() == 19 && NS == 19);
+        check("21-tipos", msg_spec_count() == 21 && NS == 21);
         bool all = true;
         for (size_t i = 0; i < NS; i++) all = all && msg_spec(S[i].m.type, S[i].d) != nullptr;
         check("todo-tipo-tem-exemplo", all);
@@ -181,7 +183,7 @@ int main() {
         check("tamanho-acima-do-maximo", dec(big, kMsgMaxSize + 8, 0, Dir::ToServer) == DecodeError::BadLength);
 
         uint8_t h[8];
-        const uint32_t unknown[] = {0, 11, 13, 14, 100, 105, 110, 200, 0xFFFFFFFFu};
+        const uint32_t unknown[] = {0, 11, 13, 14, 100, 105, 112, 200, 0xFFFFFFFFu};
         bool ok = true;
         for (uint32_t t : unknown) {
             patch32(h, 0, t);
@@ -291,6 +293,48 @@ int main() {
         check("stride-nao-multiplo-de-64", bad(mk(kMsgWindowBuffers, {1, 1, 1080, 2400, 4350, 3}), C2));
         check("stride-menor-que-4l", bad(mk(kMsgWindowBuffers, {1, 1, 1080, 2400, 4288, 3}), C2));
         check("stride-ok", good(mk(kMsgWindowBuffers, {1, 1, 1080, 2400, 4352, 3}), C2));
+    }
+
+    // ---- canal de entrada (inputd -> DDS) ----
+    {
+        check("input-tabela-2", msg_spec_count(Chan::Input) == 2 && kInTouch == 1 && kInKey == 2 && kMaxTouchIds == 10 && kNormMax == 65535);
+        const Msg t = mk(kInTouch, {3, kTouchMove, 65535, 0, 123456789012ll}), k = mk(kInKey, {767, kKeyRepeat, 5});
+        uint8_t b[kMsgMaxSize];
+        size_t n = 0;
+        Msg out;
+        bool rt = msg_encode(Chan::Input, t, Dir::ToServer, b, sizeof b, &n) && n == 8 + 4 * 4 + 8 &&
+                  msg_decode(Chan::Input, b, n, 0, Dir::ToServer, &out) == DecodeError::Ok && same(out, t);
+        rt = rt && msg_encode(Chan::Input, k, Dir::ToServer, b, sizeof b, &n) && n == 8 + 4 * 2 + 8 &&
+             msg_decode(Chan::Input, b, n, 0, Dir::ToServer, &out) == DecodeError::Ok && same(out, k);
+        check("input-ida-e-volta", rt);
+        auto bad = [](const Msg& m) {
+            uint8_t bb[kMsgMaxSize];
+            size_t nn = 0;
+            return !msg_encode(Chan::Input, m, Dir::ToServer, bb, sizeof bb, &nn);
+        };
+        check("input-limites", bad(mk(kInTouch, {10, 0, 0, 0, 0})) && bad(mk(kInTouch, {0, 4, 0, 0, 0})) && bad(mk(kInTouch, {0, 0, 65536, 0, 0})) &&
+                                   bad(mk(kInTouch, {0, 0, 0, 65536, 0})) && bad(mk(kInTouch, {0, 0, 0, 0, -1})) && bad(mk(kInKey, {0, 0, 0})) &&
+                                   bad(mk(kInKey, {768, 0, 0})) && bad(mk(kInKey, {1, 3, 0})) && !bad(mk(kInTouch, {9, 3, 65535, 65535, 0})) &&
+                                   !bad(mk(kInKey, {1, 2, 0})));
+        msg_encode(Chan::Input, t, Dir::ToServer, b, sizeof b, &n);
+        check("input-nao-aceita-fd", msg_decode(Chan::Input, b, n, 1, Dir::ToServer, &out) == DecodeError::BadFds);
+        check("input-so-vai-para-o-servidor", !msg_encode(Chan::Input, t, Dir::ToClient, b, sizeof b, &n) && msg_spec(Chan::Input, kInTouch, Dir::ToClient) == nullptr);
+        // o mesmo numero em outra tabela e outra mensagem: o canal errado nao decodifica
+        msg_encode(Chan::Input, t, Dir::ToServer, b, sizeof b, &n);
+        check("input-no-canal-dos-apps-cai-fora", msg_decode(Chan::App, b, n, 0, Dir::ToServer, &out) != DecodeError::Ok);
+        msg_encode(mk(kMsgHello, {2, 0}), Dir::ToServer, b, sizeof b, &n);
+        check("hello-no-canal-de-entrada-cai-fora", msg_decode(Chan::Input, b, n, 0, Dir::ToServer, &out) != DecodeError::Ok);
+        // TOUCH e KEY (para o app): coordenadas negativas e fora da janela valem
+        check("touch-aceita-coordenada-negativa", [&] {
+            uint8_t bb[kMsgMaxSize];
+            size_t nn = 0;
+            return msg_encode(mk(kMsgTouch, {7, 9, 3, -65536, 65536, 0}), Dir::ToClient, bb, sizeof bb, &nn) &&
+                   !msg_encode(mk(kMsgTouch, {7, 10, 0, 0, 0, 0}), Dir::ToClient, bb, sizeof bb, &nn) &&
+                   !msg_encode(mk(kMsgTouch, {0, 0, 0, 0, 0, 0}), Dir::ToClient, bb, sizeof bb, &nn) &&
+                   !msg_encode(mk(kMsgKey, {7, 1, 3, 0, 0}), Dir::ToClient, bb, sizeof bb, &nn) &&
+                   !msg_encode(mk(kMsgKey, {7, 1, 1, 16, 0}), Dir::ToClient, bb, sizeof bb, &nn) &&
+                   msg_encode(mk(kMsgKey, {7, 767, 2, 15, 0}), Dir::ToClient, bb, sizeof bb, &nn);
+        }());
     }
 
     // ---- fuzzer: bytes aleatorios e mensagens validas mutadas ----

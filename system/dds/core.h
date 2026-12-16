@@ -108,6 +108,11 @@ public:
     uint32_t refresh_mhz() const { return cfg_.refresh_mhz; }
     // Janelas existentes (para o WINDOW_NEW que o appsd recebe ao conectar).
     uint32_t list_windows(uint32_t ids[], uint32_t uids[], uint32_t cap) const;
+    // Entrega m (TOUCH ou KEY) ao dono da janela, qualquer que seja o estado dela, desde que o
+    // dono esteja ativo. Devolve o cliente, ou -1 (janela sumiu, dono caiu). Nao liga prazo.
+    int deliver(uint32_t win, const Msg& m);
+    // Cliente dono da janela (-1 se nao existe) e o estado dela (wstate_of).
+    int client_of(uint32_t win) const;
     // Pressao de memoria: avisa o cliente (TRIM).
     void on_trim(int client);
 

@@ -79,6 +79,21 @@ public:
     // chegou algo invalido (a conexao e fechada).
     int pump(int timeout_ms);
 
+    // Entrada (TOUCH e KEY do DDS), na ordem em que chegaram. Toque: x e y em pixels da janela
+    // (podem sair dela: o dedo fica preso a janela onde comecou); a, b = id do dedo e fase
+    // (TouchPhase). Tecla: a, b = codigo (evdev) e estado (KeyState), mods = KeyMod. A fila guarda
+    // ate kInputQueue; cheia, sai o MOVE ou a repeticao mais antigo (o mais novo vale mais); sem nenhum
+    // deles, um MOVE novo se perde e DOWN, UP, CANCEL e tecla tiram o evento mais antigo.
+    struct InputEvent {
+        bool key;
+        uint32_t win, a, b, mods;
+        int32_t x, y;
+        uint64_t t_ns;
+    };
+    bool take_input(InputEvent* out);
+    uint32_t input_pending() const { return in_n_; }
+    uint32_t input_dropped() const { return in_drop_; }
+
     // Eventos. take_* devolvem true uma vez por ocorrencia.
     bool take_frame(uint32_t win, uint32_t* seq, uint64_t* target_ns);
     bool take_trim();
@@ -112,4 +127,8 @@ private:
     uint32_t last_id_;
     bool trim_, screen_changed_, welcomed_;
     uint32_t err_;
+    static constexpr uint32_t kInputQueue = 128;
+    InputEvent in_q_[kInputQueue];
+    uint32_t in_head_, in_n_, in_drop_;
+    void push_input(const InputEvent& e);
 };

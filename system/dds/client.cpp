@@ -20,7 +20,7 @@ uint64_t now_ms() {
 constexpr int kMaxPerPump = 64;
 }  // namespace
 
-DdsClient::DdsClient() : fd_(-1), screen_{}, wins_{}, created_(0), want_created_(0), last_id_(0), trim_(false), screen_changed_(false), welcomed_(false), err_(0) {}
+DdsClient::DdsClient() : fd_(-1), screen_{}, wins_{}, created_(0), want_created_(0), last_id_(0), trim_(false), screen_changed_(false), welcomed_(false), err_(0), in_q_{}, in_head_(0), in_n_(0), in_drop_(0) {}
 
 DdsClient::~DdsClient() { close_conn(); }
 
@@ -55,6 +55,7 @@ void DdsClient::close_conn() {
     fd_ = -1;
     created_ = want_created_ = last_id_ = 0;
     trim_ = screen_changed_ = welcomed_ = false;
+    in_head_ = in_n_ = 0;
 }
 
 bool DdsClient::wait_until(bool (*done)(const DdsClient&), int timeout_ms) {
@@ -234,6 +235,35 @@ bool DdsClient::take_frame(uint32_t win, uint32_t* seq, uint64_t* target_ns) {
     if (target_ns) *target_ns = w->target;
     return true;
 }
+static bool input_droppable(const DdsClient::InputEvent& e) { return e.key ? e.b == kKeyRepeat : e.b == kTouchMove; }
+
+void DdsClient::push_input(const InputEvent& e) {
+    if (in_n_ == kInputQueue) {
+        in_drop_++;
+        // Cheia: sai o MOVE (ou a repeticao) mais antigo, porque o mais novo vale mais; se so ha eventos
+        // que importam (DOWN, UP, CANCEL, tecla), um MOVE novo se perde e os outros tiram o mais antigo.
+        uint32_t victim = in_n_;
+        for (uint32_t i = 0; i < in_n_ && victim == in_n_; i++)
+            if (input_droppable(in_q_[(in_head_ + i) % kInputQueue])) victim = i;
+        if (victim == in_n_) {
+            if (input_droppable(e)) return;
+            victim = 0;
+        }
+        for (uint32_t i = victim; i + 1 < in_n_; i++) in_q_[(in_head_ + i) % kInputQueue] = in_q_[(in_head_ + i + 1) % kInputQueue];
+        in_n_--;
+    }
+    in_q_[(in_head_ + in_n_) % kInputQueue] = e;
+    in_n_++;
+}
+
+bool DdsClient::take_input(InputEvent* out) {
+    if (in_n_ == 0) return false;
+    if (out) *out = in_q_[in_head_];
+    in_head_ = (in_head_ + 1) % kInputQueue;
+    in_n_--;
+    return true;
+}
+
 bool DdsClient::take_trim() {
     const bool t = trim_;
     trim_ = false;
@@ -336,6 +366,31 @@ void DdsClient::handle(const Msg& m, const int* fds, int nfds) {
         break;
     case kMsgTrim:
         trim_ = true;
+        break;
+    case kMsgTouch:
+        if (find(uint32_t(m.v[kTouchWin]))) {
+            InputEvent e{};
+            e.key = false;
+            e.win = uint32_t(m.v[kTouchWin]);
+            e.a = uint32_t(m.v[kTouchId]);
+            e.b = uint32_t(m.v[kTouchPhaseF]);
+            e.x = int32_t(m.v[kTouchX]);
+            e.y = int32_t(m.v[kTouchY]);
+            e.t_ns = uint64_t(m.v[kTouchTime]);
+            push_input(e);
+        }
+        break;
+    case kMsgKey:
+        if (find(uint32_t(m.v[kKeyWin]))) {
+            InputEvent e{};
+            e.key = true;
+            e.win = uint32_t(m.v[kKeyWin]);
+            e.a = uint32_t(m.v[kKeyCode]);
+            e.b = uint32_t(m.v[kKeyStateF]);
+            e.mods = uint32_t(m.v[kKeyMods]);
+            e.t_ns = uint64_t(m.v[kKeyTime]);
+            push_input(e);
+        }
         break;
     case kMsgError:
         err_ = uint32_t(m.v[0]);

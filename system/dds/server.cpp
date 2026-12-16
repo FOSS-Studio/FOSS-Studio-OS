@@ -18,6 +18,7 @@ namespace {
 constexpr uint32_t kListenTag = 0xFFFFFFFFu;
 constexpr uint32_t kCtlListenTag = 0xFFFFFFFEu;
 constexpr uint32_t kTimerTag = 0xFFFFFFFDu;
+constexpr uint32_t kInputListenTag = 0xFFFFFFFCu;
 constexpr size_t kMaxRecvFds = 4;
 }  // namespace
 
@@ -37,10 +38,11 @@ uint64_t monotonic_ns() {
 
 Server::Server(Core& core, ActionSink* sink)
     : core_(core), sink_(sink), uidfn_(peercred_uid), uidctx_(nullptr), clock_(monotonic_ns),
-      ep_(epoll_create1(EPOLL_CLOEXEC)), listen_(-1), ctl_listen_(-1), timer_(-1), timer_on_(false),
-      appsd_uid_(kDefaultAppsdUid), nclients_(0), slow_drops_(0), ctl_(core) {
+      ep_(epoll_create1(EPOLL_CLOEXEC)), listen_(-1), ctl_listen_(-1), input_listen_(-1), timer_(-1), timer_on_(false),
+      appsd_uid_(kDefaultAppsdUid), inputd_uid_(kDefaultInputdUid), input_(nullptr), nclients_(0), slow_drops_(0), ctl_(core) {
     path_[0] = 0;
     ctl_path_[0] = 0;
+    input_path_[0] = 0;
     memset(cl_, 0, sizeof cl_);
     // O temporizador de FRAME nasce desarmado e so e armado enquanto houver pedido
     // de FRAME ou prazo correndo (sync_timer): app parado nao acorda o aparelho.
@@ -60,11 +62,12 @@ Server::Server(Core& core, ActionSink* sink)
 Server::~Server() { shutdown(); }
 
 void Server::shutdown() {
-    for (int c = 0; c <= kCtlIdx; c++)
+    for (int c = 0; c <= kInputIdx; c++)
         if (cl_[c].used) drop_client(c);
     core_.clear_actions();
     close_listener();
     close_ctl_listener();
+    close_input_listener();
     if (timer_ >= 0) {
         close(timer_);
         timer_ = -1;
@@ -167,6 +170,64 @@ bool Server::add_ctl(int fd) {
         send_ctl(m);
     }
     return cl_[kCtlIdx].used;
+}
+
+bool Server::listen_input(const char* path, uint32_t inputd_uid) {
+    close_input_listener();
+    if (inputd_uid >= kSystemUidLimit) return false;  // o inputd e processo de sistema
+    const int fd = open_listener(path, kInputListenTag);
+    if (fd < 0) return false;
+    input_listen_ = fd;
+    inputd_uid_ = inputd_uid;
+    memcpy(input_path_, path, strlen(path) + 1);
+    return true;
+}
+
+void Server::close_input_listener() {
+    if (input_listen_ >= 0) {
+        close(input_listen_);
+        input_listen_ = -1;
+    }
+    if (input_path_[0]) {
+        (void)unlink(input_path_);
+        input_path_[0] = 0;
+    }
+}
+
+bool Server::add_input(int fd) {
+    const int fl = fcntl(fd, F_GETFL);
+    uint32_t uid = 0;
+    // Recusa sem resposta: outro uid, ja ha inputd conectado ou erro de sistema.
+    if (cl_[kInputIdx].used || fl < 0 || fcntl(fd, F_SETFL, fl | O_NONBLOCK) != 0 || !uidfn_(fd, uidctx_, &uid) || uid != inputd_uid_) {
+        close(fd);
+        return false;
+    }
+    Cl& k = cl_[kInputIdx];
+    memset(&k, 0, sizeof k);
+    struct epoll_event ev;
+    memset(&ev, 0, sizeof ev);
+    ev.events = EPOLLIN | EPOLLRDHUP;
+    ev.data.u32 = uint32_t(kInputIdx);
+    if (epoll_ctl(ep_, EPOLL_CTL_ADD, fd, &ev) != 0) {
+        close(fd);
+        return false;
+    }
+    k.used = true;
+    k.fd = fd;
+    return true;
+}
+
+void Server::accept_input() {
+    for (;;) {
+        const int fd = accept4(input_listen_, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
+        if (fd < 0) return;
+        (void)add_input(fd);
+    }
+}
+
+uint32_t Server::queued(int client) const {
+    if (client < 0 || client >= int(kMaxConns) || !cl_[client].used) return 0;
+    return cl_[client].count;
 }
 
 void Server::accept_ctl() {
@@ -321,7 +382,7 @@ void Server::queue(int c, const Out& o) {
 }
 
 void Server::reject(int c, uint32_t code) {
-    if (c == kCtlIdx) {  // o canal de controle nao tem ERROR: violacao derruba o canal
+    if (c == kCtlIdx || c == kInputIdx) {  // estes canais nao tem ERROR: violacao derruba o canal
         drop_client(c);
         return;
     }
@@ -340,7 +401,7 @@ void Server::reject(int c, uint32_t code) {
 }
 
 void Server::drop_client(int c) {
-    if (c < 0 || c > kCtlIdx || !cl_[c].used) return;
+    if (c < 0 || c > kInputIdx || !cl_[c].used) return;
     Cl& k = cl_[c];
     (void)epoll_ctl(ep_, EPOLL_CTL_DEL, k.fd, nullptr);
     close(k.fd);
@@ -352,6 +413,10 @@ void Server::drop_client(int c) {
     k.count = 0;
     if (c == kCtlIdx) {  // so o canal de controle caiu; os apps seguem
         ctl_.reset();
+        return;
+    }
+    if (c == kInputIdx) {  // so o inputd caiu: os toques em andamento viram CANCEL
+        if (input_) input_->on_input_closed();
         return;
     }
     nclients_--;
@@ -462,15 +527,17 @@ void Server::read_client(int c) {
             return;
         }
         Msg m;
-        const bool is_ctl = c == kCtlIdx;
-        const DecodeError de = msg_decode(is_ctl ? Chan::Ctl : Chan::App, buf, size_t(r), nfds, Dir::ToServer, &m);
+        const bool is_ctl = c == kCtlIdx, is_input = c == kInputIdx;
+        const DecodeError de = msg_decode(is_ctl ? Chan::Ctl : is_input ? Chan::Input : Chan::App, buf, size_t(r), nfds, Dir::ToServer, &m);
         if (de != DecodeError::Ok) {
             close_fds();
             reject(c, de == DecodeError::BadFds ? kErrFds : kErrInvalid);
             return;
         }
         close_fds();  // fence do COMMIT: aceito e fechado nesta fatia (ver fatia 4)
-        if (is_ctl) {
+        if (is_input) {
+            if (input_) input_->on_input(m);
+        } else if (is_ctl) {
             if (!ctl_.on_message(m, clock_())) {
                 drop_client(c);
                 return;
@@ -505,12 +572,16 @@ int Server::poll(int timeout_ms) {
             accept_ctl();
             continue;
         }
+        if (ev[i].data.u32 == kInputListenTag) {
+            accept_input();
+            continue;
+        }
         if (ev[i].data.u32 == kTimerTag) {
             on_timer();
             continue;
         }
         const int c = int(ev[i].data.u32);
-        if (c < 0 || c > kCtlIdx || !cl_[c].used) continue;
+        if (c < 0 || c > kInputIdx || !cl_[c].used) continue;
         if ((ev[i].events & EPOLLOUT) && !flush(c)) {
             drop_client(c);
             continue;

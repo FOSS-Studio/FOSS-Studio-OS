@@ -309,22 +309,30 @@ int main() {
     // ---- argumentos e tabela de uids ----
     {
         const char* a4[] = {"dds", "/dev/fb0", "/dev/socket/dds", "/dev/socket/dds-ctl"};
-        const char* a5[] = {"dds", "/dev/fb0", "/dev/socket/dds", "/dev/socket/dds-ctl", "/x/uids"};
+        const char* a5[] = {"dds", "/dev/fb0", "/dev/socket/dds", "/dev/socket/dds-ctl", "/dev/socket/dds-input"};
+        const char* a6[] = {"dds", "/dev/fb0", "/dev/socket/dds", "/dev/socket/dds-ctl", "/dev/socket/dds-input", "/x/uids"};
+        const char* a7[] = {"dds", "a", "b", "c", "d", "e", "f"};
+        const char* ei[] = {"dds", "/dev/fb0", "/dev/socket/dds", "/dev/socket/dds-ctl", ""};
         const char* a3[] = {"dds", "/dev/fb0", "/dev/socket/dds"};
-        const char* a6[] = {"dds", "a", "b", "c", "d", "e"};
         const char* ev[] = {"dds", "/dev/fb0", "", "/dev/socket/dds-ctl"};
         DdsConfig c;
         const char *fb = nullptr, *u = nullptr;
         check("args-4", dds_parse_args(4, const_cast<char**>(a4), &fb, &c, &u) && !strcmp(fb, "/dev/fb0") && !strcmp(c.socket_path, "/dev/socket/dds") &&
-                            !strcmp(c.ctl_path, "/dev/socket/dds-ctl") && !strcmp(u, "/etc/uids"));
-        check("args-5", dds_parse_args(5, const_cast<char**>(a5), &fb, &c, &u) && !strcmp(u, "/x/uids"));
+                            !strcmp(c.ctl_path, "/dev/socket/dds-ctl") && !strcmp(u, "/etc/uids") && c.input_path == nullptr);
+        check("args-5-com-entrada", dds_parse_args(5, const_cast<char**>(a5), &fb, &c, &u) && !strcmp(c.input_path, "/dev/socket/dds-input") &&
+                                        !strcmp(u, "/etc/uids"));
+        check("args-6-com-uids", dds_parse_args(6, const_cast<char**>(a6), &fb, &c, &u) && !strcmp(c.input_path, "/dev/socket/dds-input") &&
+                                     !strcmp(u, "/x/uids"));
+        check("args-entrada-vazia-falha", !dds_parse_args(5, const_cast<char**>(ei), &fb, &c, &u));
         check("args-3-falha", !dds_parse_args(3, const_cast<char**>(a3), &fb, &c, &u));
-        check("args-6-falha", !dds_parse_args(6, const_cast<char**>(a6), &fb, &c, &u));
+        check("args-7-falha", !dds_parse_args(7, const_cast<char**>(a7), &fb, &c, &u));
         check("args-vazio-falha", !dds_parse_args(4, const_cast<char**>(ev), &fb, &c, &u));
 
         uint32_t uid = 0;
-        write_file(path_of("uids"), "# teste\ndds 1000\nappsd 1042\n");
+        write_file(path_of("uids"), "# teste\ndds 1000\ninputd 1077\nappsd 1042\n");
         check("uid-do-appsd-da-tabela", dds_resolve_appsd_uid(path_of("uids").c_str(), &uid) && uid == 1042);
+        check("uid-do-inputd-da-tabela", dds_resolve_uid(path_of("uids").c_str(), "inputd", &uid) && uid == 1077);
+        check("uid-sem-linha-falha", !dds_resolve_uid(path_of("uids").c_str(), "notifd", &uid));
         write_file(path_of("uids2"), "dds 1000\n");
         check("sem-linha-appsd", !dds_resolve_appsd_uid(path_of("uids2").c_str(), &uid));
         write_file(path_of("uids3"), "appsd abc\n");

@@ -17,7 +17,9 @@
 struct DdsConfig {
     const char* socket_path = "/dev/socket/dds";         // apps (modo 0666, identidade pelo SO_PEERCRED)
     const char* ctl_path = "/dev/socket/dds-ctl";        // appsd; nullptr = sem canal de controle
+    const char* input_path = nullptr;                    // inputd (ex.: /dev/socket/dds-input); nullptr = sem entrada
     uint32_t appsd_uid = kDefaultAppsdUid;
+    uint32_t inputd_uid = kDefaultInputdUid;
     FbInfo fb{};                                         // tela ja aberta (mem, formato, tamanho)
     UidFn uid_fn = nullptr;                              // so para testes; nullptr = SO_PEERCRED
     void* uid_ctx = nullptr;
@@ -25,7 +27,7 @@ struct DdsConfig {
     int log_fd = 2;
 };
 
-class Ddsd {
+class Ddsd : public InputHandler {
 public:
     explicit Ddsd(const DdsConfig& cfg);
     ~Ddsd();
@@ -43,6 +45,11 @@ public:
     Server& server() { return server_; }
     Core& core() { return core_; }
     uint64_t frames() const { return comp_.frames(); }
+    InputRouter& router() { return router_; }
+
+    // InputHandler: o que o inputd manda vai para o roteador.
+    void on_input(const Msg& m) override;
+    void on_input_closed() override { router_.on_closed(); }
 
 private:
     void log(const char* msg);
@@ -54,15 +61,19 @@ private:
     Scene scene_;
     Compositor comp_;
     Server server_;
+    InputRouter router_;
     uint8_t* back_;
     uint32_t back_stride_;
 };
 
-// dds <fb> <socket> <ctl_socket> [<arquivo_de_uids>]. false se faltar argumento ou vier vazio.
-// fb_path e o arquivo de uids (padrao /etc/uids) ficam apontando para o argv.
+// dds <fb> <socket> <ctl_socket> [<input_socket> [<arquivo_de_uids>]]. false se faltar argumento ou
+// vier vazio. Sem <input_socket> nao ha entrada (input_path = nullptr). fb_path e o arquivo de uids
+// (padrao /etc/uids) ficam apontando para o argv.
 bool dds_parse_args(int argc, char** argv, const char** fb_path, DdsConfig* cfg, const char** uids_path);
 // Uid do appsd na tabela (nome "appsd"). false se o arquivo nao abre, tem erro ou nao tem a linha.
 bool dds_resolve_appsd_uid(const char* uids_path, uint32_t* uid);
+// Uid de um servico pelo nome na tabela (ex.: "inputd"). false se o arquivo nao abre, tem erro ou nao tem a linha.
+bool dds_resolve_uid(const char* uids_path, const char* name, uint32_t* uid);
 
 // Abre o fb, sobe e atende ate *stop ficar diferente de zero. 0 = parada normal; 1 = nao subiu.
 int dds_run(const char* fb_path, const DdsConfig& cfg, const char* uids_path, const volatile sig_atomic_t* stop);

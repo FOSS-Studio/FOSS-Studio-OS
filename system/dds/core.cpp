@@ -497,6 +497,23 @@ bool Core::needs_tick() const {
     return false;
 }
 
+int Core::client_of(uint32_t id) const {
+    const int wi = find_by_id(id);
+    return wi < 0 ? -1 : int(wins_[wi].client);
+}
+
+int Core::deliver(uint32_t id, const Msg& m) {
+    const int wi = find_by_id(id);
+    if (wi < 0) return -1;
+    const Win& w = wins_[wi];
+    if (slots_[w.client].st != CState::Active) return -1;
+    Action a = blank(ActionKind::Send, w.client, w.uid);
+    a.win = id;
+    a.msg = m;
+    push(a);
+    return int(w.client);
+}
+
 uint32_t Core::list_windows(uint32_t ids[], uint32_t uids[], uint32_t cap) const {
     uint32_t n = 0;
     for (const Win& w : wins_) {

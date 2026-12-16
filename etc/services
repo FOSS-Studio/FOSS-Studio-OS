@@ -3,9 +3,15 @@
 # O uid de cada servico vem de etc/uids pelo nome. Quem sai e reiniciado 5 s depois do
 # inicio anterior; executavel que nao existe e pulado (log em /dev/kmsg).
 
-# Tela e entrada: o DDS (compositor, docs/compositor.md). dev= entrega o fb ao uid dele (1000).
-# Argumentos: fb, socket dos apps, canal de controle do appsd.
-dds dev=/dev/fb0 -- /system/dds/dds /dev/fb0 /dev/socket/dds /dev/socket/dds-ctl
+# Tela: o DDS (compositor, docs/compositor.md). dev= entrega o fb ao uid dele (1000).
+# Argumentos: fb, socket dos apps, canal de controle do appsd, canal de entrada do inputd.
+dds dev=/dev/fb0 -- /system/dds/dds /dev/fb0 /dev/socket/dds /dev/socket/dds-ctl /dev/socket/dds-input
+
+# Entrada: o inputd (docs/inputd.md) le o evdev e manda toque e teclado ao DDS. Argumentos: pasta dos
+# dispositivos e canal de entrada do DDS. dev= entrega ao uid dele (1001) os quatro primeiros nos
+# de entrada: nao ha ueventd, entao dispositivo que aparece depois ou com numero maior ainda nao
+# tem dono (lista aberta em docs/inputd.md).
+inputd dev=/dev/input/event0,/dev/input/event1,/dev/input/event2,/dev/input/event3 -- /system/inputd/inputd /dev/input /dev/socket/dds-input
 
 # Gerente dos apps. Argumentos: raiz (registro de apps), socket dos apps, socket do spawnd e canal
 # de controle do DDS. Sobe sem o spawnd ou sem o DDS e reconecta sozinho quando aparecerem.

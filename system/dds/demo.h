@@ -2,7 +2,8 @@
 // App de prova do compositor (ddsdemo): um fundo opaco em degrade e uma caixa translucida com listras
 // que andam, redesenhada a cada FRAME. O DDS anima posicao, opacidade e escala da caixa sozinho
 // (ANIMATE). Serve para ver no QEMU grafico, de uma vez, camadas, mistura, oclusao, animacao,
-// buffers triplos e o ritmo de FRAME. Sem som, sem entrada.
+// buffers triplos e o ritmo de FRAME. Reage a entrada: o dedo no fundo leva a caixa, um toque na
+// caixa alterna a opacidade dela e ESC sai (cada toque e tecla vai para o log).
 #pragma once
 #include "client.h"
 

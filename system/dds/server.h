@@ -5,6 +5,7 @@
 #pragma once
 #include "core.h"
 #include "ctl.h"
+#include "input.h"
 #include "msg.h"
 
 typedef bool (*UidFn)(int fd, void* ctx, uint32_t* uid);
@@ -23,9 +24,19 @@ public:
 constexpr uint32_t kOutQueue = 32;
 constexpr uint32_t kRecvPerEvent = 64;
 constexpr uint32_t kDefaultAppsdUid = 1002;  // [D] igual a etc/uids; quem monta o daemon deve ler a tabela (uidtab.h)
+constexpr uint32_t kDefaultInputdUid = 1001;  // [D] igual a etc/uids
 constexpr int kCtlIdx = int(kMaxConns);       // posicao do canal de controle em cl_
+constexpr int kInputIdx = int(kMaxConns) + 1;  // posicao do canal de entrada em cl_
 
-class Server {
+// Quem recebe a entrada que o inputd manda (o roteador). Chamado de dentro de poll().
+class InputHandler {
+public:
+    virtual ~InputHandler() {}
+    virtual void on_input(const Msg& m) = 0;  // IN_TOUCH ou IN_KEY, ja validado
+    virtual void on_input_closed() = 0;       // o inputd desconectou (ou violou o protocolo)
+};
+
+class Server : public InputPort {
 public:
     Server(Core& core, ActionSink* sink);
     ~Server();
@@ -43,6 +54,14 @@ public:
     // appsd recebe um WINDOW_NEW por janela existente. Devolve false se recusou.
     bool add_ctl(int fd);
     bool ctl_connected() const { return cl_[kCtlIdx].used; }
+    // Canal de entrada: so o uid do inputd (SO_PEERCRED), uma conexao por vez, sem resposta ao
+    // inputd. Cada mensagem vai ao handler. inputd_uid deve ser de sistema.
+    void set_input_handler(InputHandler* h) { input_ = h; }
+    bool listen_input(const char* path, uint32_t inputd_uid = kDefaultInputdUid);
+    void close_input_listener();
+    bool add_input(int fd);  // como add_ctl; para o accept e para os testes
+    bool input_connected() const { return cl_[kInputIdx].used; }
+    uint32_t queued(int client) const override;
     bool timer_armed() const { return timer_on_; }
     // Assume a posse de fd (fecha se recusar). Devolve o id no nucleo, ou -1.
     int add_client(int fd);
@@ -78,6 +97,7 @@ private:
     void reject(int c, uint32_t code);
     int open_listener(const char* path, uint32_t tag);
     void accept_ctl();
+    void accept_input();
     void send_ctl(const Msg& m);
     void sync_timer();
     void on_timer();
@@ -91,13 +111,14 @@ private:
     UidFn uidfn_;
     void* uidctx_;
     ClockFn clock_;
-    int ep_, listen_, ctl_listen_, timer_;
+    int ep_, listen_, ctl_listen_, input_listen_, timer_;
     bool timer_on_;
-    char path_[108], ctl_path_[108];
-    uint32_t appsd_uid_;
+    char path_[108], ctl_path_[108], input_path_[108];
+    uint32_t appsd_uid_, inputd_uid_;
+    InputHandler* input_;
     uint32_t nclients_;
     uint64_t slow_drops_;
     CtlLogic ctl_;
-    Cl cl_[kMaxConns + 1];  // o ultimo e o canal de controle
+    Cl cl_[kMaxConns + 2];  // os dois ultimos: canal de controle e canal de entrada
     Action tmp_[kMaxActions];
 };

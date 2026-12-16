@@ -80,6 +80,48 @@ Rect Scene::bounds(const Layer& l) const {
     return Rect{int32_t(x), int32_t(y), int32_t(x + dw), int32_t(y + dh)};
 }
 
+bool Scene::to_local(uint32_t id, int32_t x, int32_t y, int32_t* lx, int32_t* ly) const {
+    const int i = find(id);
+    if (i < 0) return false;
+    const Layer& l = layers_[i];
+    const Rect b = bounds(l);
+    const int64_t bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+    *lx = int32_t(int64_t(x - b.x0) * l.w / bw);
+    *ly = int32_t(int64_t(y - b.y0) * l.h / bh);
+    return true;
+}
+
+bool Scene::hit(int32_t x, int32_t y, uint32_t* id, int32_t* lx, int32_t* ly) {
+    if (!order_ok_) resort();
+    for (uint32_t k = n_; k-- > 0;) {
+        const Layer& l = layers_[order_[k]];
+        if (!l.visible || !l.px || l.opacity == 0) continue;
+        const Rect b = bounds(l);
+        if (x < b.x0 || x >= b.x1 || y < b.y0 || y >= b.y1) continue;
+        *id = l.id;
+        return to_local(l.id, x, y, lx, ly);
+    }
+    return false;
+}
+
+bool Scene::top_visible(uint32_t band, uint32_t* id) {
+    if (!order_ok_) resort();
+    for (uint32_t k = n_; k-- > 0;) {
+        const Layer& l = layers_[order_[k]];
+        if (l.band != band || !l.visible || !l.px || l.opacity == 0) continue;
+        *id = l.id;
+        return true;
+    }
+    return false;
+}
+
+bool Scene::touchable(uint32_t id) const {
+    const int i = find(id);
+    if (i < 0) return false;
+    const Layer& l = layers_[i];
+    return l.visible && l.px && l.opacity > 0;
+}
+
 void Scene::damage_rect(const Rect& r) {
     dmg_.add(rect_and(r, Rect{0, 0, int32_t(w_), int32_t(h_)}));
 }

@@ -111,14 +111,19 @@ fi
 # ══════════════════════════════════════════════════════════════════
 # DDS NOVO (compositor em system/dds)
 # ══════════════════════════════════════════════════════════════════
-# Gated behind BUILD_DDSD (default: on). O passo ROOTFS instala o dds em /system/dds/dds e o app de
-# prova em /bin/ddsdemo. O etc/services sobe o /system/dds/dds. Ver docs/compositor.md.
+# Gated behind BUILD_DDSD (default: on). O passo ROOTFS instala o dds em /system/dds/dds, o app de
+# prova em /bin/ddsdemo e o inputd (system/inputd, a entrada) em /system/inputd/inputd. O etc/services
+# sobe o dds e o inputd. Ver docs/compositor.md e docs/inputd.md.
 if [ "${BUILD_DDSD:-true}" = "true" ]; then
     step "DDS novo"
     info "Compiling dds compositor (system/dds)..."
     make -C $OS_DIR/system/dds $OUTPUT/ddsd-build/dds $OUTPUT/ddsd-build/ddsdemo BUILD=$OUTPUT/ddsd-build \
         CXX="aarch64-linux-gnu-g++ -static -s" || err "dds novo: compilacao falhou"
     ok "dds compositor compiled"
+    info "Compiling inputd (system/inputd)..."
+    make -C $OS_DIR/system/inputd $OUTPUT/inputd-build/inputd BUILD=$OUTPUT/inputd-build \
+        CXX="aarch64-linux-gnu-g++ -static -s" || err "inputd: compilacao falhou"
+    ok "inputd compiled"
 fi
 
 # ══════════════════════════════════════════════════════════════════
@@ -255,7 +260,7 @@ if [ "$BUILD_ROOTFS" = "true" ]; then
         sudo install -D -m 0755 $OUTPUT/spawnd-build/spawnd /tmp/rootfs_mount/system/spawnd/spawnd
     fi
 
-    # dds novo -> /system/dds/dds (uid 1000; ainda fora do etc/services, ver docs/compositor.md)
+    # dds novo -> /system/dds/dds (uid 1000, etc/services; docs/compositor.md)
     if [ -f "$OUTPUT/ddsd-build/dds" ]; then
         info "  installing dds (compositor)..."
         sudo install -D -m 0755 $OUTPUT/ddsd-build/dds /tmp/rootfs_mount/system/dds/dds
@@ -263,6 +268,12 @@ if [ "$BUILD_ROOTFS" = "true" ]; then
     if [ -f "$OUTPUT/ddsd-build/ddsdemo" ]; then
         info "  installing ddsdemo..."
         sudo install -D -m 0755 $OUTPUT/ddsd-build/ddsdemo /tmp/rootfs_mount/bin/ddsdemo
+    fi
+
+    # inputd -> /system/inputd/inputd (uid 1001, etc/services; docs/inputd.md)
+    if [ -f "$OUTPUT/inputd-build/inputd" ]; then
+        info "  installing inputd..."
+        sudo install -D -m 0755 $OUTPUT/inputd-build/inputd /tmp/rootfs_mount/system/inputd/inputd
     fi
 
     # appsd -> /system/appsd/appsd (uid 1002, etc/services) e appctl -> /bin/appctl

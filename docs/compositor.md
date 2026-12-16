@@ -157,5 +157,8 @@ cai na faixa 500, visível sem o `appsd`) `ddsdemo 60 &`; `Ctrl+A` `C` e no moni
 com listras que vai e volta na tela, ficando mais transparente e maior na ida; ao fim do demo a
 tela volta ao preto.
 
-O DDS antigo (`system/server/dds.c`, outro protocolo) foi removido depois da prova. Falta: a entrada
-(`inputd`), a regra do launcher e o resto do que está em docs/estado-do-projeto.md.
+O DDS antigo (`system/server/dds.c`, outro protocolo) foi removido depois da prova.
+
+A entrada (toque e teclado, `inputd`) está em `docs/inputd.md`. O `ddsdemo` reage a ela: o dedo no
+fundo leva a caixa, um toque na caixa alterna a opacidade, `ESC` sai. Falta: o resto do que está em
+docs/estado-do-projeto.md.

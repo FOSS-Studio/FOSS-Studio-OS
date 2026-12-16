@@ -38,6 +38,10 @@ const MsgSpec kSpecs[] = {
      {U(1, kMaxDim), U(1, kMaxDim), U(0, 3), U(1, 1000000)}},
     {kMsgTrim, "TRIM", Dir::ToClient, 0, {}},
     {kMsgBuffersReclaimed, "BUFFERS_RECLAIMED", Dir::ToClient, 1, {W()}},
+    // Entrada: x e y em pixels da janela; fora dela quando o dedo sai (o toque fica preso a janela
+    // onde comecou). tempo em ns, CLOCK_MONOTONIC.
+    {kMsgTouch, "TOUCH", Dir::ToClient, 6, {W(), U(0, kMaxTouchIds - 1), U(0, 3), I(-kPos, kPos), I(-kPos, kPos), Q()}},
+    {kMsgKey, "KEY", Dir::ToClient, 5, {W(), U(1, kKeyCodeMax), U(0, 2), U(0, 15), Q()}},
 };
 
 // Canal de controle (dds-ctl). Ver CtlType em msg.h.
@@ -53,7 +57,17 @@ const MsgSpec kCtlSpecs[] = {
     {kCtlWindowNew, "WINDOW_NEW", Dir::ToClient, 2, {W(), U(0, kUidMax)}},
 };
 
+// Canal de entrada (dds-input). Ver InType em msg.h.
+const MsgSpec kInputSpecs[] = {
+    {kInTouch, "IN_TOUCH", Dir::ToServer, 5, {U(0, kMaxTouchIds - 1), U(0, 3), U(0, kNormMax), U(0, kNormMax), Q()}},
+    {kInKey, "IN_KEY", Dir::ToServer, 3, {U(1, kKeyCodeMax), U(0, 2), Q()}},
+};
+
 const MsgSpec* table(Chan ch, size_t* n) {
+    if (ch == Chan::Input) {
+        *n = sizeof kInputSpecs / sizeof kInputSpecs[0];
+        return kInputSpecs;
+    }
     if (ch == Chan::Ctl) {
         *n = sizeof kCtlSpecs / sizeof kCtlSpecs[0];
         return kCtlSpecs;
@@ -115,7 +129,7 @@ bool msg_check(Chan ch, const Msg& m, Dir dir) {
         if (m.v[i] < s->f[i].min || m.v[i] > s->f[i].max) return false;
     for (uint32_t i = s->nfields; i < kMsgMaxFields; i++)
         if (m.v[i] != 0) return false;
-    if (ch == Chan::Ctl) return true;
+    if (ch != Chan::App) return true;
 
     switch (m.type) {
     case kMsgCommit:
@@ -171,7 +185,7 @@ DecodeError msg_decode(Chan ch, const uint8_t* p, size_t n, uint32_t nfds, Dir d
         off += fsize(s->f[i].kind);
     }
     if (!msg_check(ch, m, dir)) return DecodeError::BadField;
-    if (nfds != (ch == Chan::Ctl ? 0u : msg_required_fds(m))) return DecodeError::BadFds;
+    if (nfds != (ch != Chan::App ? 0u : msg_required_fds(m))) return DecodeError::BadFds;
     *out = m;
     return DecodeError::Ok;
 }

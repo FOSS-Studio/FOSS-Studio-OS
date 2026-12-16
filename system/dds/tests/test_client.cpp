@@ -230,6 +230,86 @@ static void fake_server_tests() {
         fake_send(srv, fmsg(kMsgError, {7}), nullptr, 0);
         c.pump(100);
         check("falso-error-fica-guardado", c.error() == 7);
+        // entrada: so a janela nossa vira evento, na ordem
+        fake_send(srv, fmsg(kMsgTouch, {7, 2, kTouchDown, 3, -4, 111}), nullptr, 0);
+        fake_send(srv, fmsg(kMsgTouch, {9, 0, kTouchDown, 3, 4, 111}), nullptr, 0);  // janela alheia
+        fake_send(srv, fmsg(kMsgKey, {7, 30, kKeyDown, kModShift, 222}), nullptr, 0);
+        fake_send(srv, fmsg(kMsgKey, {9, 30, kKeyDown, 0, 222}), nullptr, 0);        // janela alheia
+        c.pump(100);
+        DdsClient::InputEvent e;
+        check("falso-entrada-so-da-janela-nossa", c.input_pending() == 2 && c.take_input(&e) && !e.key && e.win == 7 && e.a == 2 && e.b == kTouchDown && e.x == 3 && e.y == -4 &&
+                                                       e.t_ns == 111 && c.take_input(&e) && e.key && e.a == 30 && e.b == kKeyDown && e.mods == kModShift && e.t_ns == 222 &&
+                                                       !c.take_input(&e) && c.input_pending() == 0);
+        // fila cheia: sai o MOVE mais antigo (o mais novo vale mais); DOWN, UP e tecla ficam
+        fake_send(srv, fmsg(kMsgTouch, {7, 0, kTouchDown, 1, 1, 1}), nullptr, 0);
+        for (int i = 0; i < 300; i++) {
+            fake_send(srv, fmsg(kMsgTouch, {7, 0, kTouchMove, 2 + i, 2, 2}), nullptr, 0);
+            if (i % 40 == 39) c.pump(20);
+        }
+        c.pump(20);
+        check("falso-fila-cheia-guarda-o-down-e-descarta-move", c.input_pending() == 128 && c.input_dropped() >= 170);
+        {   // o ultimo MOVE (x = 301) e o que sobrou de mais novo
+            DdsClient::InputEvent peek;
+            uint32_t nn = c.input_pending(), lastx = 0;
+            std::vector<DdsClient::InputEvent> keep;
+            for (uint32_t i = 0; i < nn; i++) { c.take_input(&peek); keep.push_back(peek); lastx = uint32_t(peek.x); }
+            check("falso-fila-cheia-guarda-o-move-mais-novo", keep.size() == 128 && lastx == 301 && !keep[0].key && keep[0].b == kTouchDown);
+            // devolve: repete a mesma entrada para os testes seguintes
+            fake_send(srv, fmsg(kMsgTouch, {7, 0, kTouchDown, 1, 1, 1}), nullptr, 0);
+            for (int i = 0; i < 127; i++) fake_send(srv, fmsg(kMsgTouch, {7, 0, kTouchMove, 175 + i, 2, 2}), nullptr, 0);
+            for (int i = 0; i < 4; i++) c.pump(20);
+        }
+        fake_send(srv, fmsg(kMsgTouch, {7, 0, kTouchUp, 5, 5, 3}), nullptr, 0);
+        fake_send(srv, fmsg(kMsgKey, {7, 31, kKeyDown, 0, 4}), nullptr, 0);
+        fake_send(srv, fmsg(kMsgKey, {7, 31, kKeyRepeat, 0, 5}), nullptr, 0);  // a repeticao nova tambem tira um MOVE velho
+        for (int i = 0; i < 4; i++) c.pump(20);
+        bool first_down = false, saw_up = false, saw_key = false, saw_repeat = false;
+        uint32_t n = 0, last_x = 0;
+        bool ordered = true;
+        while (c.take_input(&e)) {
+            if (n == 0) first_down = !e.key && e.b == kTouchDown && e.x == 1;
+            saw_up = saw_up || (!e.key && e.b == kTouchUp);
+            saw_key = saw_key || (e.key && e.a == 31 && e.b == kKeyDown);
+            saw_repeat = saw_repeat || (e.key && e.b == kKeyRepeat);
+            if (!e.key && e.b == kTouchMove) {
+                ordered = ordered && uint32_t(e.x) > last_x;
+                last_x = uint32_t(e.x);
+            }
+            n++;
+        }
+        check("falso-fila-cheia-up-e-tecla-entram-tirando-move", n == 128 && first_down && saw_up && saw_key && saw_repeat && ordered);
+        {   // fila so com o que importa: MOVE novo se perde, a fila nao muda
+            for (int i = 0; i < 128; i++) fake_send(srv, fmsg(kMsgTouch, {7, 0, i % 2 ? kTouchUp : kTouchDown, 10 + i, 1, 1}), nullptr, 0);
+            for (int i = 0; i < 6; i++) c.pump(20);
+            const uint32_t d0 = c.input_dropped();
+            fake_send(srv, fmsg(kMsgTouch, {7, 0, kTouchMove, 999, 1, 9}), nullptr, 0);
+            for (int i = 0; i < 4; i++) c.pump(20);
+            bool same = c.input_pending() == 128 && c.input_dropped() == d0 + 1, nomove = true;
+            uint32_t k = 0;
+            while (c.take_input(&e)) {
+                same = same && !e.key && e.x == int32_t(10 + k);
+                nomove = nomove && e.b != kTouchMove;
+                k++;
+            }
+            check("falso-fila-so-de-importantes-move-novo-se-perde", same && nomove && k == 128);
+            // fila de DOWN + repeticoes: tecla nova tira a repeticao mais velha, o DOWN fica
+            fake_send(srv, fmsg(kMsgTouch, {7, 0, kTouchDown, 1, 1, 1}), nullptr, 0);
+            for (int i = 0; i < 127; i++) fake_send(srv, fmsg(kMsgKey, {7, 31, kKeyRepeat, 0, int64_t(100 + i)}), nullptr, 0);
+            for (int i = 0; i < 6; i++) c.pump(20);
+            fake_send(srv, fmsg(kMsgKey, {7, 32, kKeyDown, 0, 500}), nullptr, 0);
+            for (int i = 0; i < 4; i++) c.pump(20);
+            bool ok = c.input_pending() == 128;
+            k = 0;
+            uint64_t second_t = 0, last_t = 0;
+            bool down_first = false;
+            while (c.take_input(&e)) {
+                if (k == 0) down_first = !e.key && e.b == kTouchDown;
+                if (k == 1) second_t = e.t_ns;
+                last_t = e.t_ns;
+                k++;
+            }
+            check("falso-fila-cheia-tecla-nova-tira-repeticao-velha", ok && down_first && second_t == 101 && last_t == 500);
+        }
         close(srv);
     }
     {  // buffers que nao servem: a conexao e fechada, sem vazar fd

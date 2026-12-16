@@ -78,6 +78,8 @@ int run_demo(const char* socket_path, int seconds, const volatile sig_atomic_t* 
     paint_bg(b);
     if (!c.commit(bgw, b.index, 0, 0, b.w, b.h)) return 2;
     c.move(boxw, bx, by);
+    uint32_t taps = 0;
+    bool quit = false;
 
     const int32_t far_x = int32_t(sc.w) - int32_t(bw) - bx;
     uint32_t phase = 0, leg = 0;
@@ -85,7 +87,7 @@ int run_demo(const char* socket_path, int seconds, const volatile sig_atomic_t* 
     uint64_t next_leg = start;
     bool want_draw = true;
     int rc = 0;
-    while (!(stop && *stop)) {
+    while (!(stop && *stop) && !quit) {
         const uint64_t t = now_ms();
         if (seconds > 0 && t - start >= uint64_t(seconds) * 1000) break;
         if (t >= next_leg) {  // ida e volta: posicao com ease, opacidade e escala por transacao
@@ -109,6 +111,28 @@ int run_demo(const char* socket_path, int seconds, const volatile sig_atomic_t* 
         uint32_t seq;
         uint64_t target;
         if (c.take_frame(boxw, &seq, &target)) want_draw = true;  // o FRAME diz "desenhe agora"
+        DdsClient::InputEvent ev;
+        while (c.take_input(&ev)) {
+            if (ev.key) {  // ESC sai; o resto so aparece no log
+                snprintf(line, sizeof line, "ddsdemo: tecla %u %s mods %u\n", ev.a, ev.b == kKeyUp ? "solta" : ev.b == kKeyDown ? "desce" : "repete", ev.mods);
+                say(log_fd, line);
+                if (ev.a == 1 && ev.b == kKeyDown) quit = true;
+                continue;
+            }
+            if (ev.b != kTouchMove) {
+                snprintf(line, sizeof line, "ddsdemo: toque %s dedo %u na janela %s (%d,%d)\n", ev.b == kTouchDown ? "desce" : ev.b == kTouchUp ? "sobe" : "cancelado",
+                         ev.a, ev.win == bgw ? "fundo" : "caixa", int(ev.x), int(ev.y));
+                say(log_fd, line);
+            }
+            if (ev.win == bgw && (ev.b == kTouchDown || ev.b == kTouchMove)) {
+                // o dedo no fundo leva a caixa; o piloto automatico espera um pouco
+                c.animate(boxw, 1, ev.x - int32_t(bw) / 2, ev.y - int32_t(bh) / 2, 1, 0);
+                next_leg = now_ms() + 4000;
+            } else if (ev.win == boxw && ev.b == kTouchDown) {
+                taps++;  // o teste de acerto deu a caixa (ela esta na frente do fundo)
+                c.set_opacity(boxw, taps % 2 ? 255 : 140);
+            }
+        }
     }
     c.destroy_window(boxw);
     c.destroy_window(bgw);
