@@ -184,7 +184,7 @@ struct Ev {
 // Tudo o que chegou ao cliente de entrada (TOUCH e KEY); o resto (FRAME, BUFFER_RELEASED) e ignorado.
 static std::vector<Ev> drain(int fd) {
     std::vector<Ev> out;
-    for (int i = 0; i < 400; i++) {
+    for (int i = 0; i < (1 << 20); i++) {
         Msg m;
         int fds[3], nf = 0;
         const int r = recv_msg(fd, &m, fds, &nf);
@@ -508,10 +508,22 @@ int main() {
             run(d, 2);
             drain(c.fd);
             const uint64_t drops0 = d.server().slow_drops();
-            for (int i = 0; i < 300; i++) {
-                touch(in5, 0, kTouchMove, 2 + i % 20, 2 + i % 10);
-                run(d, 1);  // o app c NAO le
+            // o app c NAO le; manda ate a fila de saida dele encher (o tamanho do buffer do socket
+            // muda de kernel para kernel), com teto para nao rodar para sempre
+            int sent_moves = 0;
+            for (; sent_moves < 200000; sent_moves++) {
+                touch(in5, 0, kTouchMove, 2 + sent_moves % 20, 2 + sent_moves % 10);
+                run(d, 1);
+                bool full = false;
+                for (int k = 0; k < int(kMaxConns); k++) full = full || d.server().queued(k) >= kInputDropAt;
+                if (full && sent_moves >= 300) break;
             }
+            check("app-lento-fila-de-saida-encheu", sent_moves < 200000);
+            for (int i = 0; i < 100; i++) {  // com a fila cheia, estes MOVEs se perdem
+                touch(in5, 0, kTouchMove, 3 + i % 20, 3);
+                run(d, 1);
+            }
+            sent_moves += 100;
             check("app-lento-nao-e-derrubado-por-move", d.server().slow_drops() == drops0 && d.server().client_count() >= 1);
             touch(in5, 0, kTouchUp, 6, 6);
             run(d, 2);
@@ -523,9 +535,10 @@ int main() {
             }
             // o app volta a ler: tudo o que chegou esta em ordem e o UP e o ultimo
             check("app-lento-recebe-o-up-no-fim", !ev.empty() && ev.back().b == kTouchUp && ev.back().a == 0);
-            check("app-lento-perdeu-moves-mas-nao-o-down-nem-o-up", ev.size() < 300 && d.server().slow_drops() == drops0);
+            check("app-lento-perdeu-moves-mas-nao-o-down-nem-o-up", ev.size() < size_t(sent_moves) + 2 && d.server().slow_drops() == drops0);
             // teclas: a repeticao se perde, tecla que desce e solta nao
-            for (int i = 0; i < 300; i++) {
+            const int nrep = sent_moves + 100;
+            for (int i = 0; i < nrep; i++) {
                 key(in5, 30, kKeyRepeat);
                 run(d, 1);
             }
@@ -540,7 +553,7 @@ int main() {
             }
             size_t reps = 0;
             for (const Ev& k : kv) reps += k.type == kMsgKey && k.a == 30;
-            check("app-lento-perde-repeticao-mas-nao-tecla", reps < 300 && kv.size() >= 2 && is_key(kv[kv.size() - 2], c.win, 31, kKeyDown, 0) && is_key(kv.back(), c.win, 31, kKeyUp, 0) &&
+            check("app-lento-perde-repeticao-mas-nao-tecla", reps < size_t(nrep) && kv.size() >= 2 && is_key(kv[kv.size() - 2], c.win, 31, kKeyDown, 0) && is_key(kv.back(), c.win, 31, kKeyUp, 0) &&
                                                                d.server().slow_drops() == drops0);
             close(in5);
         }
