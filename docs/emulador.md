@@ -39,9 +39,23 @@ só leva o que `tools/build.sh` produz).
 
 - **QEMU em TCG [F]:** funciona em qualquer Android ARM64 a partir do 8, sem root e sem KVM; custa a CPU
   emulada (código simples de 2 a 5 vezes mais lento que nativo, pior em JIT). É o motor padrão.
-- Ajustes que `osb.py run` já aplica (`--no-tune` desliga): `-accel tcg,thread=multi,tb-size=512` (256
-  com menos de 2 GB de RAM) e `-smp` até 4. Os números vêm do guia de desempenho do Podroid [F]; no nosso
-  QEMU 11.1 e no nosso kernel ainda não medi [?]. Falta o disco com `iothread` e a medição de antes e depois.
+- Ajustes que `osb.py run` aplica (`--no-tune` desliga): `-accel tcg,thread=multi,tb-size=512` (256 com
+  menos de 2 GB de RAM), vindos do guia de desempenho do Podroid [F]. **Medido no celular do Root, 17/12,
+  QEMU 11.1.2, até `init: dds: iniciado`, 2 rodadas cada [F]:**
+
+  | variante | boot |
+  |---|---|
+  | ajustes, 1 CPU (padrão) | 8,8 e 8,9 s |
+  | sem ajustes, 1 CPU | 11,6 e 10,7 s |
+  | sem ajustes, 4 CPUs | 24,8 e 22,7 s |
+  | ajustes, 4 CPUs | 27,5 e 26,6 s |
+
+  Os ajustes ganham cerca de 20%; `-smp 4` custa de 2,5 a 3 vezes (o boot é de uma thread só). Por isso o
+  padrão é `-smp 1`; `--smp N` fica para testar carga paralela. Só o boot foi medido: quadros por segundo
+  e o efeito de `iothread` no disco ainda não [?].
+- O `rootfs.img` que já foi inicializado em escrita volta com o diário sujo, e o kernel gasta cerca de 3,5 s
+  em `EXT4-fs: recovery complete` a cada boot do pacote. Gerar o `rootfs.img` de novo
+  (`tools/rootfs-noroot.sh`) antes de empacotar evita isso [?, ainda não medido].
 - **AVF (pKVM) [F]:** quase nativo, mas só em aparelhos com pKVM e permissões dadas uma vez por ADB, e só em
   VM não protegida. Fica como motor opcional onde existir, se rodar o mesmo `Image` sem mudança [?].
 

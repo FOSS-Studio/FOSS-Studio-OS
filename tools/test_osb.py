@@ -74,6 +74,9 @@ class T(unittest.TestCase):
             self.assertIn(want, line)
         self.assertNotIn("qemu-img", cp.stdout)
 
+    def test_default_is_one_cpu(self):
+        self.assertIn("-smp 1 ", self.run_dry().stdout)
+
     def test_no_tune_drops_accel(self):
         line = self.run_dry("--no-tune").stdout
         self.assertNotIn("-accel", line)

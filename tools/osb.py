@@ -220,7 +220,7 @@ def cmd_run(a):
         elif not a.dry_run:
             with open(marker, "w") as o:
                 o.write(key + "\n")
-    smp = a.smp or max(1, min(4, os.cpu_count() or 1))
+    smp = a.smp or 1  # medido no celular: 4 CPUs triplicam o tempo de boot em TCG (docs/emulador.md)
     qmp = os.path.join(os.environ.get("TMPDIR", "/tmp"), "qemu-qmp.sock")
     pre, cmd = qemu_cmd(m, folder, state, smp, not a.no_tune, a.shot, qmp)
     if state and os.path.exists(os.path.join(state, "disk.qcow2")):
