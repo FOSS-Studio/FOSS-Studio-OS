@@ -1,133 +1,93 @@
 # Emulador do FOSS Studio OS
 
-Rodar o sistema no celular Android, sem root e sem KVM, vendo a tela e tocando nela. Este documento é o
-projeto; nada daqui está implementado ainda.
+Rodar o sistema no celular Android, sem root e sem KVM, vendo a tela e tocando nela.
 
 Marcas: [F] verificado, [P] proposta, [D] decidido, [?] não conferido.
 
-## Requisitos [D, 17/12]
+## Regra [D, 17/12]
 
-1. Sem root e sem KVM (o celular não dá nenhum dos dois).
-2. Simular tudo, kernel incluso: o init, o isolamento por uid e o DDS têm de rodar como no aparelho.
-3. Desempenho bom: não pagar emulação de CPU onde der para evitar.
-4. Forma final: um app Android (APK). No caminho, o Termux com o Termux:X11 como tela.
+**O OS é um só.** O emulador é um plugin: o build gera o sistema, o usuário joga o resultado no emulador e
+ele roda, exatamente como no aparelho (mesmo kernel 6.6.21, mesmo init, mesmo DDS, mesmos dispositivos
+virtio). O emulador não tem variante do sistema, nem modo "hospedado", nem outro kernel. O que o emulador
+sabe do sistema está todo num manifesto dentro do pacote.
 
-## Três níveis, um código [P]
+Descartados por essa regra [D]: DDS "hospedado" (um DDS com saída e entrada diferentes) e UML (outro
+kernel, outros drivers de tela e entrada, base diferente da nossa). O motivo é o mesmo: provar uma coisa
+que não é o sistema.
 
-| Nível | O que roda | Kernel | Para quê |
-|---|---|---|---|
-| N1 hospedado | DDS, libdds e apps como processos comuns | o do Android | desenvolver interface e apps, o mais rápido |
-| N2 UML | o kernel como processo comum (`ARCH=um SUBARCH=arm64`) e o userland inteiro dentro | o nosso, sem emular CPU | o sistema de verdade no celular |
-| N3 QEMU | máquina completa em TCG (já existe, `tools/run-*.sh`) | o nosso | prova final, boot, hardware virtio |
+## Requisitos
 
-O código do sistema é o mesmo nos três. O N1 e o N2 só trocam as pontas (onde a tela sai e de onde a
-entrada vem). O N3 continua sendo o árbitro: o que falha no N1 ou no N2 se reproduz nele.
+1. Sem root e sem KVM.
+2. Sistema inteiro, kernel incluso.
+3. Desempenho bom dentro do que o motor permite.
+4. Forma final: app Android (APK). No caminho, a tela pelo Termux:X11.
 
-## O que se sabe
+## O pacote (.osb)
 
-- [F] O projeto `zalexdev/linux-um-arm64` (kernel `ARCH=um SUBARCH=arm64`, base 7.2-rc4) roda "como
-  processo aarch64 comum", sem root, KVM nem hipervisor. Tem build bionic pelo NDK que executa "a partir da
-  pasta de bibliotecas nativas do app". Testado em dois aparelhos (Android 15 e 16). Alpine e Debian sobem,
-  com módulos, rede e Docker. Modo seccomp (padrão) cerca de 5 vezes mais rápido por chamada que o ptrace.
-  Em cálculo, cerca de 18% mais lento dentro do app que no nativo.
-- [F] Limites dele: sem SMP (uniprocessador), só aarch64 de 64 bits, um celular medido, o autor diz que não
-  mantém e não vai ao upstream. Tela e entrada não são citadas.
-- [F] O Android só deixa um app executar binários que estejam na pasta de bibliotecas nativas dele (README
-  do UML acima). Daí: cada programa nosso empacotado como `lib<nome>.so` dentro da APK. [?] confirmar na
-  documentação oficial do Android antes do patch da APK.
-- [F] O LKL/kbox não serve: é "Linux only", sem Android nem gráficos na página. O AVF do Android exige
-  pKVM e só cita o Microdroid como guest: fora.
-- [F] O Chestnut (iPhone antigo em Android) usa QEMU TCG e separa um processo que escreve os quadros em
-  memória compartilhada do app que os mostra. É o mesmo desenho que o N1 e o N2 pedem.
-- [?] Se o UML tem `virtio_uml` (vhost-user) funcionando em arm64 para tela e entrada. A página de uso do UML
-  que li não fala disso.
-- [?] Se o nosso `.config` de kernel (fbdev, evdev, memfd com selos) cabe no UML. O UML não tem fbdev nem
-  evdev próprios que eu saiba.
+`tools/osb.py pack` junta `output/Image`, `output/ramdisk.img` e `output/rootfs.img` num `.osb` (tar.gz) com
+um `os.json`. `tools/osb.py run` (e, depois, o app) lê o manifesto e monta o QEMU. O manifesto diz: arquitetura,
+máquina, CPU, memória, linha de comando do kernel, dispositivos virtio, e o hash dos três arquivos.
 
-## Arquitetura [P]
+Um `.osb` pode vir de fora, então é tratado como não confiável: só os quatro arquivos esperados, só
+arquivos comuns, hash conferido, manifesto pequeno, e o manifesto só escolhe entre opções conhecidas
+(dispositivos `virtio-*` por nome, sem argumentos livres do QEMU). Testes: `python3 tools/test_osb.py`.
 
-```
-app Android (SurfaceView, MotionEvent)  <-->  ponte  <-->  guest (UML) ou processos (N1)
-        mostra quadros, manda toque         tela, entrada        DDS, inputd, appsd, apps
-```
+O pacote não é o aparelho: a assinatura, o PIN e as chaves não entram (o repositório é público e o pacote
+só leva o que `tools/build.sh` produz).
 
-Tela: o compositor já escreve BGRA e só nas áreas sujas (`fbout`). A ponte leva só essas áreas, sem cópia
-a mais. Entrada: toque normalizado 0 a 65535, o mesmo formato do canal `dds-input`; o roteador de
-`system/dds/input.*` não muda. Ritmo: um quadro por vsync do Android, não por relógio próprio [?].
+## Motor
 
-Candidatos para a ponte do N2, a escolher por teste (marco M3):
+- **QEMU em TCG [F]:** funciona em qualquer Android ARM64 a partir do 8, sem root e sem KVM; custa a CPU
+  emulada (código simples de 2 a 5 vezes mais lento que nativo, pior em JIT). É o motor padrão.
+- Ajustes que `osb.py run` já aplica (`--no-tune` desliga): `-accel tcg,thread=multi,tb-size=512` (256
+  com menos de 2 GB de RAM) e `-smp` até 4. Os números vêm do guia de desempenho do Podroid [F]; no nosso
+  QEMU 11.1 e no nosso kernel ainda não medi [?]. Falta o disco com `iothread` e a medição de antes e depois.
+- **AVF (pKVM) [F]:** quase nativo, mas só em aparelhos com pKVM e permissões dadas uma vez por ADB, e só em
+  VM não protegida. Fica como motor opcional onde existir, se rodar o mesmo `Image` sem mudança [?].
 
-1. um dispositivo virtio por vhost-user (gpu e input) [?];
-2. um canal nosso sobre a rede ou a serial do UML (copia as áreas sujas por um socket);
-3. memória compartilhada com o guest, se o UML expuser [?].
+## Vários aparelhos
 
-No N1 não há guest: o DDS escreve numa memória compartilhada (memfd) e recebe a entrada por socket.
+Cada aparelho tem perfil e pasta próprios. O pacote é só de leitura e compartilhado; o que o aparelho muda
+fica numa camada dele (`--state DIR`: disco `qcow2` com o `rootfs.img` como base, via `qemu-img create -b`
+[?]). "Restaurar" apaga só a camada. Sem `--state` o disco é descartável (`snapshot=on`). Um estado só serve
+à versão do pacote que o criou; outra versão é recusada. Um aparelho em primeiro plano; os outros pausados
+ou desligados (a CPU do TCG é o limite).
 
-Sem root, todos os processos do N1 têm o mesmo uid, então o DDS não distingue o inputd de um app pelo
-uid do par. Solução [P]: no N1, o papel vem do socket que aceitou a conexão (um socket por papel). Isso
-vale só nesse modo; o sistema real e o N2 (uids de verdade dentro do guest) seguem como estão. O N1 não
-prova isolamento entre apps.
+## O app [P]
+
+Referência: LightTouch/Chestnut. As páginas dizem [F] que o app tem um assistente na primeira abertura,
+toque direto na tela, botões de Home, Energia, Volume e Parar, rede desligada por padrão, painel de
+desempenho do motor, armazenamento por aparelho com a base intocada e um processo por aparelho que escreve
+os quadros em memória compartilhada; no Mac, barra com Home, girar, zoom, captura e gravação, selos
+"Sleeping" e "Powered Off", logs e diagnóstico exportável. Não vi capturas de tela [?].
+
+Para o nosso: tela do aparelho ocupando a janela, controles pequenos (Home, Energia, Volume, Girar,
+Parar), assistente para escolher o pacote e o perfil, estados visíveis, painel de quadros por segundo,
+log do console com exportar, captura e gravação, rede desligada por padrão. Fora: loja de apps e bateria
+simulada.
+
+## O que falta resolver
+
+- **Tirar a tela do QEMU para o Android [?].** O `screendump` do QEMU é lento demais para vídeo. Opções a
+  testar sem root: display por VNC em socket local, display D-Bus, ou um fork como o do Chestnut. É o
+  ponto mais incerto.
+- **Entrada.** Toque e tecla entram por QMP (`input-send-event`), como o `tools/qemu-input.py` faz. A
+  tecla foi provada no QEMU (`sendkey`); o toque e o formato QMP real ainda não [?].
+- **QEMU dentro da APK [F, Linxr]:** o binário vai em `jniLibs/arm64-v8a/` com nome `lib*.so`, porque o
+  Android 10+ só executa o que está na pasta de bibliotecas nativas do app; é preciso `useLegacyPackaging`,
+  um QEMU feito para a libc do Android (bionic) e consertar o caminho de busca das cerca de 50 bibliotecas dele.
+- **Quadros sem cópia:** `AHardwareBuffer` com escrita da CPU e passagem por socket (API 26) [F]; falta
+  confirmar o uso entre processos e a exibição sem cópia [?].
+- Resolução menor ampliada pelo Android, pausa em segundo plano, snapshot do QEMU, testes de interface por
+  script (toques injetados e capturas comparadas) [P, não medidos].
 
 ## Marcos [P]
 
 | # | Entrega | Como se prova |
 |---|---|---|
 | M0 | Toque no QEMU (`tools/qemu-input.py`) | `ddsdemo: toque desce` no console |
-| M1 | N1: DDS com saída em memória compartilhada, entrada por socket, uid por socket | testes no Linux comum; quadros por segundo medidos no Termux |
-| M2 | Teste de viabilidade do UML: compilar, subir nosso init e o DDS dentro dele | log de boot; sem tela ainda |
-| M3 | Ponte de tela no N2 (escolher entre os candidatos) | captura de tela do guest |
-| M4 | Ponte de entrada no N2 | toque chega ao `ddsdemo` |
-| M5 | A APK: SurfaceView, binários como `lib*.so`, toque | rodando no aparelho |
-| M6 | Medição: chamadas de sistema, falhas de página, quadros por segundo, contra o QEMU | tabela em `docs/numeros.md` |
-
-## O app [P, 17/12]
-
-Referência: o LightTouch/Chestnut (app de Android e de Mac que roda iPhones antigos). O que as páginas
-dizem [F]: assistente na primeira abertura; toque direto na tela; botões de Home, Energia, Volume e Parar;
-rede desligada por padrão; painel de desempenho do motor (não da CPU do guest); armazenamento por aparelho
-com a base nunca alterada; um processo "worker" por aparelho que escreve os quadros em memória
-compartilhada; no Mac, barra de ferramentas (Home, girar, zoom, captura, gravação), selos "Sleeping" e
-"Powered Off", logs e diagnóstico exportável. Não vi capturas de tela, então o layout exato é [?].
-
-Decisões para o nosso app:
-
-1. A tela do aparelho ocupa a janela; toque direto, sem moldura. Controles pequenos: Home, Energia,
-   Volume, Girar, Parar.
-2. Assistente na primeira abertura: perfil do aparelho (tamanho, densidade, taxa) e preparar a imagem.
-3. Vários aparelhos criados, cada um com perfil e pasta próprios. A imagem base é só de leitura e
-   compartilhada; o que o aparelho muda fica numa camada dele ("restaurar" apaga só ela). No UML a
-   cópia-na-escrita dos discos `ubd` existe [F]; no QEMU [?].
-4. Um aparelho em primeiro plano rodando; os outros pausados ou desligados. Dois rodando juntos fica como
-   opção avançada, com aviso de consumo. O UML é uniprocessador [F] e o TCG gasta CPU a cada desenho.
-5. Sockets e buffers com o nome do aparelho no caminho desde o M1 (um processo por aparelho).
-6. Estados visíveis (ligado, dormindo, desligado), painel de quadros por segundo e carga, log do console
-   com exportar, captura e gravação de tela. Rede desligada por padrão.
-7. Fora do app: loja de apps (o `appsd` instala) e bateria simulada.
-
-## Melhorias de desempenho a medir [P]
-
-- QEMU com `-smp` maior: o TCG multi-thread liga sozinho quando o modelo de memória do host acomoda o do
-  guest [F]; se aarch64 sobre aarch64 qualifica não está na página [?]. Hoje os scripts não passam `-smp`.
-- Resolução menor, ampliada pelo Android (um quarto dos pixels em metade da largura e da altura).
-- Pausar o aparelho quando o app vai para segundo plano.
-- NEON no compositor (nativo no N1 e no N2).
-- Snapshot do QEMU para abrir já no shell [?].
-- Quadros em `AHardwareBuffer` (escrita da CPU com `AHardwareBuffer_lock` e passagem por socket Unix, API 26
-  [F]); falta confirmar que o outro processo escreve nele e que o SurfaceView o mostra sem cópia [?]. Plano
-  B: `memfd` e uma cópia por quadro.
-- O protocolo vhost-user-gpu tem `UPDATE` com retângulo (x, y, w, h) [F], mesma ideia das nossas áreas
-  sujas, mas leva quadros do backend ao QEMU, o sentido inverso: serve de modelo, não de peça pronta [?].
-- Testes de interface por script: toques injetados e capturas comparadas com imagens de referência (o
-  `tools/qemu-input.py` é o começo).
-
-## Segurança
-
-O repositório é público: o emulador não leva chave de assinatura, PIN nem imagem de build. A APK só
-empacota o que `tools/build.sh` produz.
-
-## Em aberto
-
-- UML é uniprocessador: o que isso custa ao DDS e aos apps (medir no M6).
-- O projeto do UML está sem manutenção e o kernel base não é o nosso: manter um fork nosso, ou só portar o
-  que faltar.
-- Como o app Android recebe os quadros sem cópia (buffer compartilhado do Android) [?].
+| M1 | Pacote `.osb` e `osb.py run` com os ajustes (feito) | `python3 tools/test_osb.py`; boot no Termux, tempo antes e depois |
+| M2 | Transporte da tela do QEMU até uma janela (Termux:X11 primeiro) | tela ao vivo |
+| M3 | Entrada por QMP na janela | toque chega ao `ddsdemo` |
+| M4 | A APK: QEMU como `libqemu.so`, tela, toque, vários aparelhos | rodando no aparelho |
+| M5 | Medições (boot, quadros por segundo) e testes de interface | tabela em `docs/numeros.md` |
