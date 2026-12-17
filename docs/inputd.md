@@ -40,7 +40,7 @@ nelas, [?]]. O desenho aqui segue a primeira metade; o resto é nosso.
   descartados se o app já tem 16 mensagens na fila de saída. `DOWN`, `UP`, `CANCEL` e teclas nunca
   são descartados por isso, e um app lento não é derrubado por causa de `MOVE`.
 - **Teclado.** Vai para a janela em foco: a do último `DOWN`. Sem foco válido (a janela sumiu, foi
-  para o fundo), para a janela de cima da faixa 300. Sem nenhuma, a tecla se perde. Os modificadores
+  para o fundo), para a janela de cima da faixa 300. Sem nenhuma, vai para a janela de cima de qualquer faixa (assim um programa de sistema sozinho, como o ddsdemo, recebe teclas); sem janela visível, a tecla se perde. Os modificadores
   (shift, ctrl, alt, meta) acompanham cada `KEY`.
 - **inputd cai.** Os toques em andamento viram `CANCEL` e os modificadores zeram. O canal aceita
   uma conexão só, e só do uid 1001 (`SO_PEERCRED`); mensagem fora do formato derruba o canal.

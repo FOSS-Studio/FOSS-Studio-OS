@@ -115,6 +115,17 @@ bool Scene::top_visible(uint32_t band, uint32_t* id) {
     return false;
 }
 
+bool Scene::top_visible_any(uint32_t* id) {
+    if (!order_ok_) resort();
+    for (uint32_t k = n_; k-- > 0;) {
+        const Layer& l = layers_[order_[k]];
+        if (!l.visible || !l.px || l.opacity == 0) continue;
+        *id = l.id;
+        return true;
+    }
+    return false;
+}
+
 bool Scene::touchable(uint32_t id) const {
     const int i = find(id);
     if (i < 0) return false;

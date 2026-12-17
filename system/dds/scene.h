@@ -99,6 +99,8 @@ public:
     bool to_local(uint32_t id, int32_t x, int32_t y, int32_t* lx, int32_t* ly) const;
     // A camada de cima que se ve numa faixa (para dar o teclado a quem esta na frente).
     bool top_visible(uint32_t band, uint32_t* id);
+    // A de cima de todas, de qualquer faixa (visivel, com pixels e opacidade > 0).
+    bool top_visible_any(uint32_t* id);
     // A camada se ve e aceita entrada (visivel, com buffer, opacidade > 0).
     bool touchable(uint32_t id) const;
 

@@ -560,6 +560,31 @@ int main() {
         close_client(&a);
         close_client(&b);
         close_client(&c);
+        run(d, 2);
+        {   // so ha janela de sistema (faixa 500): a tecla vai para ela; com um app na tela, vai para o app
+            bool ok7 = false;
+            const int in6 = input_pair(d, kDefaultInputdUid, &ok7);
+            Client sy;
+            sy.fd = connect_as(d, 1000);
+            check("sistema-abre", ok7 && open_window(d, &sy, 30, 20) && commit_full(d, sy, 30, 20, 0xFF102030u));
+            drain(sy.fd);
+            key(in6, 30, kKeyDown);
+            run(d, 2);
+            std::vector<Ev> es = drain(sy.fd);
+            check("so-janela-de-sistema-recebe-a-tecla", es.size() == 1 && is_key(es[0], sy.win, 30, kKeyDown, 0));
+            Client ap;
+            ap.fd = connect_as(d, 10003);
+            check("app-abre-com-sistema-na-tela", open_window(d, &ap, 30, 20) && commit_full(d, ap, 30, 20, 0xFF302010u));
+            drain(ap.fd);
+            drain(sy.fd);
+            key(in6, 31, kKeyDown);
+            run(d, 2);
+            std::vector<Ev> ea2 = drain(ap.fd);
+            check("com-app-na-tela-a-tecla-vai-ao-app", ea2.size() == 1 && is_key(ea2[0], ap.win, 31, kKeyDown, 0) && drain(sy.fd).empty());
+            close(in6);
+            close_client(&sy);
+            close_client(&ap);
+        }
     }
     rmdir(g_dir);
     if (failures) { printf("%d teste(s) falharam\n", failures); return 1; }
