@@ -87,6 +87,19 @@ class T(unittest.TestCase):
         self.assertIn("-qmp unix:", line)
         self.assertNotIn("-nographic", line)
 
+    def test_vnc_mode(self):
+        line = self.run_dry("--vnc").stdout
+        self.assertIn("-display none", line)
+        self.assertIn("-serial mon:stdio", line)
+        self.assertIn("-vnc unix:", line)
+        self.assertIn("vnc.sock", line)
+        self.assertNotIn("-nographic", line)
+        self.assertNotIn("-qmp", line)
+        both = self.run_dry("--vnc", "--shot").stdout
+        self.assertIn("-qmp unix:", both)
+        self.assertIn("-vnc unix:", both)
+        self.assertEqual(both.count("-display none"), 1)
+
     def test_state_makes_overlay_and_is_not_snapshot(self):
         st = os.path.join(self.d, "st")
         out = self.run_dry("--state", st).stdout.strip().splitlines()

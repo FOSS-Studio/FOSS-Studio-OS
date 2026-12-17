@@ -7,7 +7,7 @@ tudo o que ele precisa saber esta no os.json de dentro do pacote. O sistema e o 
 sem nenhuma variante.
 
   osb.py pack [--output DIR] [--out ARQ.osb]
-  osb.py run ARQ.osb [--state DIR] [--smp N] [--no-tune] [--shot] [--dry-run]
+  osb.py run ARQ.osb [--state DIR] [--smp N] [--no-tune] [--shot] [--vnc] [--dry-run]
 
 Um .osb pode vir de fora, entao e tratado como nao confiavel: so os arquivos do manifesto, so arquivos
 comuns, hash conferido, e o manifesto so escolhe entre opcoes conhecidas (nunca argumentos livres).
@@ -176,7 +176,7 @@ def unpack(osb, cache):
     return dest, m
 
 
-def qemu_cmd(m, folder, state, smp, tune, shot, qmp):
+def qemu_cmd(m, folder, state, smp, tune, shot, qmp, vnc=None):
     """Monta a linha do QEMU. Devolve (comandos_previos, comando)."""
     pre = []
     p = lambda f: os.path.join(folder, f)
@@ -196,8 +196,12 @@ def qemu_cmd(m, folder, state, smp, tune, shot, qmp):
           "-drive", drive, "-device", "virtio-blk-device,drive=hd0"]
     for d in m["devices"]:
         c += ["-device", d]
-    if shot:
-        c += ["-display", "none", "-serial", "mon:stdio", "-qmp", "unix:%s,server,nowait" % qmp]
+    if shot or vnc:
+        c += ["-display", "none", "-serial", "mon:stdio"]
+        if shot:
+            c += ["-qmp", "unix:%s,server,nowait" % qmp]
+        if vnc:
+            c += ["-vnc", "unix:%s" % vnc]  # tela, teclado e toque para o tools/osbview (so o dono acessa a pasta)
     else:
         c += ["-nographic"]
     c += ["-append", m["cmdline"]]
@@ -222,7 +226,13 @@ def cmd_run(a):
                 o.write(key + "\n")
     smp = a.smp or 1  # medido no celular: 4 CPUs triplicam o tempo de boot em TCG (docs/emulador.md)
     qmp = os.path.join(os.environ.get("TMPDIR", "/tmp"), "qemu-qmp.sock")
-    pre, cmd = qemu_cmd(m, folder, state, smp, not a.no_tune, a.shot, qmp)
+    vnc = None
+    if a.vnc:
+        vdir = os.path.join(os.environ.get("TMPDIR", "/tmp"), "osb-%d" % os.getuid())
+        os.makedirs(vdir, mode=0o700, exist_ok=True)
+        os.chmod(vdir, 0o700)
+        vnc = os.path.join(vdir, "vnc.sock")
+    pre, cmd = qemu_cmd(m, folder, state, smp, not a.no_tune, a.shot, qmp, vnc)
     if state and os.path.exists(os.path.join(state, "disk.qcow2")):
         pre = []
     if a.dry_run:
@@ -233,6 +243,10 @@ def cmd_run(a):
         subprocess.run(c, check=True)
     if a.shot and os.path.exists(qmp):
         os.unlink(qmp)
+    if vnc and os.path.exists(vnc):
+        os.unlink(vnc)
+    if vnc:
+        print("osb: tela em %s (rode tools/osbview/build/osbview nesse caminho)" % vnc, file=sys.stderr)
     os.execvp(cmd[0], cmd)
 
 
@@ -248,6 +262,7 @@ def main(argv):
     r.add_argument("--smp", type=int)
     r.add_argument("--no-tune", action="store_true")
     r.add_argument("--shot", action="store_true")
+    r.add_argument("--vnc", action="store_true", help="tela, teclado e toque por socket VNC (tools/osbview)")
     r.add_argument("--dry-run", action="store_true")
     r.add_argument("--cache")
     a = ap.parse_args(argv)

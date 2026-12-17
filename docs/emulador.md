@@ -82,11 +82,15 @@ simulada.
 
 ## O que falta resolver
 
-- **Tirar a tela do QEMU para o Android [?].** O `screendump` do QEMU é lento demais para vídeo. Opções a
-  testar sem root: display por VNC em socket local, display D-Bus, ou um fork como o do Chestnut. É o
-  ponto mais incerto.
-- **Entrada.** Toque e tecla entram por QMP (`input-send-event`), como o `tools/qemu-input.py` faz. A
-  tecla foi provada no QEMU (`sendkey`); o toque e o formato QMP real ainda não [?].
+- **Tela e entrada pelo VNC do QEMU [P].** `osb.py run --vnc` liga `-vnc unix:CAMINHO` (a pasta do socket é
+  só do dono) e `tools/osbview` é um cliente RFB minimo que mostra a tela numa janela X11 (Termux:X11) e manda
+  o ponteiro e as teclas de volta: um canal só, sem root e sem QMP. Só fala RFB 3.7 ou 3.8 sem senha, pixel
+  de 32 bits e codificação Raw (mais o aviso de mudança de tamanho). O cliente foi testado aqui contra um
+  servidor falso e no Xvfb; **contra um QEMU de verdade ainda não** [?], e a sintaxe `-vnc unix:` do QEMU 11.1 e
+  o desempenho de Raw (4 MB por tela cheia, só as áreas que mudam) também [?]. A APK precisará do mesmo
+  cliente em outra linguagem; o protocolo é o contrato.
+- **Entrada.** Pelo VNC (acima). O QMP (`tools/qemu-input.py`) fica como plano B; a tecla foi provada no
+  QEMU (`sendkey`), o toque ainda não [?].
 - **QEMU dentro da APK [F, Linxr]:** o binário vai em `jniLibs/arm64-v8a/` com nome `lib*.so`, porque o
   Android 10+ só executa o que está na pasta de bibliotecas nativas do app; é preciso `useLegacyPackaging`,
   um QEMU feito para a libc do Android (bionic) e consertar o caminho de busca das cerca de 50 bibliotecas dele.
@@ -101,7 +105,7 @@ simulada.
 |---|---|---|
 | M0 | Toque no QEMU (`tools/qemu-input.py`) | `ddsdemo: toque desce` no console |
 | M1 | Pacote `.osb` e `osb.py run` com os ajustes (feito) | `python3 tools/test_osb.py`; boot no Termux, tempo antes e depois |
-| M2 | Transporte da tela do QEMU até uma janela (Termux:X11 primeiro) | tela ao vivo |
-| M3 | Entrada por QMP na janela | toque chega ao `ddsdemo` |
+| M2 | `osbview`: tela do QEMU numa janela X11 por VNC (escrito, testado com servidor falso) | tela ao vivo no Termux:X11 |
+| M3 | Toque e tecla pela janela | `ddsdemo: toque desce` no console |
 | M4 | A APK: QEMU como `libqemu.so`, tela, toque, vários aparelhos | rodando no aparelho |
 | M5 | Medições (boot, quadros por segundo) e testes de interface | tabela em `docs/numeros.md` |
