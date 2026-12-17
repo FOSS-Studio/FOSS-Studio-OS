@@ -80,6 +80,46 @@ prova isolamento entre apps.
 | M5 | A APK: SurfaceView, binários como `lib*.so`, toque | rodando no aparelho |
 | M6 | Medição: chamadas de sistema, falhas de página, quadros por segundo, contra o QEMU | tabela em `docs/numeros.md` |
 
+## O app [P, 17/12]
+
+Referência: o LightTouch/Chestnut (app de Android e de Mac que roda iPhones antigos). O que as páginas
+dizem [F]: assistente na primeira abertura; toque direto na tela; botões de Home, Energia, Volume e Parar;
+rede desligada por padrão; painel de desempenho do motor (não da CPU do guest); armazenamento por aparelho
+com a base nunca alterada; um processo "worker" por aparelho que escreve os quadros em memória
+compartilhada; no Mac, barra de ferramentas (Home, girar, zoom, captura, gravação), selos "Sleeping" e
+"Powered Off", logs e diagnóstico exportável. Não vi capturas de tela, então o layout exato é [?].
+
+Decisões para o nosso app:
+
+1. A tela do aparelho ocupa a janela; toque direto, sem moldura. Controles pequenos: Home, Energia,
+   Volume, Girar, Parar.
+2. Assistente na primeira abertura: perfil do aparelho (tamanho, densidade, taxa) e preparar a imagem.
+3. Vários aparelhos criados, cada um com perfil e pasta próprios. A imagem base é só de leitura e
+   compartilhada; o que o aparelho muda fica numa camada dele ("restaurar" apaga só ela). No UML a
+   cópia-na-escrita dos discos `ubd` existe [F]; no QEMU [?].
+4. Um aparelho em primeiro plano rodando; os outros pausados ou desligados. Dois rodando juntos fica como
+   opção avançada, com aviso de consumo. O UML é uniprocessador [F] e o TCG gasta CPU a cada desenho.
+5. Sockets e buffers com o nome do aparelho no caminho desde o M1 (um processo por aparelho).
+6. Estados visíveis (ligado, dormindo, desligado), painel de quadros por segundo e carga, log do console
+   com exportar, captura e gravação de tela. Rede desligada por padrão.
+7. Fora do app: loja de apps (o `appsd` instala) e bateria simulada.
+
+## Melhorias de desempenho a medir [P]
+
+- QEMU com `-smp` maior: o TCG multi-thread liga sozinho quando o modelo de memória do host acomoda o do
+  guest [F]; se aarch64 sobre aarch64 qualifica não está na página [?]. Hoje os scripts não passam `-smp`.
+- Resolução menor, ampliada pelo Android (um quarto dos pixels em metade da largura e da altura).
+- Pausar o aparelho quando o app vai para segundo plano.
+- NEON no compositor (nativo no N1 e no N2).
+- Snapshot do QEMU para abrir já no shell [?].
+- Quadros em `AHardwareBuffer` (escrita da CPU com `AHardwareBuffer_lock` e passagem por socket Unix, API 26
+  [F]); falta confirmar que o outro processo escreve nele e que o SurfaceView o mostra sem cópia [?]. Plano
+  B: `memfd` e uma cópia por quadro.
+- O protocolo vhost-user-gpu tem `UPDATE` com retângulo (x, y, w, h) [F], mesma ideia das nossas áreas
+  sujas, mas leva quadros do backend ao QEMU, o sentido inverso: serve de modelo, não de peça pronta [?].
+- Testes de interface por script: toques injetados e capturas comparadas com imagens de referência (o
+  `tools/qemu-input.py` é o começo).
+
 ## Segurança
 
 O repositório é público: o emulador não leva chave de assinatura, PIN nem imagem de build. A APK só
