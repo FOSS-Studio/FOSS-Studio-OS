@@ -196,6 +196,22 @@ class T(unittest.TestCase):
                 f.write(bad)
             self.assertEqual(self.cli("run", self.osb_path(), "--cache", self.cache, "--device", "tab", "--dry-run").returncode, 1, bad)
 
+    def test_missing_qemu_programs_are_reported(self):
+        empty = os.path.join(self.d, "vazio")
+        os.makedirs(empty)
+        env = {**self.dev_env(), "PATH": empty}
+        self.cli("device", "new", "tab")
+        cmd = [sys.executable, osb.__file__, "run", self.osb_file, "--cache", self.cache]
+        cp = subprocess.run(cmd + ["--device", "tab"], env=env, capture_output=True, text=True)
+        self.assertEqual(cp.returncode, 1)
+        self.assertIn("qemu-img", cp.stderr)
+        self.assertIn("qemu-utils", cp.stderr)
+        self.assertNotIn("Traceback", cp.stderr)
+        cp = subprocess.run(cmd, env=env, capture_output=True, text=True)  # disco descartavel: so o qemu-system
+        self.assertEqual(cp.returncode, 1)
+        self.assertIn("qemu-system-aarch64", cp.stderr)
+        self.assertNotIn("Traceback", cp.stderr)
+
     def test_lock_is_exclusive_and_inheritable(self):
         lk = os.path.join(self.d, "lk")
         os.makedirs(lk)

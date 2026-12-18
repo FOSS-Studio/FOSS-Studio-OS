@@ -356,6 +356,10 @@ def cmd_run(a):
         for c in pre + [cmd]:
             print(" ".join(shlex.quote(x) for x in c))
         return 0
+    for c in pre + [cmd]:
+        if shutil.which(c[0]) is None:
+            hint = {"qemu-img": "pkg install qemu-utils", "qemu-system-aarch64": "pkg install qemu-system-aarch64-headless"}.get(c[0])
+            raise OsbError("falta o programa %s%s" % (c[0], " (no Termux: %s)" % hint if hint else ""))
     if state:
         lock_dir(state)
     for c in pre:
