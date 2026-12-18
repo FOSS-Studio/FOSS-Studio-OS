@@ -12,15 +12,33 @@ void put32(uint8_t* p, uint32_t v) {
     for (int i = 0; i < 4; i++) p[i] = uint8_t(v >> (8 * i));
 }
 
+// O campo do nome: texto terminado em zero, sem caractere de controle, e o resto do campo zero (so
+// um jeito de escrever cada nome). Vazio so com uid 0 (fim); com uid, o nome tem de existir.
+bool name_ok(const char* f, uint32_t uid) {
+    size_t len = 0;
+    while (len < kBgNameField && f[len] != 0) {
+        const uint8_t c = uint8_t(f[len]);
+        if (c < 0x20 || c == 0x7f) return false;
+        len++;
+    }
+    if (len == kBgNameField) return false;  // sem o zero final
+    for (size_t i = len; i < kBgNameField; i++)
+        if (f[i] != 0) return false;
+    if (len > 128) return false;
+    return (uid == 0) == (len == 0);
+}
+bool app_uid_ok(uint32_t uid) { return uid >= 10000 && uid <= 19999; }
+
 }  // namespace
 
 size_t bg_msg_size(uint32_t type, BgDir dir) {
     if (dir == BgDir::ToServer) {
         if (type == kBgBegin || type == kBgEnd) return kBgHeader + 4;  // tipo
-        if (type == kBgOpen) return kBgHeader + 4;                     // uid
+        if (type == kBgOpen || type == kBgList) return kBgHeader + 4;  // uid
     } else {
         if (type == kBgResult) return kBgHeader + 8;      // tipo, codigo
         if (type == kBgOpenResult) return kBgHeader + 8;  // uid, codigo
+        if (type == kBgListResult) return kBgHeader + 4 + kBgNameField;  // uid, nome
     }
     return 0;
 }
@@ -44,7 +62,14 @@ BgDecodeError bg_decode(const uint8_t* p, size_t n, uint32_t nfds, BgDir dir, Bg
         m.kind = a;
         break;
     case kBgOpen:
+    case kBgList:  // LIST aceita qualquer `depois de`: o appsd so devolve o proximo
         m.uid = a;
+        break;
+    case kBgListResult:
+        m.uid = a;
+        if (a != 0 && !app_uid_ok(a)) return BgDecodeError::BadField;
+        if (!name_ok(reinterpret_cast<const char*>(p + kBgHeader + 4), a)) return BgDecodeError::BadField;
+        memcpy(m.name, p + kBgHeader + 4, kBgNameField);
         break;
     case kBgResult:
         m.kind = a;
@@ -70,6 +95,7 @@ bool bg_encode(const BgMsg& m, BgDir dir, uint8_t* out, size_t cap, size_t* n) {
     if (total == 0 || cap < total) return false;
     uint32_t first = 0;
     bool has_code = false;
+    if (m.type != kBgListResult && m.name[0] != 0) return false;  // so o LIST_RESULT tem nome
     switch (m.type) {
     case kBgBegin:
     case kBgEnd:
@@ -77,7 +103,14 @@ bool bg_encode(const BgMsg& m, BgDir dir, uint8_t* out, size_t cap, size_t* n) {
         first = m.kind;
         break;
     case kBgOpen:
+    case kBgList:
         if (m.kind != 0 || m.code != 0) return false;
+        first = m.uid;
+        break;
+    case kBgListResult:
+        if (m.kind != 0 || m.code != 0) return false;
+        if (m.uid != 0 && !app_uid_ok(m.uid)) return false;
+        if (!name_ok(m.name, m.uid)) return false;
         first = m.uid;
         break;
     case kBgResult:
@@ -97,6 +130,7 @@ bool bg_encode(const BgMsg& m, BgDir dir, uint8_t* out, size_t cap, size_t* n) {
     put32(out + 4, uint32_t(total));
     put32(out + kBgHeader, first);
     if (has_code) put32(out + kBgHeader + 4, m.code);
+    if (m.type == kBgListResult) memcpy(out + kBgHeader + 4, m.name, kBgNameField);
     *n = total;
     return true;
 }

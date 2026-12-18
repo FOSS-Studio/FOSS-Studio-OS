@@ -116,3 +116,64 @@ LaunchForUid launch_for_uid(const char* root, const char* cgroup_base, uint32_t 
     }
     return LaunchForUid::Ok;
 }
+
+namespace {
+// Um passo: o menor uid > after entre os instalados, e o id dele. *dup: o uid achado esta em dois
+// registros. false = nenhum, ou erro de leitura.
+bool min_after(const char* root, uint32_t after, uint32_t* uid, char* id, bool* dup, size_t max_entries) {
+    char dir[kLaunchPathMax];
+    const int w = snprintf(dir, sizeof dir, "%s/data/system/packages", strcmp(root, "/") == 0 ? "" : root);
+    if (w < 0 || size_t(w) >= sizeof dir) return false;
+    DIR* d = opendir(dir);
+    if (!d) return false;
+    bool have = false;
+    size_t entries = 0;
+    bool ok = true;
+    *dup = false;
+    while (struct dirent* de = readdir(d)) {
+        const char* name = de->d_name;
+        if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0) continue;
+        if (++entries > max_entries) {
+            ok = false;
+            break;
+        }
+        if (!reg_valid_id(name)) continue;
+        AppRecord rec;
+        if (reg_read_app(root, name, &rec) != RegError::Ok) continue;
+        if (rec.state != AppState::Installed || !in_app_range(rec.uid) || rec.uid <= after) continue;
+        if (have && rec.uid == *uid) {
+            *dup = true;
+        } else if (!have || rec.uid < *uid) {
+            have = true;
+            *uid = rec.uid;
+            *dup = false;
+            memcpy(id, name, strlen(name) + 1);
+        }
+    }
+    closedir(d);
+    return ok && have;
+}
+}  // namespace
+
+bool lookup_next_app(const char* root, uint32_t after, uint32_t* uid, char* name, size_t cap, size_t max_entries) {
+    if (cap > 0) name[0] = 0;
+    *uid = 0;
+    if (!root || !launch_valid_base(root) || cap < kMaxName + 1) return false;
+    for (;;) {  // cada volta avanca `after`, entao termina
+        char id[kLaunchIdMax + 1];
+        uint32_t u = 0;
+        bool dup = false;
+        if (!min_after(root, after, &u, id, &dup, max_entries)) return false;
+        after = u;
+        if (dup) continue;
+        uint8_t buf[kRegManifestMax + 1];
+        size_t n = 0;
+        if (reg_read_manifest(root, id, buf, sizeof buf, &n) != RegError::Ok) continue;
+        Manifest m;
+        ParseError pe;
+        if (!parse_manifest(buf, n, &m, &pe) || strcmp(m.id, id) != 0) continue;
+        memcpy(name, m.name, strlen(m.name) + 1);
+        *uid = u;
+        return true;
+    }
+}

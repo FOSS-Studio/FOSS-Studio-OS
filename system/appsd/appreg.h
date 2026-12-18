@@ -15,3 +15,7 @@ bool registry_app_lookup(const char* root, uint32_t uid, AppMeta* out);
 // removido, sem a acao) = ninguem e launcher e so uid de sistema abre apps. Quem escreve o arquivo e
 // o sistema (instalador/configuracoes); um app nao tem acesso a data/system.
 bool registry_is_home(const char* root, uint32_t uid);
+
+// O proximo app instalado depois de `after` (0 = do comeco), em ordem de uid, com o nome do
+// manifesto (name com cap >= 132). false = acabou. Ver lookup_next_app.
+bool registry_next_app(const char* root, uint32_t after, uint32_t* uid, char* name, size_t cap);

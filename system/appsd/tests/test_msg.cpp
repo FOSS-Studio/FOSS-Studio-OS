@@ -109,10 +109,102 @@ int main() {
         check("acima-do-maximo", bg_decode(big, kBgMaxSize + 8, 0, BgDir::ToServer, &out) == BgDecodeError::BadLength);
     }
 
+    // LIST e LIST_RESULT
+    {
+        BgMsg l;
+        memset(&l, 0, sizeof l);
+        l.type = kBgList;
+        l.uid = 10000;
+        const uint8_t want[] = {4, 0, 0, 0, 12, 0, 0, 0, 0x10, 0x27, 0, 0};
+        check("fio-list-depois-de-10000", bg_encode(l, BgDir::ToServer, buf, sizeof buf, &n) && n == sizeof want && memcmp(buf, want, n) == 0);
+        check("list-ida-e-volta", bg_decode(buf, n, 0, BgDir::ToServer, &out) == BgDecodeError::Ok && same(out, l));
+        l.uid = 0;
+        check("list-do-comeco", bg_encode(l, BgDir::ToServer, buf, sizeof buf, &n) && bg_decode(buf, n, 0, BgDir::ToServer, &out) == BgDecodeError::Ok && out.uid == 0);
+        l.uid = 0xFFFFFFFFu;
+        check("list-aceita-qualquer-uid", bg_encode(l, BgDir::ToServer, buf, sizeof buf, &n) && bg_decode(buf, n, 0, BgDir::ToServer, &out) == BgDecodeError::Ok && out.uid == 0xFFFFFFFFu);
+        check("list-com-fd-recusado", bg_decode(buf, n, 1, BgDir::ToServer, &out) == BgDecodeError::BadFds);
+        l.uid = 5;
+        l.name[0] = 'x';
+        check("list-com-nome-nao-codifica", !bg_encode(l, BgDir::ToServer, buf, sizeof buf, &n));
+
+        BgMsg r;
+        memset(&r, 0, sizeof r);
+        r.type = kBgListResult;
+        r.uid = 10001;
+        strcpy(r.name, "Calc");
+        check("list-result-ida-e-volta", bg_encode(r, BgDir::ToClient, buf, sizeof buf, &n) && n == kBgHeader + 4 + kBgNameField &&
+                                             bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::Ok && same(out, r) && memcmp(out.name, r.name, sizeof r.name) == 0);
+        check("fio-list-result", buf[0] == 103 && buf[4] == n && buf[8] == 0x11 && buf[9] == 0x27 && memcmp(buf + 12, "Calc\0", 5) == 0 && buf[12 + 5] == 0);
+        // fim da lista
+        BgMsg e2;
+        memset(&e2, 0, sizeof e2);
+        e2.type = kBgListResult;
+        check("list-result-fim", bg_encode(e2, BgDir::ToClient, buf, sizeof buf, &n) && bg_decode(buf, n, 0, BgDir::ToClient, &out) == BgDecodeError::Ok && out.uid == 0 && out.name[0] == 0);
+        // nome com 128 bytes cabe; 129 nao
+        BgMsg g = r;
+        memset(g.name, 'a', 128);
+        check("list-result-nome-de-128", bg_encode(g, BgDir::ToClient, buf, sizeof buf, &n));
+        g.name[128] = 'a';
+        check("list-result-nome-de-129-recusado", !bg_encode(g, BgDir::ToClient, buf, sizeof buf, &n));
+        // o que o codificador recusa
+        BgMsg b = r;
+        b.uid = 9999;
+        check("list-result-uid-baixo-recusado", !bg_encode(b, BgDir::ToClient, buf, sizeof buf, &n));
+        b.uid = 20000;
+        check("list-result-uid-alto-recusado", !bg_encode(b, BgDir::ToClient, buf, sizeof buf, &n));
+        b = r; b.name[0] = 0;
+        check("list-result-com-uid-sem-nome-recusado", !bg_encode(b, BgDir::ToClient, buf, sizeof buf, &n));
+        b = e2; strcpy(b.name, "x");
+        check("list-result-fim-com-nome-recusado", !bg_encode(b, BgDir::ToClient, buf, sizeof buf, &n));
+        b = r; b.name[2] = 0x07;
+        check("list-result-controle-no-nome-recusado", !bg_encode(b, BgDir::ToClient, buf, sizeof buf, &n));
+        b = r; b.name[2] = 0x7f;
+        check("list-result-del-no-nome-recusado", !bg_encode(b, BgDir::ToClient, buf, sizeof buf, &n));
+        b = r; b.kind = 1;
+        check("list-result-com-kind-recusado", !bg_encode(b, BgDir::ToClient, buf, sizeof buf, &n));
+        b = r; b.code = 1;
+        check("list-result-com-codigo-recusado", !bg_encode(b, BgDir::ToClient, buf, sizeof buf, &n));
+        // o que o decodificador recusa (bytes de fora, direto no fio)
+        bg_encode(r, BgDir::ToClient, buf, sizeof buf, &n);
+        uint8_t w[kBgMaxSize];
+        memcpy(w, buf, n);
+        w[12 + 10] = 'z';  // sujeira depois do zero final do nome
+        check("list-result-sujeira-depois-do-zero", bg_decode(w, n, 0, BgDir::ToClient, &out) == BgDecodeError::BadField);
+        memcpy(w, buf, n);
+        memset(w + 12, 'a', kBgNameField);  // sem zero final
+        check("list-result-sem-zero-final", bg_decode(w, n, 0, BgDir::ToClient, &out) == BgDecodeError::BadField);
+        memcpy(w, buf, n);
+        memset(w + 12, 'a', 129); memset(w + 12 + 129, 0, kBgNameField - 129);
+        check("list-result-129-bytes-recusado", bg_decode(w, n, 0, BgDir::ToClient, &out) == BgDecodeError::BadField);
+        memcpy(w, buf, n);
+        put32(w + 8, 9999);
+        check("list-result-uid-baixo-no-fio", bg_decode(w, n, 0, BgDir::ToClient, &out) == BgDecodeError::BadField);
+        memcpy(w, buf, n);
+        put32(w + 8, 0);
+        check("list-result-uid-0-com-nome-no-fio", bg_decode(w, n, 0, BgDir::ToClient, &out) == BgDecodeError::BadField);
+        memcpy(w, buf, n);
+        w[13] = 0x01;
+        check("list-result-controle-no-fio", bg_decode(w, n, 0, BgDir::ToClient, &out) == BgDecodeError::BadField);
+        memcpy(w, buf, n);
+        check("list-result-fd-recusado", bg_decode(w, n, 1, BgDir::ToClient, &out) == BgDecodeError::BadFds);
+        check("list-result-curto", bg_decode(w, n - 4, 0, BgDir::ToClient, &out) == BgDecodeError::BadLength);
+        // direcao
+        check("list-result-nao-vale-do-app-para-o-appsd", bg_decode(buf, n, 0, BgDir::ToServer, &out) == BgDecodeError::UnknownType);
+        uint8_t lb[12] = {4, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0};
+        check("list-nao-vale-do-appsd-para-o-app", bg_decode(lb, 12, 0, BgDir::ToClient, &out) == BgDecodeError::UnknownType);
+        // o resultado de campos nao mexe nos outros tipos: name nao vai a begin/open
+        BgMsg o2 = mkv(kBgOpen, 10000, 0);
+        o2.name[0] = 'x';
+        check("open-com-nome-nao-codifica", !bg_encode(o2, BgDir::ToServer, buf, sizeof buf, &n));
+        BgMsg r2 = mk(kBgResult, 0, 0);
+        r2.name[0] = 'x';
+        check("bg-result-com-nome-nao-codifica", !bg_encode(r2, BgDir::ToClient, buf, sizeof buf, &n));
+    }
+
     // tipos e direcao
     {
         bool all = true;
-        for (uint32_t t : {0u, 4u, 100u, 103u, 1000u, 0xFFFFFFFFu}) {
+        for (uint32_t t : {0u, 5u, 100u, 104u, 1000u, 0xFFFFFFFFu}) {
             uint8_t b[12];
             memset(b, 0, sizeof b);
             put32(b, t);

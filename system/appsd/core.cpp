@@ -67,6 +67,14 @@ void AppsCore::client_message(ConnId c, uint32_t peer_uid, const BgMsg& m) {
         handle_open(c, peer_uid, m);
         return;
     }
+    if (m.type == kBgList) {
+        if (!is_system && !app_uid(peer_uid)) {
+            env_.drop_client(c);
+            return;
+        }
+        handle_list(c, peer_uid, m);
+        return;
+    }
     if (m.type == kBgBegin || m.type == kBgEnd) {
         if (!app_uid(peer_uid)) {  // so app tem trabalho em segundo plano
             env_.drop_client(c);
@@ -76,6 +84,26 @@ void AppsCore::client_message(ConnId c, uint32_t peer_uid, const BgMsg& m) {
         return;
     }
     env_.drop_client(c);
+}
+
+// LIST: so o launcher e uid de sistema sabem quais apps existem (como no OPEN). Quem nao pode
+// perde a conexao: nao ha o que responder sem revelar nada, e um app comum nunca manda LIST.
+void AppsCore::handle_list(ConnId c, uint32_t peer_uid, const BgMsg& m) {
+    if (peer_uid >= kOpenSystemUidLimit && !env_.is_home(peer_uid)) {
+        env_.drop_client(c);
+        return;
+    }
+    BgMsg r;
+    memset(&r, 0, sizeof r);
+    r.type = kBgListResult;
+    uint32_t uid = 0;
+    char name[kBgNameField];
+    memset(name, 0, sizeof name);
+    if (env_.app_next(m.uid, &uid, name, sizeof name) && app_uid(uid) && uid > m.uid) {
+        r.uid = uid;
+        memcpy(r.name, name, sizeof r.name);
+    }
+    env_.send_client(c, r);
 }
 
 void AppsCore::handle_open(ConnId c, uint32_t peer_uid, const BgMsg& m) {

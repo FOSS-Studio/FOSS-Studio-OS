@@ -81,6 +81,15 @@ int main() {
     }
     check("uid-de-sistema-ou-fora-da-faixa-nunca", !registry_is_home(r, 0) && !registry_is_home(r, 1000) && !registry_is_home(r, 9999) && !registry_is_home(r, 20000));
     check("raiz-ruim-nunca", !registry_is_home("relativo", 10010) && !registry_is_home(nullptr, 10010));
+    {  // a lista de apps (registry_next_app) passa pelo mesmo registro
+        uint32_t u = 0;
+        char n[kBgNameField];
+        check("lista-do-comeco", registry_next_app(r, 0, &u, n, sizeof n) && u == 10000 && strcmp(n, "Teste") == 0);
+        check("lista-o-launcher-tem-o-nome-dele", registry_next_app(r, 10009, &u, n, sizeof n) && u == 10010 && strcmp(n, "Launcher") == 0);
+        check("lista-pula-removido-e-quebrado", registry_next_app(r, 10004, &u, n, sizeof n) && u == 10010);
+        check("lista-acaba", !registry_next_app(r, 10012, &u, n, sizeof n) && u == 0);
+        check("lista-raiz-ruim", !registry_next_app("relativo", 0, &u, n, sizeof n));
+    }
     fx_rm_rf(r);
     check("sem-raiz", none(r, 10000));
     check("sem-raiz-nem-launcher", !registry_is_home(r, 10010));

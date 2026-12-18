@@ -4,6 +4,7 @@
 // que quem escreve e quem le concordam no formato.
 #include "lookup.h"
 
+#include "manifest.h"  // sdk/app/lib
 #include "registry.h"  // sdk/app/lib
 
 #include <dirent.h>
@@ -233,6 +234,64 @@ static void test_junk() {
     rm_rf(r);
 }
 
+static bool next_is(const char* root, uint32_t after, uint32_t want_uid, const char* want_name) {
+    uint32_t u = 77;
+    char n[kMaxName + 1];
+    memset(n, 'x', sizeof n);
+    const bool ok = lookup_next_app(root, after, &u, n, sizeof n);
+    if (want_uid == 0) return !ok && u == 0 && n[0] == 0;
+    return ok && u == want_uid && strcmp(n, want_name) == 0;
+}
+
+static void test_next() {
+    char r[256];
+    if (!new_root(r, sizeof r)) { check("next-raiz-temporaria", false); return; }
+    // gravados fora de ordem de uid e de nome: a ordem do resultado e a do uid
+    check("next-monta", add_app(r, "br.exemplo.zeta", 10005, AppState::Installed, kManOk) &&
+                            add_app(r, "br.exemplo.alfa", 10009, AppState::Installed, kManOk) &&
+                            add_app(r, "br.exemplo.meio", 10001, AppState::Installed, kManOk));
+    check("next-do-comeco", next_is(r, 0, 10001, "Calculator"));
+    check("next-depois-do-primeiro", next_is(r, 10001, 10005, "Calculator"));
+    check("next-pula-uid-sem-app", next_is(r, 10005, 10009, "Calculator"));
+    check("next-depois-do-ultimo-acaba", next_is(r, 10009, 0, ""));
+    check("next-after-no-meio-de-um-buraco", next_is(r, 10002, 10005, "Calculator"));
+    check("next-after-enorme-acaba", next_is(r, 0xFFFFFFFFu, 0, ""));
+    check("next-removido-nao-aparece", add_app(r, "br.exemplo.velho", 10002, AppState::Removed, kManOk) && next_is(r, 10001, 10005, "Calculator"));
+    check("next-sem-manifesto-pula", add_app(r, "br.exemplo.sem", 10003, AppState::Installed, kManMissing) && next_is(r, 10001, 10005, "Calculator"));
+    check("next-manifesto-torto-pula", add_app(r, "br.exemplo.torto", 10004, AppState::Installed, kManGarbage) && next_is(r, 10001, 10005, "Calculator"));
+    check("next-manifesto-de-outro-id-pula", add_app(r, "br.exemplo.outro", 10006, AppState::Installed, kManOtherId) && next_is(r, 10005, 10009, "Calculator"));
+    // dois registros instalados com o mesmo uid: nenhum dos dois aparece (abrir tambem falharia)
+    check("next-uid-repetido-pula", add_app(r, "br.exemplo.gemeo1", 10007, AppState::Installed, kManOk) &&
+                                        add_app(r, "br.exemplo.gemeo2", 10007, AppState::Installed, kManOk) && next_is(r, 10005, 10009, "Calculator"));
+    check("next-lixo-na-pasta-ignorado", (put_str(r, "data/system/packages/.tmp-1", "lixo"), next_is(r, 10005, 10009, "Calculator")));
+    uint32_t u;
+    char small[kMaxName];
+    check("next-buffer-pequeno-recusado", !lookup_next_app(r, 0, &u, small, sizeof small) && u == 0);
+    char n[kMaxName + 1];
+    check("next-raiz-ruim", !lookup_next_app("rel", 0, &u, n, sizeof n) && !lookup_next_app(nullptr, 0, &u, n, sizeof n) && !lookup_next_app("", 0, &u, n, sizeof n));
+    check("next-limite-de-entradas", !lookup_next_app(r, 0, &u, n, sizeof n, 3));
+    const int fds = nfd();
+    for (int i = 0; i < 50; i++) (void)lookup_next_app(r, 0, &u, n, sizeof n);
+    check("next-nao-vaza-descritor", nfd() == fds);
+    // nome com acento e o maior nome (128 bytes) cabem
+    {
+        char big[900], name[kMaxName + 1];
+        for (int i = 0; i < 32; i++) memcpy(name + 4 * i, "\xF0\x9F\x98\x80", 4);  // 32 caracteres de 4 bytes
+        name[128] = 0;
+        AppRecord rec;
+        memset(&rec, 0, sizeof rec);
+        rec.uid = 10100; rec.version[0] = 1; memcpy(rec.key_hex, kKey, 65); rec.state = AppState::Installed;
+        reg_write_app(r, "br.exemplo.grande", rec);
+        snprintf(big, sizeof big,
+                 "format = 1\nid = \"br.exemplo.grande\"\nname = \"%s\"\nversion = \"1.0.0\"\narchitecture = \"aarch64\"\n"
+                 "type = \"app\"\napi_min = 1\napi_target = 1\ncategory = \"tools\"\nexecutable = \"bin/g\"\nlicense = \"MIT\"\n", name);
+        reg_write_manifest(r, "br.exemplo.grande", (const uint8_t*)big, strlen(big));
+        check("next-nome-no-limite", next_is(r, 10009, 10100, name));
+    }
+    rm_rf(r);
+    check("next-sem-raiz", next_is(r, 0, 0, ""));
+}
+
 static void test_root() {
     AppInfo a;
     LaunchPlan p;
@@ -344,6 +403,7 @@ int main() {
     test_manifest_faults();
     test_junk();
     test_root();
+    test_next();
     test_many();
     test_model();
     printf("%s\n", failures ? "FALHOU" : "tudo certo");

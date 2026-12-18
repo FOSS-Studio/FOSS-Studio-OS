@@ -548,6 +548,8 @@ O app que não declarou tipo nunca entra na classe 2.
 | `BG_RESULT` (101) | `appsd` → app | tipo, código |
 | `OPEN` (3) | launcher ou sistema → `appsd` | uid do app de destino |
 | `OPEN_RESULT` (102) | `appsd` → quem pediu | uid, código |
+| `LIST` (4) | launcher ou sistema → `appsd` | uid "depois de" (0 = do começo) |
+| `LIST_RESULT` (103) | `appsd` → quem pediu | uid do app (0 = fim) e nome (132 bytes) |
 
 - Códigos de `BG_RESULT`: 0 aceito; 1 tipo não declarado no manifesto; 2 sem
   direito de iniciar (app em cache e sem trabalho ativo); 3 tipo desconhecido.
@@ -616,6 +618,27 @@ O app que não declarou tipo nunca entra na classe 2.
   pior caso, 8 janelas do app antigo mais 8 do novo, dá exatamente 16 e o teste
   confere; como o plano recusa a nona janela de um uid, nunca passa disso. Os
   números do plano (16, 8 e 384 janelas) são conferidos contra os do DDS no teste.
+
+## Lista de apps para o launcher [P, 18/12] (`LIST`)
+
+- **Por que existe:** o launcher é um app e a lista curta do Landlock não deixa ele ler `data/system`
+  (onde ficam os registros e os manifestos). Quem lê é o `appsd`, que já lê o registro a cada `OPEN`.
+- **Uma pergunta, uma resposta.** `LIST(depois_de)` devolve o próximo app instalado com uid maior que
+  `depois_de`, em ordem de uid; `LIST_RESULT` traz uid e nome, ou uid 0 e nome vazio quando acabou. O
+  `appsd` não tem fila de saída, então não manda a lista inteira de uma vez; o launcher repete até
+  receber o fim (começa com 0, e passa o uid que acabou de receber).
+- **Quem pode:** o launcher (a mesma conferência do `OPEN`, feita a cada pedido) e uids de sistema.
+  Um app comum que mande `LIST` perde a conexão, sem resposta (não há o que responder sem mostrar quais
+  apps existem); um app comum nunca manda essa mensagem.
+- **O nome** é o `name` do manifesto (sem tradução por idioma ainda). Vai num campo de 132 bytes,
+  terminado em zero, sem caractere de controle e com o resto zerado: o limite do manifesto é 32 caracteres
+  de até 4 bytes (128). O decodificador recusa campo fora disso; o `kBgMaxSize` passou de 64 para 144.
+- **O que não aparece:** app removido, registro ou manifesto corrompido, manifesto com outro id, e uid
+  instalado em dois registros (abri-lo também falharia). `lookup_next_app` (`spawnd/lookup.*`) lê a
+  pasta dos registros a cada pedido; nada fica guardado.
+- O launcher se vê na lista e se esconde sozinho (ele sabe o próprio uid).
+- Testes [F]: `test_msg` (formato, fio, campo torto), `test_core`, `test_appreg`, `test_daemon` (pelo
+  socket de verdade) e `test_lookup`; gcc, clang, ASan/UBSan.
 
 ## Criação do processo do app [D, 03/12]
 

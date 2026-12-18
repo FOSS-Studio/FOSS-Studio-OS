@@ -48,3 +48,7 @@ bool registry_is_home(const char* root, uint32_t uid) {
     AppInfo info;
     return lookup_app(root, uid, &info) == LookupError::Ok && info.home;
 }
+
+bool registry_next_app(const char* root, uint32_t after, uint32_t* uid, char* name, size_t cap) {
+    return lookup_next_app(root, after, uid, name, cap);
+}

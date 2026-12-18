@@ -32,6 +32,9 @@ public:
     // Este uid de app e o launcher agora? Perguntado a cada OPEN de app (nao guardado): trocar o launcher
     // ou desinstala-lo vale no pedido seguinte.
     virtual bool is_home(uint32_t uid) = 0;
+    // O proximo app instalado depois de `after` (0 = do comeco), em ordem de uid; name tem kBgNameField
+    // bytes. false = acabou. Perguntado a cada LIST (nada guardado).
+    virtual bool app_next(uint32_t after, uint32_t* uid, char* name, size_t cap) = 0;
     virtual void send_client(ConnId c, const BgMsg& m) = 0;
     virtual void drop_client(ConnId c) = 0;
     // false se nao ha spawnd conectado: nada foi enviado.
@@ -85,6 +88,7 @@ private:
     void remove_at(int i);
     void reply_open(ConnId c, uint32_t uid, uint32_t code);
     void handle_open(ConnId c, uint32_t peer_uid, const BgMsg& m);
+    void handle_list(ConnId c, uint32_t peer_uid, const BgMsg& m);
     void handle_bg(ConnId c, uint32_t peer_uid, const BgMsg& m);
     void switch_to(uint32_t uid, bool fresh);
     void spawn_result(const SpMsg& m);

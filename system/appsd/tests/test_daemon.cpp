@@ -226,6 +226,29 @@ static void test_flow() {
     check("escolhido-sem-a-acao-home-nao-abre", open_code(quase, 10009) == kOpenDenied);
     close(quase);
     check("volta-o-launcher-certo", fx_write_home(g_root.c_str(), "10060\n", 0644) && open_code(lau, 10009) == kOpenNotInstalled);
+    {  // LIST de verdade pelo socket: percorre o registro um app por vez, em ordem de uid
+        uint32_t after = 0, last = 0;
+        bool order = true, seen_self = false, seen_first = false, named = true;
+        int count = 0;
+        for (; count < 64; count++) {
+            BgMsg r;
+            if (!send_bg(lau, bg(kBgList, 0, after)) || recv_bg(lau, &r, 1500) != 1 || r.type != kBgListResult) { named = false; break; }
+            if (r.uid == 0) break;
+            order = order && r.uid > last;
+            named = named && r.name[0] != 0;
+            seen_self = seen_self || r.uid == 10060;
+            seen_first = seen_first || r.uid == 10000;
+            last = after = r.uid;
+        }
+        check("list-percorre-ate-o-fim", named && count >= 2 && count < 64);
+        check("list-em-ordem-de-uid", order && seen_first && seen_self);
+    }
+    int comum = connect_app(10050);
+    {
+        BgMsg r;
+        check("list-de-app-comum-derruba-a-conexao", send_bg(comum, bg(kBgList, 0, 0)) && recv_bg(comum, &r, 1500) == -1);
+    }
+    close(comum);
     close(lau);
 
     // 2. o spawnd aparece depois: o appsd conecta sozinho

@@ -43,3 +43,10 @@ enum class LaunchForUid : uint8_t {
 // lookup_app + launch_plan. Zera *out se nao for Ok.
 LaunchForUid launch_for_uid(const char* root, const char* cgroup_base, uint32_t uid,
                             uint64_t mem_total, LaunchPlan* out);
+
+// O proximo app instalado com uid maior que `after` (0 = do comeco), em ordem de uid: *uid e o
+// nome do manifesto em name (cap >= 129; NUL no fim). false = nao ha mais (ou raiz fora das regras,
+// pasta ilegivel, entradas demais). Registro ou manifesto corrompido, e uid instalado em dois
+// registros, sao pulados: o app nao aparece (abri-lo tambem falharia). So le.
+bool lookup_next_app(const char* root, uint32_t after, uint32_t* uid, char* name, size_t cap,
+                     size_t max_entries = kLookupMaxEntries);

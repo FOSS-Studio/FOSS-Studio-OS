@@ -83,6 +83,7 @@ public:
     // CoreEnv
     bool app_lookup(uint32_t uid, AppMeta* out) override { return registry_app_lookup(cfg_.root, uid, out); }
     bool is_home(uint32_t uid) override { return registry_is_home(cfg_.root, uid); }
+    bool app_next(uint32_t after, uint32_t* uid, char* name, size_t cap) override { return registry_next_app(cfg_.root, after, uid, name, cap); }
     void send_client(ConnId c, const BgMsg& m) override { (void)server_.send(c, m); }
     void drop_client(ConnId c) override { server_.drop(c); }
     bool send_spawnd(const SpMsg& m) override {

@@ -30,6 +30,8 @@ struct Env : CoreEnv {
     bool spawnd_up = true;
     uint32_t home = 0;   // uid que e o launcher agora (0 = nenhum)
     int home_asks = 0;   // quantas vezes o core perguntou
+    int list_asks = 0;   // quantas vezes pediu o proximo app
+    uint32_t bad_next = 0;  // != 0: app_next responde com este uid (um registro mentiroso)
     Env() {
         memset(installed, 0, sizeof installed);
         memset(declared, 0, sizeof declared);
@@ -40,6 +42,17 @@ struct Env : CoreEnv {
         return true;
     }
     bool is_home(uint32_t uid) override { home_asks++; return home != 0 && uid == home; }
+    bool app_next(uint32_t after, uint32_t* uid, char* name, size_t cap) override {
+        list_asks++;
+        if (bad_next) { *uid = bad_next; snprintf(name, cap, "ruim"); return true; }
+        for (uint32_t u = after + 1; u < 20000; u++) {
+            if (!installed[u]) continue;
+            *uid = u;
+            snprintf(name, cap, "app%u", unsigned(u));
+            return true;
+        }
+        return false;
+    }
     void send_client(ConnId c, const BgMsg& m) override { Ev e{}; e.k = Ev::ToClient; e.c = c; e.b = m; ev.push_back(e); }
     void drop_client(ConnId c) override { Ev e{}; e.k = Ev::Drop; e.c = c; ev.push_back(e); }
     bool send_spawnd(const SpMsg& m) override {
@@ -85,6 +98,7 @@ struct Env : CoreEnv {
 };
 
 static BgMsg open_msg(uint32_t uid) { BgMsg m{}; m.type = kBgOpen; m.uid = uid; return m; }
+static BgMsg list_msg(uint32_t after) { BgMsg m{}; m.type = kBgList; m.uid = after; return m; }
 static BgMsg begin_msg(uint32_t kind) { BgMsg m{}; m.type = kBgBegin; m.kind = kind; return m; }
 static BgMsg end_msg(uint32_t kind) { BgMsg m{}; m.type = kBgEnd; m.kind = kind; return m; }
 static SpMsg spawn_ok(uint32_t uid, uint32_t code = kSpOk) { SpMsg m{}; m.type = kSpResult; m.uid = uid; m.code = code; return m; }
@@ -154,7 +168,7 @@ int main() {
         check("uid-de-sistema-nem-pergunta-pelo-launcher", env.home_asks == asks);
         check("pedido-de-app-pergunta-uma-vez", (core.client_message(14, LAUNCHER, open_msg(A)), env.home_asks == asks + 1));
         core.client_message(6, SYS, begin_msg(0));
-        core.client_message(8, SYS, BgMsg{kBgResult, 0, 0, 0});
+        core.client_message(8, SYS, BgMsg{kBgResult, 0, 0, 0, {}});
         check("bg-de-sistema-e-tipo-errado-derrubam", env.count(Ev::Drop) == 3);
     }
     {  // sem spawnd
@@ -481,7 +495,7 @@ int main() {
         core.client_message(10, A, begin_msg(kBgAudio));
         check("bg-em-cache-sem-trabalho-2", env.bg_code(10) == kBgNotAllowed);
         const size_t drops = env.count(Ev::Drop);
-        core.client_message(10, A, BgMsg{kBgOpenResult, 0, 0, 0});
+        core.client_message(10, A, BgMsg{kBgOpenResult, 0, 0, 0, {}});
         check("bg-mensagem-de-tipo-errado-derruba", env.count(Ev::Drop) == drops + 1);
     }
     {  // app que o appsd nao criou (appsd reiniciado): adotado ao falar
@@ -585,6 +599,45 @@ int main() {
             }
         }
         check("fuzz-resposta-exatamente-uma", true);
+    }
+    {  // LIST: so o launcher e uid de sistema; um app por resposta
+        Env env;
+        env.installed[A] = true;
+        env.installed[B] = true;
+        env.home = LAUNCHER;
+        AppsCore core(env);
+        core.client_message(1, LAUNCHER, list_msg(0));
+        const Ev* e = env.ev.empty() ? nullptr : &env.ev.back();
+        check("list-launcher-recebe-o-primeiro", e && e->k == Ev::ToClient && e->c == 1 && e->b.type == kBgListResult && e->b.uid == A && strcmp(e->b.name, "app10010") == 0);
+        core.client_message(1, LAUNCHER, list_msg(A));
+        e = &env.ev.back();
+        check("list-depois-do-primeiro-vem-o-segundo", e->b.type == kBgListResult && e->b.uid == B);
+        core.client_message(1, LAUNCHER, list_msg(B));
+        e = &env.ev.back();
+        check("list-no-fim-uid-0-e-nome-vazio", e->b.type == kBgListResult && e->b.uid == 0 && e->b.name[0] == 0);
+        core.client_message(2, SYS, list_msg(0));
+        e = &env.ev.back();
+        check("list-sistema-pode", e->c == 2 && e->b.type == kBgListResult && e->b.uid == A);
+        check("list-nao-derruba-quem-pode", env.count(Ev::Drop) == 0);
+        const size_t before = env.ev.size();
+        core.client_message(3, 10002, list_msg(0));
+        check("list-app-comum-derruba-sem-responder", env.drops_of(3) == 1 && env.ev.size() == before + 1);
+        core.client_message(4, 30000, list_msg(0));
+        check("list-uid-fora-de-qualquer-faixa-derruba", env.drops_of(4) == 1);
+        env.home = 0;
+        core.client_message(5, LAUNCHER, list_msg(0));
+        check("list-launcher-trocado-perde-o-direito-na-hora", env.drops_of(5) == 1);
+        env.home = LAUNCHER;
+        core.client_message(6, LAUNCHER, list_msg(0));
+        check("list-pergunta-de-novo-a-cada-pedido", env.drops_of(6) == 0 && env.list_asks >= 4);
+        core.client_message(7, LAUNCHER, list_msg(0xFFFFFFFFu));
+        check("list-depois-de-enorme-e-fim", env.ev.back().b.uid == 0);
+        env.bad_next = 5;  // o registro devolve uid de sistema: nao sai como app
+        core.client_message(8, LAUNCHER, list_msg(0));
+        check("list-uid-fora-da-faixa-do-registro-vira-fim", env.ev.back().b.uid == 0 && env.ev.back().b.name[0] == 0);
+        env.bad_next = A;  // o registro nao avanca (devolve o mesmo uid que veio em after)
+        core.client_message(9, LAUNCHER, list_msg(A));
+        check("list-registro-que-nao-avanca-vira-fim", env.ev.back().b.uid == 0);
     }
     printf(failures ? "%d FALHOU\n" : "0 FALHOU\n", failures);
     return failures ? 1 : 0;

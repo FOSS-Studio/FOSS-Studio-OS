@@ -8,12 +8,17 @@
 #include <stdint.h>
 
 constexpr uint32_t kBgHeader = 8;
-constexpr uint32_t kBgMaxSize = 64;
+constexpr uint32_t kBgMaxSize = 144;
+constexpr uint32_t kBgNameField = 132;  // nome do app no LIST_RESULT: ate 128 bytes e o resto zero (so o fim do nome)
 
-// app -> appsd: 1 (BG_BEGIN), 2 (BG_END) e 3 (OPEN). appsd -> app: 101 (BG_RESULT)
-// e 102 (OPEN_RESULT). OPEN so e aceito do launcher e de uids de sistema; quem
-// decide isso e open.h, nao o decodificador.
-enum BgType : uint32_t { kBgBegin = 1, kBgEnd = 2, kBgOpen = 3, kBgResult = 101, kBgOpenResult = 102 };
+// app -> appsd: 1 (BG_BEGIN), 2 (BG_END), 3 (OPEN) e 4 (LIST). appsd -> app: 101 (BG_RESULT),
+// 102 (OPEN_RESULT) e 103 (LIST_RESULT). OPEN e LIST so sao aceitos do launcher e de uids de
+// sistema; quem decide isso e o miolo (core.h), nao o decodificador.
+// LIST [P]: pede o proximo app instalado depois de `uid` (0 = do comeco, em ordem de uid). O
+// LIST_RESULT traz um app (uid e nome) ou uid 0 e nome vazio quando acabou. Uma pergunta, uma
+// resposta: o appsd nao tem fila de saida, entao nao manda a lista inteira de uma vez. O launcher
+// precisa disso porque o app nao enxerga data/system.
+enum BgType : uint32_t { kBgBegin = 1, kBgEnd = 2, kBgOpen = 3, kBgList = 4, kBgResult = 101, kBgOpenResult = 102, kBgListResult = 103 };
 
 // Tipos de trabalho em segundo plano da v1. O decodificador aceita qualquer u32
 // no campo "tipo": tipo desconhecido nao e mensagem malformada, o appsd responde
@@ -48,6 +53,8 @@ struct BgMsg {
     uint32_t kind;  // BG_BEGIN, BG_END e BG_RESULT
     uint32_t uid;   // OPEN e OPEN_RESULT: uid do app de destino
     uint32_t code;  // BG_RESULT (BgCode) e OPEN_RESULT (OpenCode)
+    // LIST: uid = depois de quem. LIST_RESULT: uid = o app (0 = fim) e name = o nome, ou vazio.
+    char name[kBgNameField];
 };
 
 enum class BgDecodeError : uint8_t { Ok, TooShort, BadLength, UnknownType, BadField, BadFds };
