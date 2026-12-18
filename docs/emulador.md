@@ -61,11 +61,26 @@ só leva o que `tools/build.sh` produz).
 
 ## Vários aparelhos
 
-Cada aparelho tem perfil e pasta próprios. O pacote é só de leitura e compartilhado; o que o aparelho muda
-fica numa camada dele (`--state DIR`: disco `qcow2` com o `rootfs.img` como base, via `qemu-img create -b`
-[?]). "Restaurar" apaga só a camada. Sem `--state` o disco é descartável (`snapshot=on`). Um estado só serve
-à versão do pacote que o criou; outra versão é recusada. Um aparelho em primeiro plano; os outros pausados
-ou desligados (a CPU do TCG é o limite).
+Cada aparelho é uma pasta em `~/.osb/devices/NOME` (`OSB_HOME` muda o lugar) com um `device.json` (perfil) e,
+depois do primeiro boot, um disco `qcow2` com o `rootfs.img` do pacote como base, via `qemu-img create -b`
+[?, o QEMU 11.1 do Termux ainda não rodou isso]. O pacote é só de leitura e compartilhado; o que o aparelho
+muda fica na camada dele.
+
+```
+osb.py device new tab --size 1920x1200 --ram 4096    # perfil: tela e memória (opcionais)
+osb.py device list
+osb.py run foss-studio-os.osb --device tab           # o estado do aparelho persiste
+osb.py device rm tab --yes                           # apaga a camada, nunca o pacote
+```
+
+- O perfil só muda o que o QEMU entrega ao mesmo sistema: `-m` e `virtio-gpu-pci,xres=,yres=` [?, o OS com
+  outra resolução ainda não foi visto rodando]. O sistema é o mesmo.
+- Um aparelho só roda uma vez: o `osb.py` trava a pasta (`flock`) e a trava passa para o QEMU no `exec`, durando
+  enquanto ele viver. Aparelhos diferentes rodam em paralelo (a CPU do TCG é o limite).
+- Um estado só serve à versão do pacote que o criou; outra versão é recusada. Sem `--device` nem `--state` o
+  disco é descartável (`snapshot=on`).
+- `device rm` só apaga uma pasta com `device.json` válido do mesmo nome, e pede `--yes`.
+- Em segundo plano o app pausa o aparelho em vez de manter o QEMU rodando [P].
 
 ## O app [P]
 

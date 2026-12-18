@@ -7,12 +7,15 @@ tudo o que ele precisa saber esta no os.json de dentro do pacote. O sistema e o 
 sem nenhuma variante.
 
   osb.py pack [--output DIR] [--out ARQ.osb]
-  osb.py run ARQ.osb [--state DIR] [--smp N] [--no-tune] [--shot] [--vnc] [--dry-run]
+  osb.py run ARQ.osb [--state DIR | --device NOME] [--smp N] [--no-tune] [--shot] [--vnc] [--dry-run]
+  osb.py device new NOME [--size LxA] [--ram MB] | list | rm NOME --yes
 
 Um .osb pode vir de fora, entao e tratado como nao confiavel: so os arquivos do manifesto, so arquivos
 comuns, hash conferido, e o manifesto so escolhe entre opcoes conhecidas (nunca argumentos livres).
 """
 import argparse
+import datetime
+import fcntl
 import hashlib
 import json
 import os
@@ -208,22 +211,136 @@ def qemu_cmd(m, folder, state, smp, tune, shot, qmp, vnc=None):
     return pre, c
 
 
+DEVNAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+
+
+def devices_root():
+    home = os.environ.get("OSB_HOME") or os.path.join(os.path.expanduser("~"), ".osb")
+    return os.path.join(home, "devices")
+
+
+def device_dir(name):
+    if not isinstance(name, str) or not DEVNAME_RE.match(name):
+        raise OsbError("nome de aparelho invalido (a-z, 0-9, '_' e '-', ate 32)")
+    return os.path.join(devices_root(), name)
+
+
+def parse_size(txt):
+    mt = re.match(r"^([0-9]{2,4})x([0-9]{2,4})$", txt or "")
+    if not mt:
+        raise OsbError("tamanho deve ser LARGURAxALTURA (ex.: 1280x800)")
+    w, h = int(mt.group(1)), int(mt.group(2))
+    if not (64 <= w <= 4096 and 64 <= h <= 4096):
+        raise OsbError("tamanho fora de 64 a 4096")
+    return w, h
+
+
+def check_profile(pr):
+    if not isinstance(pr, dict) or set(pr) - {"ram_mb", "size"}:
+        raise OsbError("perfil do aparelho invalido")
+    if "ram_mb" in pr:
+        r = pr["ram_mb"]
+        if not isinstance(r, int) or isinstance(r, bool) or not 256 <= r <= 16384:
+            raise OsbError("ram_mb do aparelho fora de 256 a 16384")
+    if "size" in pr:
+        z = pr["size"]
+        if not (isinstance(z, list) and len(z) == 2 and all(isinstance(v, int) and not isinstance(v, bool) and 64 <= v <= 4096 for v in z)):
+            raise OsbError("size do aparelho invalido")
+    return pr
+
+
+def device_load(name):
+    d = device_dir(name)
+    try:
+        with open(os.path.join(d, "device.json")) as f:
+            j = json.load(f)
+    except (OSError, ValueError):
+        raise OsbError("aparelho '%s' nao existe (osb.py device new %s)" % (name, name))
+    if not isinstance(j, dict) or j.get("format") != 1 or j.get("name") != name:
+        raise OsbError("device.json do aparelho '%s' esta errado" % name)
+    check_profile(j.get("profile"))
+    return d, j["profile"]
+
+
+def device_new(name, size, ram):
+    d = device_dir(name)
+    pr = {}
+    if size:
+        pr["size"] = list(parse_size(size))
+    if ram is not None:
+        pr["ram_mb"] = ram
+    check_profile(pr)
+    os.makedirs(devices_root(), mode=0o700, exist_ok=True)
+    try:
+        os.mkdir(d, 0o700)
+    except FileExistsError:
+        raise OsbError("o aparelho '%s' ja existe" % name)
+    with open(os.path.join(d, "device.json"), "w") as f:
+        json.dump({"format": 1, "name": name, "profile": pr,
+                   "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}, f, indent=2, sort_keys=True)
+        f.write("\n")
+
+
+def device_list():
+    root = devices_root()
+    out = []
+    for n in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+        try:
+            _, pr = device_load(n)
+        except OsbError:
+            continue
+        out.append((n, pr))
+    return out
+
+
+def device_rm(name):
+    d, _ = device_load(name)  # so apaga pasta que tem um device.json valido deste nome
+    if os.path.islink(d):
+        raise OsbError("o caminho do aparelho e um link; nao apago")
+    shutil.rmtree(d)
+
+
+def lock_dir(path):
+    """Trava exclusiva da pasta de estado: dois QEMU no mesmo disco o corrompem. O fd fica aberto e herdavel,
+    entao a trava passa para o QEMU no exec e dura enquanto ele viver."""
+    fd = os.open(os.path.join(path, ".lock"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        raise OsbError("este aparelho ja esta rodando")
+    os.set_inheritable(fd, True)
+    return fd
+
+
 def cmd_run(a):
     cache = a.cache or os.path.join(os.environ.get("TMPDIR", "/tmp"), "osb-cache-%d" % os.getuid())
     os.makedirs(cache, mode=0o700, exist_ok=True)
     folder, m = unpack(a.osb, cache)
     state = None
-    if a.state:
+    profile = {}
+    if a.device and a.state:
+        raise OsbError("use --device ou --state, nao os dois")
+    if a.device:
+        state, profile = device_load(a.device)
+    elif a.state:
         state = os.path.abspath(a.state)
         os.makedirs(state, mode=0o700, exist_ok=True)
+    if state:
         marker = os.path.join(state, "base")
         key = os.path.basename(folder)
         if os.path.exists(marker):
             if open(marker).read().strip() != key:
-                raise OsbError("este estado e de outra versao do sistema; apague %s ou use outro --state" % state)
+                raise OsbError("este estado e de outra versao do sistema; apague %s (ou o aparelho) ou use outro" % state)
         elif not a.dry_run:
             with open(marker, "w") as o:
                 o.write(key + "\n")
+    if profile:
+        m = dict(m)
+        m["ram_mb"] = profile.get("ram_mb", m["ram_mb"])
+        if "size" in profile:
+            w, h = profile["size"]
+            m["devices"] = [("virtio-gpu-pci,xres=%d,yres=%d" % (w, h)) if d == "virtio-gpu-pci" else d for d in m["devices"]]
     smp = a.smp or 1  # medido no celular: 4 CPUs triplicam o tempo de boot em TCG (docs/emulador.md)
     qmp = os.path.join(os.environ.get("TMPDIR", "/tmp"), "qemu-qmp.sock")
     vnc = None
@@ -239,6 +356,8 @@ def cmd_run(a):
         for c in pre + [cmd]:
             print(" ".join(shlex.quote(x) for x in c))
         return 0
+    if state:
+        lock_dir(state)
     for c in pre:
         subprocess.run(c, check=True)
     if a.shot and os.path.exists(qmp):
@@ -259,14 +378,38 @@ def main(argv):
     r = sub.add_parser("run")
     r.add_argument("osb")
     r.add_argument("--state")
+    r.add_argument("--device", help="aparelho criado com `osb.py device new`")
     r.add_argument("--smp", type=int)
     r.add_argument("--no-tune", action="store_true")
     r.add_argument("--shot", action="store_true")
     r.add_argument("--vnc", action="store_true", help="tela, teclado e toque por socket VNC (tools/osbview)")
     r.add_argument("--dry-run", action="store_true")
     r.add_argument("--cache")
+    dv = sub.add_parser("device")
+    ds = dv.add_subparsers(dest="dcmd", required=True)
+    dn = ds.add_parser("new")
+    dn.add_argument("name")
+    dn.add_argument("--size")
+    dn.add_argument("--ram", type=int)
+    ds.add_parser("list")
+    dr = ds.add_parser("rm")
+    dr.add_argument("name")
+    dr.add_argument("--yes", action="store_true")
     a = ap.parse_args(argv)
     try:
+        if a.cmd == "device":
+            if a.dcmd == "new":
+                device_new(a.name, a.size, a.ram)
+                print("aparelho criado: " + device_dir(a.name))
+            elif a.dcmd == "list":
+                for n, pr in device_list():
+                    print("%s %s" % (n, json.dumps(pr, sort_keys=True)))
+            else:
+                if not a.yes:
+                    raise OsbError("apagar o aparelho '%s' perde tudo o que ele guardou; confirme com --yes" % a.name)
+                device_rm(a.name)
+                print("aparelho apagado: " + a.name)
+            return 0
         if a.cmd == "pack":
             out = a.out or os.path.join(a.output, "foss-studio-os.osb")
             m = pack(a.output, out)
