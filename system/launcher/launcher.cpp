@@ -67,6 +67,7 @@ int main(int argc, char** argv) {
     int32_t scroll = 0, pressed = -1;
     TouchTracker touch;
     bool dirty = true;
+    bool no_buffer = false;  // sem buffer livre: espera o DDS devolver um, sem girar a 200 Hz
     int64_t next_refresh = 0;
     const uint32_t self_uid = uint32_t(getuid());
 
@@ -92,7 +93,8 @@ int main(int argc, char** argv) {
         }
         if (dirty) {
             DdsClient::Buffer b;
-            if (dds.acquire(win, &b)) {
+            no_buffer = !dds.acquire(win, &b);
+            if (!no_buffer) {
                 const Surface s = {b.px, b.stride, b.w, b.h};
                 draw_home(s, font, shown, n_shown, grid, scroll, pressed);
                 if (!dds.commit(win, b.index, 0, 0, b.w, b.h)) return 2;
@@ -104,7 +106,7 @@ int main(int argc, char** argv) {
         while (link.take_open_result(&ouid, &ocode)) {
             // v0: sem aviso na tela; o codigo (kOpenDenied etc.) vira mensagem quando houver systemui
         }
-        if (dds.pump(dirty ? 5 : 50) < 0) return 2;
+        if (dds.pump(dirty && !no_buffer ? 5 : 50) < 0) return 2;
         DdsClient::InputEvent ev;
         while (dds.take_input(&ev)) {
             if (ev.key || ev.win != win) continue;
