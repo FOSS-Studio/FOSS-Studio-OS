@@ -47,7 +47,10 @@ fi
 A=$OS/system/appsd/testapp
 T=$OS/output/testapp-build
 build_installer() {
-  [ -x $T/testapp-install ] && return 0
+  # refaz se algum fonte for mais novo (um binario velho nao entende o -n e falha com "uid invalido")
+  if [ -x $T/testapp-install ] && [ -z "$(find $A $OS/sdk/app/lib -name '*.cpp' -newer $T/testapp-install -o -name '*.h' -newer $T/testapp-install)" ]; then
+    return 0
+  fi
   mkdir -p $T
   g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I$A -I$OS/sdk/app/lib $A/install_main.cpp $A/install.cpp \
     $OS/sdk/app/lib/registry.cpp $OS/sdk/app/lib/manifest.cpp $OS/sdk/app/lib/manifest_text.cpp -o $T/testapp-install
