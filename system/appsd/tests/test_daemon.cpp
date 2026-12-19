@@ -92,6 +92,16 @@ static bool spawnd_recv(SpMsg* m, int ms) {
     }
     return false;
 }
+// proxima mensagem do spawnd que nao seja SET_STATE (o estado do launcher vai e vem a cada troca de frente)
+static bool spawnd_recv_skip_state(SpMsg* m, int ms) {
+    const int64_t end = now_ms() + ms;
+    while (now_ms() < end) {
+        const int64_t left = end - now_ms();
+        if (!spawnd_recv(m, left > 0 ? int(left) : 1)) return false;
+        if (m->type != kSpSetState) return true;
+    }
+    return false;
+}
 static void spawnd_send(const SpMsg& m) {
     uint8_t b[kSpMaxSize];
     size_t n = 0;
@@ -255,6 +265,14 @@ static void test_flow() {
     check("spawnd-escuta", spawnd_listen());
     check("appsd-reconecta-sozinho", spawnd_accept(3000));
     SpMsg m;
+    // o launcher abre sozinho assim que o spawnd conecta (nada na frente); ele vai para a frente
+    check("abre-o-launcher-sozinho", spawnd_recv(&m, 2000) && m.type == kSpSpawn && m.uid == 10060);
+    {
+        SpMsg lres = sp(kSpResult, 10060);
+        lres.code = kSpOk;
+        spawnd_send(lres);
+        check("launcher-sozinho-vai-para-a-frente", spawnd_recv(&m, 2000) && m.type == kSpSetState && m.uid == 10060 && m.state == kSpForeground);
+    }
     check("open-gera-spawn", send_bg(a, bg(kBgOpen, 0, 10000)) && spawnd_recv(&m, 2000) && m.type == kSpSpawn && m.uid == 10000);
     BgMsg r;
     check("open-espera-o-resultado", recv_bg(a, &r, 200) == 0);
@@ -262,6 +280,7 @@ static void test_flow() {
     res.code = kSpOk;
     spawnd_send(res);
     check("resultado-ok-responde-0", recv_bg(a, &r, 2000) == 1 && r.type == kBgOpenResult && r.uid == 10000 && r.code == kOpenOk);
+    check("launcher-vai-para-segundo-plano", spawnd_recv(&m, 2000) && m.type == kSpSetState && m.uid == 10060 && m.state == kSpBackground);
     check("novo-processo-vai-ao-primeiro-plano", spawnd_recv(&m, 2000) && m.type == kSpSetState && m.uid == 10000 && m.state == kSpForeground);
     check("open-de-app-rodando-responde-na-hora", open_code(a, 10000) == kOpenOk);
 
@@ -278,6 +297,7 @@ static void test_flow() {
     SpMsg ex = sp(kSpExited, 10000);
     ex.how = kSpExit;
     spawnd_send(ex);
+    check("fim-do-app-da-frente-devolve-a-frente-ao-launcher", spawnd_recv(&m, 2000) && m.type == kSpSetState && m.uid == 10060 && m.state == kSpForeground);
     int a2 = connect_app(1000);
     check("open-depois-do-fim-pede-spawn-de-novo", send_bg(a2, bg(kBgOpen, 0, 10000)) && spawnd_recv(&m, 2000) && m.type == kSpSpawn && m.uid == 10000);
 
@@ -286,7 +306,7 @@ static void test_flow() {
     g_sd = -1;
     check("spawnd-caiu-open-pendente-falha", recv_bg(a2, &r, 2000) == 1 && r.type == kBgOpenResult && r.code == kOpenFailed);
     check("appsd-reconecta-de-novo", spawnd_accept(3000));
-    check("depois-de-reconectar-funciona", send_bg(a2, bg(kBgOpen, 0, 10000)) && spawnd_recv(&m, 2000) && m.type == kSpSpawn);
+    check("depois-de-reconectar-funciona", send_bg(a2, bg(kBgOpen, 0, 10000)) && spawnd_recv_skip_state(&m, 2000) && m.type == kSpSpawn && m.uid == 10000);
     spawnd_send(sp(kSpResult, 10000));  // code 0
     check("responde", recv_bg(a2, &r, 2000) == 1 && r.code == kOpenOk);
 
@@ -389,6 +409,7 @@ static void test_adopt() {
     bool kill2 = false, other = false;
     for (int i = 0; i < 6 && spawnd_recv(&m, 600); i++) {
         if (m.type == kSpKill && m.uid == 10002) kill2 = true;
+        else if (m.type == kSpSpawn && m.uid == 10060) {}  // o launcher abre sozinho (nada pedia a frente quando o spawnd conectou)
         else if (m.type != kSpSetState) other = true;  // so o SET_STATE da adocao e o KILL sao esperados
     }
     check("adocao-nao-instalado-leva-kill", kill2);
@@ -398,7 +419,7 @@ static void test_adopt() {
     check("adocao-open-do-adotado-ok", a >= 0 && open_code(a, 10000) == kOpenOk);
     check("adocao-open-do-adotado-em-segundo-plano-ok", open_code(a, 10001) == kOpenOk);
     bool spawned = false;
-    while (spawnd_recv(&m, 300)) spawned = spawned || m.type == kSpSpawn;
+    while (spawnd_recv(&m, 300)) spawned = spawned || (m.type == kSpSpawn && m.uid != 10060);
     check("adocao-open-nao-pediu-spawn", !spawned);
     check("adocao-open-do-nao-instalado-3", open_code(a, 10002) == kOpenNotInstalled);
     // o app adotado morre: o proximo OPEN pede processo novo
@@ -490,6 +511,14 @@ static void test_dds() {
     const pid_t pid = start_daemon(lp[1], g_dds.c_str());
     check("dds-spawnd-conectou", spawnd_accept(3000));
     check("dds-conectou", dds_accept(3000));
+    {   // o launcher abre sozinho e fica na frente (sem janelas: nenhum comando para o dds)
+        SpMsg lm;
+        check("dds-launcher-sozinho-spawn", spawnd_recv(&lm, 2000) && lm.type == kSpSpawn && lm.uid == 10060);
+        SpMsg lres = sp(kSpResult, 10060);
+        lres.code = kSpOk;
+        spawnd_send(lres);
+        check("dds-launcher-sozinho-frente", spawnd_recv(&lm, 2000) && lm.type == kSpSetState && lm.uid == 10060 && lm.state == kSpForeground);
+    }
     // o DDS manda o estado atual ao conectar: duas janelas do app 10000 e uma do 10001
     dds_send(kCtlWindowNew, 7, 10000);
     dds_send(kCtlWindowNew, 8, 10000);

@@ -30,6 +30,10 @@ struct Env : CoreEnv {
     bool spawnd_up = true;
     uint32_t home = 0;   // uid que e o launcher agora (0 = nenhum)
     int home_asks = 0;   // quantas vezes o core perguntou
+    bool auto_home = false;  // o core pode abrir o launcher sozinho (so os testes disso ligam)
+    uint32_t lookup_hides = 0;  // app_lookup nega este uid (sumiu entre uma pergunta e outra)
+    int home_app_asks = 0;
+    int64_t clock_ms = 100000;  // o relogio do teste
     int list_asks = 0;   // quantas vezes pediu o proximo app
     uint32_t bad_next = 0;  // != 0: app_next responde com este uid (um registro mentiroso)
     Env() {
@@ -37,11 +41,18 @@ struct Env : CoreEnv {
         memset(declared, 0, sizeof declared);
     }
     bool app_lookup(uint32_t uid, AppMeta* out) override {
-        if (uid >= 20000 || !installed[uid]) return false;
+        if (uid >= 20000 || !installed[uid] || uid == lookup_hides) return false;
         out->bg_declared = declared[uid];
         return true;
     }
     bool is_home(uint32_t uid) override { home_asks++; return home != 0 && uid == home; }
+    bool home_app(uint32_t* uid) override {
+        home_app_asks++;
+        if (!auto_home || home == 0 || home >= 20000 || !installed[home]) return false;
+        *uid = home;
+        return true;
+    }
+    int64_t now_ms() override { return clock_ms; }
     bool app_next(uint32_t after, uint32_t* uid, char* name, size_t cap) override {
         list_asks++;
         if (bad_next) { *uid = bad_next; snprintf(name, cap, "ruim"); return true; }
@@ -520,7 +531,9 @@ int main() {
         core.spawnd_message(spawn_ok(A));
         core.client_message(10, A, begin_msg(kBgAudio));
         core.spawnd_message(exited_msg(A));
-        core.client_message(10, A, begin_msg(kBgAudio));  // adotado de novo, estado limpo
+        core.client_message(1, SYS, open_msg(A));  // abre de novo: processo novo, estado limpo, na frente
+        core.spawnd_message(spawn_ok(A));
+        core.client_message(10, A, begin_msg(kBgAudio));
         check("estado-bg-limpo-apos-exited", env.bg_code(10) == kBgOk && core.state_of(A) == AppState::Running);
     }
     {  // janelas
@@ -638,6 +651,282 @@ int main() {
         env.bad_next = A;  // o registro nao avanca (devolve o mesmo uid que veio em after)
         core.client_message(9, LAUNCHER, list_msg(A));
         check("list-registro-que-nao-avanca-vira-fim", env.ev.back().b.uid == 0);
+    }
+    {  // o launcher abre sozinho
+        constexpr uint32_t H = 10001;
+        {   // partida: spawnd conecta, nada na frente -> cria o launcher e ele vai para a frente
+            Env env;
+            env.installed[H] = true;
+            env.home = H; env.auto_home = true;
+            AppsCore core(env);
+            check("auto-sem-spawnd-nao-faz-nada", (core.tick(), env.spawn_msgs(kSpSpawn, H) == 0));
+            core.spawnd_connected();
+            check("auto-pede-o-spawn-do-launcher", env.spawn_msgs(kSpSpawn, H) == 1 && core.state_of(H) == AppState::Starting);
+            check("auto-ja-esta-nascendo-nao-pede-de-novo", (core.tick(), core.tick(), env.spawn_msgs(kSpSpawn, H) == 1));
+            core.spawnd_message(spawn_ok(H));
+            check("auto-launcher-vai-para-a-frente", core.fg_uid() == H && core.state_of(H) == AppState::Running && env.spawn_msgs(kSpSetState, H) == 1);
+            check("auto-com-launcher-na-frente-nao-mexe-mais", (core.tick(), env.spawn_msgs(kSpSpawn, H) == 1 && core.fg_uid() == H));
+            check("auto-nao-tem-conexao-esperando", env.count(Ev::ToClient) == 0 && env.count(Ev::Drop) == 0);
+        }
+        {   // sem launcher escolhido, ou escolhido mas nao instalado: nada
+            Env env;
+            AppsCore core(env);
+            core.spawnd_connected();
+            check("auto-sem-home-nao-cria", env.count(Ev::ToSpawnd) == 0);
+            env.home = H; env.auto_home = true;  // escolhido mas nao instalado
+            core.tick();
+            check("auto-home-nao-instalado-nao-cria", env.count(Ev::ToSpawnd) == 0);
+            env.installed[H] = true;
+            core.tick();
+            check("auto-passa-a-criar-quando-aparece", env.spawn_msgs(kSpSpawn, H) == 1);
+        }
+        {   // appsd reiniciou: o spawnd conta que A esta na frente (LIVE) antes do resultado do launcher
+            Env env;
+            env.installed[H] = true;
+            env.installed[A] = true;
+            env.home = H; env.auto_home = true;
+            AppsCore core(env);
+            core.spawnd_connected();
+            core.spawnd_message(live_msg(A, kSpForeground));
+            core.spawnd_message(spawn_ok(H, kSpRunning));
+            check("auto-nao-rouba-a-frente-de-quem-ja-estava", core.fg_uid() == A && core.state_of(H) == AppState::Running);
+            check("auto-o-launcher-fica-atras", env.spawn_msgs(kSpSetState, H) == 1 && [&] {
+                for (auto& e : env.ev) if (e.k == Ev::ToSpawnd && e.s.type == kSpSetState && e.s.uid == H) return e.s.state == kSpBackground;
+                return false;
+            }());
+        }
+        {   // o app da frente morre: o launcher (que ja roda, atras) volta para a frente sem novo spawn
+            Env env;
+            env.installed[H] = true;
+            env.installed[A] = true;
+            env.home = H; env.auto_home = true;
+            AppsCore core(env);
+            core.spawnd_connected();
+            core.spawnd_message(spawn_ok(H));
+            core.client_message(7, H, open_msg(A));
+            core.spawnd_message(spawn_ok(A));
+            check("auto-pre-A-na-frente", core.fg_uid() == A);
+            core.spawnd_message(exited_msg(A));
+            check("auto-frente-morreu-volta-ao-launcher", core.fg_uid() == H && env.spawn_msgs(kSpSpawn, H) == 1);
+            check("auto-launcher-recebe-primeiro-plano", [&] {
+                size_t n = 0;
+                for (auto& e : env.ev) n += e.k == Ev::ToSpawnd && e.s.type == kSpSetState && e.s.uid == H && e.s.state == kSpForeground;
+                return n == 2;
+            }());
+        }
+        {   // app em segundo plano morre: a frente nao muda
+            Env env;
+            env.installed[H] = true;
+            env.installed[A] = true;
+            env.installed[B] = true;
+            env.home = H; env.auto_home = true;
+            AppsCore core(env);
+            core.spawnd_connected();
+            core.spawnd_message(spawn_ok(H));
+            core.client_message(7, H, open_msg(A));
+            core.spawnd_message(spawn_ok(A));
+            core.client_message(7, H, open_msg(B));
+            core.spawnd_message(spawn_ok(B));
+            core.spawnd_message(exited_msg(A));
+            check("auto-morte-em-segundo-plano-nao-mexe-na-frente", core.fg_uid() == B);
+        }
+        {   // OPEN explicito pendente: o automatico espera
+            Env env;
+            env.installed[H] = true;
+            env.installed[A] = true;
+            env.home = H; env.auto_home = true;
+            AppsCore core(env);
+            core.spawnd_connected();
+            core.spawnd_message(spawn_ok(H));
+            core.client_message(7, H, open_msg(A));
+            core.spawnd_message(spawn_ok(A));
+            core.spawnd_message(exited_msg(A));          // volta ao launcher
+            core.client_message(8, H, open_msg(A));      // abre A de novo: esta Starting
+            core.tick();
+            check("auto-open-pendente-nao-e-atropelado", core.fg_uid() == H && core.state_of(A) == AppState::Starting);
+            core.spawnd_message(spawn_ok(A));
+            check("auto-open-pendente-completa", core.fg_uid() == A);
+        }
+        {   // app pedido nao nasce: a frente fica com o launcher
+            Env env;
+            env.installed[H] = true;
+            env.installed[A] = true;
+            env.home = H; env.auto_home = true;
+            AppsCore core(env);
+            core.spawnd_connected();
+            core.spawnd_message(spawn_ok(H));
+            core.spawnd_message(exited_msg(H));          // launcher cai: abre de novo
+            check("auto-launcher-caiu-cria-outro", env.spawn_msgs(kSpSpawn, H) == 2 && core.state_of(H) == AppState::Starting);
+            core.spawnd_message(spawn_ok(H));
+            core.client_message(7, H, open_msg(A));
+            core.spawnd_message(spawn_ok(A, kSpFailed));
+            check("auto-app-nao-nasceu-launcher-segue-na-frente", core.fg_uid() == H && core.state_of(A) == AppState::None);
+        }
+        {   // launcher que morre ao nascer: no maximo kHomeMaxTries por janela, depois desiste; reabre passada a janela
+            Env env;
+            env.installed[H] = true;
+            env.home = H; env.auto_home = true;
+            AppsCore core(env);
+            core.spawnd_connected();
+            for (uint32_t i = 0; i < 20; i++) {
+                core.spawnd_message(spawn_ok(H, kSpFailed));
+                env.clock_ms += 100;
+            }
+            check("auto-laco-limitado", env.spawn_msgs(kSpSpawn, H) == kHomeMaxTries);
+            check("auto-desiste-e-avisa-uma-vez", env.logged("desisto") && [&] {
+                size_t n = 0;
+                for (auto& e : env.ev) n += e.k == Ev::Log && e.text.find("desisto") != std::string::npos;
+                return n == 1;
+            }());
+            check("auto-desistiu-nao-acorda-o-laco-sem-motivo", core.wants_tick());
+            env.clock_ms += kHomeBurstMs;
+            core.tick();
+            check("auto-passada-a-janela-tenta-de-novo", env.spawn_msgs(kSpSpawn, H) == kHomeMaxTries + 1);
+        }
+        {   // o launcher morre depois de rodar (mesma regra de limite)
+            Env env;
+            env.installed[H] = true;
+            env.home = H; env.auto_home = true;
+            AppsCore core(env);
+            core.spawnd_connected();
+            for (uint32_t i = 0; i < 20; i++) {
+                core.spawnd_message(spawn_ok(H));
+                core.spawnd_message(exited_msg(H));
+                env.clock_ms += 50;
+            }
+            check("auto-launcher-que-cai-depois-de-rodar-tambem-e-limitado", env.spawn_msgs(kSpSpawn, H) == kHomeMaxTries && core.fg_uid() == 0);
+        }
+        {   // spawnd cai e volta: zera a conta e cria de novo
+            Env env;
+            env.installed[H] = true;
+            env.home = H; env.auto_home = true;
+            AppsCore core(env);
+            core.spawnd_connected();
+            core.spawnd_message(spawn_ok(H));
+            core.spawnd_lost();
+            check("auto-spawnd-caiu-nao-tenta", (core.tick(), env.spawn_msgs(kSpSpawn, H) == 1 && !core.wants_tick()));
+            core.spawnd_connected();
+            check("auto-spawnd-voltou-launcher-adotado-ou-criado", env.spawn_msgs(kSpSpawn, H) == 1 || env.spawn_msgs(kSpSpawn, H) == 2);
+        }
+        {   // spawnd conectado mas o envio falha: nao fica registro pendurado
+            Env env;
+            env.installed[H] = true;
+            env.home = H; env.auto_home = true;
+            env.spawnd_up = false;
+            AppsCore core(env);
+            core.spawnd_connected();
+            check("auto-envio-falhou-sem-registro", core.state_of(H) == AppState::None && core.app_count() == 0 && env.count(Ev::ToSpawnd) == 0);
+            env.spawnd_up = true;
+            core.tick();
+            check("auto-tenta-de-novo-no-tick", core.state_of(H) == AppState::Starting);
+        }
+        {   // launcher trocado: vale o do momento
+            Env env;
+            env.installed[H] = true;
+            env.installed[A] = true;
+            env.home = H; env.auto_home = true;
+            AppsCore core(env);
+            core.spawnd_connected();
+            core.spawnd_message(spawn_ok(H));
+            env.home = A;
+            core.spawnd_message(exited_msg(H));
+            check("auto-usa-o-launcher-atual", env.spawn_msgs(kSpSpawn, A) == 1);
+        }
+        {   // tabela de apps cheia: nao quebra
+            Env env;
+            env.installed[H] = true;
+            for (uint32_t u = 10100; u < 10100 + kCoreMaxApps; u++) {
+                env.installed[u] = true;
+                AppsCore* dummy = nullptr; (void)dummy;
+            }
+            env.home = H; env.auto_home = true;
+            AppsCore core(env);
+            for (uint32_t u = 10100; u < 10100 + kCoreMaxApps; u++) core.spawnd_message(live_msg(u, kSpBackground));
+            core.spawnd_connected();
+            check("auto-tabela-cheia-nao-cria-nem-quebra", core.app_count() == kCoreMaxApps && env.spawn_msgs(kSpSpawn, H) == 0);
+        }
+        {   // OPEN explicito pendente com ninguem na frente: o launcher nao passa na frente
+            Env env;
+            env.installed[A] = true;
+            env.home = H; env.auto_home = true;  // launcher escolhido, ainda nao instalado
+            AppsCore core(env);
+            core.spawnd_connected();
+            core.client_message(7, SYS, open_msg(A));
+            env.installed[H] = true;
+            core.tick();
+            check("auto-open-explicito-pendente-sem-ninguem-na-frente-espera", env.spawn_msgs(kSpSpawn, H) == 0 && core.state_of(A) == AppState::Starting);
+            core.spawnd_message(spawn_ok(A));
+            check("auto-o-pedido-explicito-fica-com-a-frente", core.fg_uid() == A && env.spawn_msgs(kSpSpawn, H) == 0);
+        }
+        {   // uid fora da faixa de apps vindo do registro: ignorado
+            Env env;
+            env.installed[5] = true;
+            env.home = 5; env.auto_home = true;
+            AppsCore core(env);
+            core.spawnd_connected();
+            core.tick();
+            check("auto-home-fora-da-faixa-ignorado", env.count(Ev::ToSpawnd) == 0 && core.app_count() == 0);
+        }
+        {   // o app sumiu entre home_app e app_lookup: nada pendurado
+            Env env;
+            env.installed[H] = true;
+            env.home = H; env.auto_home = true;
+            env.lookup_hides = H;
+            AppsCore core(env);
+            core.spawnd_connected();
+            core.tick();
+            check("auto-sumiu-do-registro-nao-cria", env.count(Ev::ToSpawnd) == 0 && core.app_count() == 0 && core.state_of(H) == AppState::None);
+        }
+        {   // desistiu: ticks seguintes nao enchem o log
+            Env env;
+            env.installed[H] = true;
+            env.home = H; env.auto_home = true;
+            AppsCore core(env);
+            core.spawnd_connected();
+            for (uint32_t i = 0; i < kHomeMaxTries; i++) core.spawnd_message(spawn_ok(H, kSpFailed));
+            for (int i = 0; i < 10; i++) core.tick();
+            size_t n = 0;
+            for (auto& e : env.ev) n += e.k == Ev::Log && e.text.find("desisto") != std::string::npos;
+            check("auto-desistiu-avisa-so-uma-vez-mesmo-com-ticks", n == 1 && env.spawn_msgs(kSpSpawn, H) == kHomeMaxTries);
+        }
+        {   // o processo morre antes do resultado: cria outro na hora
+            Env env;
+            env.installed[H] = true;
+            env.home = H; env.auto_home = true;
+            AppsCore core(env);
+            core.spawnd_connected();
+            core.spawnd_message(exited_msg(H));
+            check("auto-morreu-antes-do-resultado-cria-outro", env.spawn_msgs(kSpSpawn, H) == 2);
+        }
+        {   // spawnd cai com o launcher nascendo: nao tenta enquanto cai; volta, tenta de novo e a conta zera
+            Env env;
+            env.installed[H] = true;
+            env.home = H; env.auto_home = true;
+            AppsCore core(env);
+            core.spawnd_connected();
+            core.spawnd_lost();
+            check("auto-spawnd-caiu-limpa-o-que-nascia", core.state_of(H) == AppState::None && !core.wants_tick());
+            env.ev.clear();
+            core.tick();
+            check("auto-spawnd-fora-do-ar-nao-cria", env.count(Ev::ToSpawnd) == 0);
+            core.spawnd_connected();
+            check("auto-spawnd-voltou-cria-de-novo", env.spawn_msgs(kSpSpawn, H) == 1);
+            for (uint32_t i = 0; i < kHomeMaxTries; i++) core.spawnd_message(spawn_ok(H, kSpFailed));  // gasta a conta
+            core.spawnd_lost();
+            core.spawnd_connected();
+            check("auto-spawnd-novo-zera-a-conta", env.spawn_msgs(kSpSpawn, H) == kHomeMaxTries + 1);
+        }
+        {   // wants_tick
+            Env env;
+            env.installed[H] = true;
+            env.home = H; env.auto_home = true;
+            AppsCore core(env);
+            check("wants-tick-sem-spawnd-nao", !core.wants_tick());
+            core.spawnd_connected();
+            check("wants-tick-enquanto-cria-nao", !core.wants_tick());
+            core.spawnd_message(spawn_ok(H));
+            check("wants-tick-com-launcher-na-frente-nao", !core.wants_tick());
+        }
     }
     printf(failures ? "%d FALHOU\n" : "0 FALHOU\n", failures);
     return failures ? 1 : 0;

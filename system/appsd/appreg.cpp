@@ -52,3 +52,12 @@ bool registry_is_home(const char* root, uint32_t uid) {
 bool registry_next_app(const char* root, uint32_t after, uint32_t* uid, char* name, size_t cap) {
     return lookup_next_app(root, after, uid, name, cap);
 }
+
+bool registry_home_uid(const char* root, uint32_t* uid) {
+    *uid = 0;
+    uint32_t chosen = 0;
+    if (!root || !launch_valid_base(root) || !read_home_file(root, &chosen)) return false;
+    if (!registry_is_home(root, chosen)) return false;
+    *uid = chosen;
+    return true;
+}

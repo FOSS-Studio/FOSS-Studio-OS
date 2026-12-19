@@ -36,9 +36,7 @@ protocolo velho).
 ## Como entra na imagem
 
 `tools/build.sh` compila (estático, aarch64) e `tools/rootfs-noroot.sh` instala como `br.foss.launcher`, uid
-**10001**, nome "Launcher", grava `data/system/home` com `10001` e põe a fonte. Quem abre, por enquanto, é
-o console: `appctl open 10001` (o shell do QEMU é root, uid de sistema). **Falta** o `appsd` abrir o home
-sozinho na partida e quando não houver app em primeiro plano (próximo patch) [P].
+**10001**, nome "Launcher", grava `data/system/home` com `10001` e põe a fonte. Quem abre é o `appsd`, sozinho (seção "O launcher abre sozinho" em `docs/appsd.md`); o `appctl open 10001` continua valendo.
 
 ## Testes [F]
 

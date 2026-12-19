@@ -640,6 +640,16 @@ O app que não declarou tipo nunca entra na classe 2.
 - Testes [F]: `test_msg` (formato, fio, campo torto), `test_core`, `test_appreg`, `test_daemon` (pelo
   socket de verdade) e `test_lookup`; gcc, clang, ASan/UBSan.
 
+## O launcher abre sozinho [P, 19/12]
+
+O `appsd` mantém o app escolhido como home (`data/system/home` + `[action.home]`, lido por `registry_home_uid`) aberto:
+
+- **Quando:** ao conectar o `spawnd` e sempre que o `spawnd` avisa que o app da frente acabou ou que um pedido terminou. Um tick de 1 s (só enquanto `wants_tick`: `spawnd` no ar, ninguém na frente, nenhum pedido explícito pendente, nenhuma abertura automática em andamento) cobre o caso do home só ser instalado depois.
+- **Não rouba a frente:** os `LIVE` do `spawnd` chegam antes do `SPAWN_RESULT` no mesmo fluxo; se já há alguém na frente (ou um `OPEN` explícito pendente), o launcher nasce e é posto em segundo plano.
+- **Morte do app da frente:** a frente é limpa e o launcher volta. Morte de app em segundo plano não muda nada.
+- **Limite:** `kHomeMaxTries` = 5 tentativas por janela de `kHomeBurstMs` = 10 s. Estourou, o `appsd` loga uma única vez "o launcher nao para de cair, desisto por enquanto" e tenta de novo quando a janela passa. `spawnd` reconectado zera a conta.
+- **Falha de envio ao `spawnd`:** o registro provisório é removido, nada fica pendurado.
+
 ## Criação do processo do app [D, 03/12]
 
 - **Quem cria:** o `spawnd`, um processo próprio iniciado e reiniciado pelo `init`

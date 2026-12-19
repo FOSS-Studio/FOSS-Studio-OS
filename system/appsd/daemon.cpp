@@ -41,7 +41,7 @@ public:
     void run(const volatile sig_atomic_t* stop) {
         // Dorme de verdade: os sinais de parada ficam bloqueados e so chegam dentro do
         // epoll_pwait, que os libera de forma atomica (sinal que chega fora da espera fica
-        // pendente e a proxima espera volta na hora). Sem timer, exceto o de reconexao.
+        // pendente e a proxima espera volta na hora). Sem timer, exceto o de reconexao e o de reabrir o launcher.
         sigset_t blocked, orig, wait_mask;
         sigemptyset(&blocked);
         sigaddset(&blocked, SIGTERM);
@@ -63,6 +63,7 @@ public:
                 if (due <= 0) try_dds();
                 else if (wait < 0 || due < wait) wait = int(due);
             }
+            if (core_.wants_tick() && (wait < 0 || wait > 1000)) wait = 1000;  // launcher a abrir de novo
             struct epoll_event evs[4];
             const int n = epoll_pwait(ep_, evs, 4, wait, &wait_mask);
             for (int i = 0; i < n; i++) {
@@ -72,6 +73,7 @@ public:
             }
             check_spawnd();
             check_dds();
+            core_.tick();
         }
         sigprocmask(SIG_SETMASK, &orig, nullptr);
         server_.shutdown();
@@ -83,6 +85,8 @@ public:
     // CoreEnv
     bool app_lookup(uint32_t uid, AppMeta* out) override { return registry_app_lookup(cfg_.root, uid, out); }
     bool is_home(uint32_t uid) override { return registry_is_home(cfg_.root, uid); }
+    bool home_app(uint32_t* uid) override { return registry_home_uid(cfg_.root, uid); }
+    int64_t now_ms() override { return ::now_ms(); }
     bool app_next(uint32_t after, uint32_t* uid, char* name, size_t cap) override { return registry_next_app(cfg_.root, after, uid, name, cap); }
     void send_client(ConnId c, const BgMsg& m) override { (void)server_.send(c, m); }
     void drop_client(ConnId c) override { server_.drop(c); }

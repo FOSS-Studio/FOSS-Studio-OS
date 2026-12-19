@@ -10,7 +10,8 @@ namespace {
 bool app_uid(uint32_t uid) { return uid >= kOpenAppUidFirst && uid <= kOpenAppUidLast; }
 }  // namespace
 
-AppsCore::AppsCore(CoreEnv& env) : env_(env), n_(0), want_fg_(0) { memset(rec_, 0, sizeof rec_); }
+AppsCore::AppsCore(CoreEnv& env)
+    : env_(env), n_(0), auto_home_(0), spawnd_up_(false), burst_start_(0), tries_(0), gave_up_logged_(false), want_fg_(0) { memset(rec_, 0, sizeof rec_); }
 
 int AppsCore::find(uint32_t uid) const {
     for (uint32_t i = 0; i < n_; i++)
@@ -209,20 +210,28 @@ void AppsCore::spawn_result(const SpMsg& m) {
     Rec& r = rec_[i];
     if (m.code == kSpOk || m.code == kSpRunning) {  // 4: o processo ja existia
         r.state = AppState::Running;
-        const bool go = want_fg_ == m.uid;
+        const bool autoh = auto_home_ == m.uid;
+        if (autoh) auto_home_ = 0;
+        bool go = want_fg_ == m.uid;
+        if (autoh && want_fg_ == 0 && plan_.fg_uid() == 0) go = true;  // abertura automatica: so se ainda ninguem esta na frente
         if (go) {
             want_fg_ = 0;
             switch_to(m.uid, true);
+        } else if (autoh) {
+            send_state(m.uid, kSpBackground);  // processo novo nasce sem estado: diz que esta atras
         }
         reply_waiters(&r, kOpenOk);
+        ensure_home();
         return;
     }
     char b[96];
     snprintf(b, sizeof b, "appsd: spawnd nao criou o app %u (codigo %u)", unsigned(m.uid), unsigned(m.code));
     env_.log(b);
     if (want_fg_ == m.uid) want_fg_ = 0;
+    if (auto_home_ == m.uid) auto_home_ = 0;
     reply_waiters(&r, kOpenFailed);
     remove_at(i);
+    ensure_home();
 }
 
 void describe_exit(uint32_t how, uint32_t value, char* out, size_t cap) {
@@ -260,7 +269,10 @@ void AppsCore::exited(const SpMsg& m) {
     Rec& r = rec_[i];
     if (r.state == AppState::Starting) reply_waiters(&r, kOpenFailed);
     if (want_fg_ == m.uid) want_fg_ = 0;
+    if (auto_home_ == m.uid) auto_home_ = 0;
+    if (plan_.fg_uid() == m.uid) plan_.clear_fg();  // o da frente morreu: ninguem na frente ate o launcher
     remove_at(i);  // trabalho em segundo plano ativo some junto
+    ensure_home();
 }
 
 // O spawnd conta, ao conectar, o que ja roda (o appsd reiniciou e nao guardou nada). Cada app
@@ -296,16 +308,70 @@ void AppsCore::live(const SpMsg& m) {
     if (m.state == kSpForeground) switch_to(m.uid, false);
 }
 
+// O launcher abre sozinho quando ninguem esta na frente [P]: na conexao com o spawnd (partida do sistema, ou o
+// appsd que reiniciou) e quando o app da frente morre ou nao nasce. Nunca tira a frente de quem a tem (so age com
+// fg_uid() == 0, e conferido de novo quando o resultado chega) e nunca passa na frente de um OPEN explicito
+// pendente. Launcher que ja roda mas nao esta na frente vai para a frente sem criar nada. Criar o processo e
+// limitado a kHomeMaxTries por kHomeBurstMs.
+void AppsCore::ensure_home() {
+    if (!spawnd_up_ || plan_.fg_uid() != 0 || want_fg_ != 0 || auto_home_ != 0) return;
+    uint32_t h = 0;
+    if (!env_.home_app(&h) || !app_uid(h)) return;
+    const int i = find(h);
+    if (i >= 0 && rec_[i].state == AppState::Starting) return;  // ja esta nascendo (por um OPEN)
+    if (i >= 0) {
+        switch_to(h, false);
+        return;
+    }
+    const int64_t now = env_.now_ms();
+    if (now - burst_start_ >= kHomeBurstMs || now < burst_start_) {
+        burst_start_ = now;
+        tries_ = 0;
+        gave_up_logged_ = false;
+    }
+    if (tries_ >= kHomeMaxTries) {
+        if (!gave_up_logged_) env_.log("appsd: o launcher nao para de cair, desisto por enquanto");
+        gave_up_logged_ = true;
+        return;
+    }
+    AppMeta meta;
+    memset(&meta, 0, sizeof meta);
+    if (!env_.app_lookup(h, &meta)) return;
+    Rec* r = add(h, AppState::Starting, meta.bg_declared);
+    if (r == nullptr) return;
+    SpMsg sp;
+    memset(&sp, 0, sizeof sp);
+    sp.type = kSpSpawn;
+    sp.uid = h;
+    if (!env_.send_spawnd(sp)) {
+        remove_at(find(h));
+        return;
+    }
+    tries_++;
+    auto_home_ = h;
+    env_.log("appsd: abrindo o launcher");
+}
+
+void AppsCore::tick() { ensure_home(); }
+
 void AppsCore::spawnd_message(const SpMsg& m) {
     if (m.type == kSpResult) spawn_result(m);
     else if (m.type == kSpExited) exited(m);
     else if (m.type == kSpLive) live(m);
 }
 
-void AppsCore::spawnd_connected() { env_.log("appsd: spawnd conectado"); }
+void AppsCore::spawnd_connected() {
+    env_.log("appsd: spawnd conectado");
+    spawnd_up_ = true;
+    tries_ = 0;  // spawnd novo: recomeca a contar
+    gave_up_logged_ = false;
+    ensure_home();  // os LIVE do spawnd chegam antes do resultado deste pedido: quem estava na frente continua
+}
 
 void AppsCore::spawnd_lost() {
     env_.log("appsd: spawnd desconectado");
+    spawnd_up_ = false;
+    auto_home_ = 0;
     for (uint32_t i = 0; i < n_;) {
         if (rec_[i].state == AppState::Starting) {
             reply_waiters(&rec_[i], kOpenFailed);

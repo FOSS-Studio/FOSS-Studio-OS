@@ -17,6 +17,10 @@
 constexpr uint32_t kCoreMaxApps = 64;  // apps ao mesmo tempo [P]
 constexpr uint32_t kCoreWaiters = 8;   // OPEN esperando o mesmo app ser criado [P]
 constexpr uint32_t kCoreNoConn = 0xFFFFFFFFu;
+// Abertura automatica do launcher [P]: no maximo kHomeMaxTries criacoes dentro de kHomeBurstMs; passada
+// a janela, tenta de novo. Sem isso, um launcher que morre ao nascer viraria um laco sem pausa.
+constexpr uint32_t kHomeMaxTries = 5;
+constexpr int64_t kHomeBurstMs = 10000;
 
 typedef uint32_t ConnId;
 
@@ -34,6 +38,11 @@ public:
     virtual bool is_home(uint32_t uid) = 0;
     // O proximo app instalado depois de `after` (0 = do comeco), em ordem de uid; name tem kBgNameField
     // bytes. false = acabou. Perguntado a cada LIST (nada guardado).
+    // O launcher escolhido (arquivo data/system/home + [action.home] no manifesto + instalado). false =
+    // nenhum. Perguntado a cada tentativa de abri-lo (nada guardado).
+    virtual bool home_app(uint32_t* uid) = 0;
+    // Milissegundos de um relogio que so anda para frente (CLOCK_MONOTONIC).
+    virtual int64_t now_ms() = 0;
     virtual bool app_next(uint32_t after, uint32_t* uid, char* name, size_t cap) = 0;
     virtual void send_client(ConnId c, const BgMsg& m) = 0;
     virtual void drop_client(ConnId c) = 0;
@@ -70,6 +79,12 @@ public:
     // quando o canal volta). O app em primeiro plano continua o mesmo.
     void dds_lost();
 
+    // Chamado pelo laco a cada rodada: se nao ha app em primeiro plano, abre o launcher (ver
+    // docs/appsd.md, "O launcher abre sozinho"). Barato quando nao ha nada a fazer.
+    void tick();
+    // Vale acordar o laco logo (ha launcher a abrir de novo)?
+    bool wants_tick() const { return spawnd_up_ && plan_.fg_uid() == 0 && want_fg_ == 0 && auto_home_ == 0; }
+
     uint32_t fg_uid() const { return plan_.fg_uid(); }
     AppState state_of(uint32_t uid) const;
     uint32_t app_count() const { return n_; }
@@ -91,6 +106,7 @@ private:
     void handle_list(ConnId c, uint32_t peer_uid, const BgMsg& m);
     void handle_bg(ConnId c, uint32_t peer_uid, const BgMsg& m);
     void switch_to(uint32_t uid, bool fresh);
+    void ensure_home();
     void spawn_result(const SpMsg& m);
     void exited(const SpMsg& m);
     void live(const SpMsg& m);
@@ -101,5 +117,10 @@ private:
     FgPlan plan_;
     Rec rec_[kCoreMaxApps];
     uint32_t n_;
+    uint32_t auto_home_;  // launcher sendo criado por abertura automatica (0 = nenhum)
+    bool spawnd_up_;
+    int64_t burst_start_;
+    uint32_t tries_;
+    bool gave_up_logged_;
     uint32_t want_fg_;  // ultimo app pedido com sucesso e ainda sem ir ao primeiro plano
 };

@@ -43,6 +43,10 @@ public:
     // kPlanTxnMax; nada muda e out->n = 0.
     bool switch_to(uint32_t uid, PlanOut* out);
 
+    // O app em primeiro plano morreu: nenhum app em primeiro plano (fg_uid() = 0). As janelas dele saem
+    // pelo WINDOW_GONE do DDS. Sem comandos.
+    void clear_fg() { fg_ = 0; }
+
     // Esquece todas as janelas e mantem o app em primeiro plano. Para quando o canal com o
     // DDS cai: ao reconectar o DDS manda um WINDOW_NEW por janela que existe, e as que
     // sumiram nesse meio tempo nao ficam no plano.
