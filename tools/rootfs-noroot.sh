@@ -73,7 +73,19 @@ fi
 if [ "${WITH_TESTAPP:-0}" = "1" ]; then
   build_installer
   g++ -std=c++17 -O2 -static -s $A/testapp.cpp -o $T/testapp
-  $T/testapp-install $S br.foss.testapp 10000 $T/testapp background.audio
+  $T/testapp-install -n Teste $S br.foss.testapp 10000 $T/testapp background.audio
+fi
+# Apps de DEMONSTRACAO, so com WITH_DEMO_APPS=1: enche a grade do launcher (toque e rolagem) com o mesmo
+# executavel de teste sob nomes diferentes. Nao entra no rootfs normal.
+if [ "${WITH_DEMO_APPS:-0}" = "1" ]; then
+  build_installer
+  [ -x $T/testapp ] || g++ -std=c++17 -O2 -static -s $A/testapp.cpp -o $T/testapp
+  n=10010
+  for nome in Relogio Calculadora Notas Camera Galeria Musica Mapas Contatos Agenda Arquivos Clima Ajustes; do
+    id=br.foss.demo.$(echo $nome | tr 'A-Z' 'a-z')
+    $T/testapp-install -n $nome $S $id $n $T/testapp
+    n=$((n+1))
+  done
 fi
 ln -sf /lib64/ld-linux-aarch64.so.1 $S/lib/ld-linux-aarch64.so.1
 # Os servicos que nao sao root (dds 1000, spawnd 1010...) precisam atravessar e ler o
