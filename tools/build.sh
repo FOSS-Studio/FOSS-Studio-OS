@@ -112,7 +112,8 @@ fi
 # DDS NOVO (compositor em system/dds)
 # ══════════════════════════════════════════════════════════════════
 # Gated behind BUILD_DDSD (default: on). O passo ROOTFS instala o dds em /system/dds/dds, o app de
-# prova em /bin/ddsdemo e o inputd (system/inputd, a entrada) em /system/inputd/inputd. O etc/services
+# prova em /bin/ddsdemo, o inputd (system/inputd, a entrada) em /system/inputd/inputd e o launcher
+# (system/launcher) como app em apps/br.foss.launcher. O etc/services
 # sobe o dds e o inputd. Ver docs/compositor.md e docs/inputd.md.
 if [ "${BUILD_DDSD:-true}" = "true" ]; then
     step "DDS novo"
@@ -124,6 +125,10 @@ if [ "${BUILD_DDSD:-true}" = "true" ]; then
     make -C $OS_DIR/system/inputd $OUTPUT/inputd-build/inputd BUILD=$OUTPUT/inputd-build \
         CXX="aarch64-linux-gnu-g++ -static -s" || err "inputd: compilacao falhou"
     ok "inputd compiled"
+    info "Compiling launcher (system/launcher)..."
+    make -C $OS_DIR/system/launcher $OUTPUT/launcher-build/launcher BUILD=$OUTPUT/launcher-build \
+        CXX="aarch64-linux-gnu-g++ -static -s" || err "launcher: compilacao falhou"
+    ok "launcher compiled"
 fi
 
 # ══════════════════════════════════════════════════════════════════

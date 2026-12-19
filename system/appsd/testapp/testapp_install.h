@@ -11,4 +11,6 @@
 //
 // Limite conhecido [?]: sem root o dono da pasta de dados nao pode virar o uid do app; ela
 // fica com modo 0777 so para o teste. O instalador de verdade faz chown para o uid.
-const char* testapp_install(const char* root, const char* id, uint32_t uid, const char* exe_path, const char* perms);
+// name: o nome que o launcher mostra (nullptr = "Teste"). A linha "[action.home]" em perms faz do app o
+// launcher (o manifesto ganha a acao; quem decide qual app e o home e o arquivo data/system/home).
+const char* testapp_install(const char* root, const char* id, uint32_t uid, const char* exe_path, const char* perms, const char* name = nullptr);

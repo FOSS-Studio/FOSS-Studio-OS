@@ -15,3 +15,5 @@ system/spawnd/build/
 sdk/app/out.txt
 system/*/b_*/
 system/init/build/
+system/launcher/build/
+system/launcher/b_*/

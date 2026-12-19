@@ -53,11 +53,23 @@ bool id_ok(const char* id) {
     return true;
 }
 
+// Nome para o manifesto: sem aspas, barra invertida nem caractere de controle (vai entre aspas no TOML).
+bool name_ok(const char* n) {
+    if (!n || !*n || strlen(n) > 100) return false;
+    for (const char* p = n; *p; p++) {
+        const unsigned char c = static_cast<unsigned char>(*p);
+        if (c < 0x20 || c == 0x7f || c == '"' || c == '\\') return false;
+    }
+    return true;
+}
+
 const char* kKeyHex = "0000000000000000000000000000000000000000000000000000000000000000";
 
 }  // namespace
 
-const char* testapp_install(const char* root, const char* id, uint32_t uid, const char* exe_path, const char* perms) {
+const char* testapp_install(const char* root, const char* id, uint32_t uid, const char* exe_path, const char* perms, const char* name) {
+    if (!name) name = "Teste";
+    if (!name_ok(name)) return "nome invalido";
     if (!root || root[0] != '/' || strlen(root) > 400) return "raiz precisa ser um caminho absoluto";
     if (!id_ok(id)) return "id invalido";
     if (uid < 10000 || uid > 19999) return "uid fora da faixa de apps (10000 a 19999)";
@@ -76,12 +88,27 @@ const char* testapp_install(const char* root, const char* id, uint32_t uid, cons
     rec.state = AppState::Installed;
     if (reg_write_app(root, id, rec) != RegError::Ok) return "gravar o registro falhou";
 
-    char text[900];
+    // perms: linhas de permissao; a linha "[action.home]" vira a secao da acao (depois das permissoes, separada por linha em branco)
+    char plines[400] = "";
+    bool home = false;
+    for (const char* q = perms ? perms : ""; *q;) {
+        const char* e = strchr(q, '\n');
+        const size_t len = e ? size_t(e - q) : strlen(q);
+        if (len == 13 && memcmp(q, "[action.home]", 13) == 0) {
+            home = true;
+        } else if (len > 0) {
+            if (strlen(plines) + len + 1 >= sizeof plines) return "permissoes demais";
+            strncat(plines, q, len);
+            strcat(plines, "\n");
+        }
+        q += len + (e ? 1 : 0);
+    }
+    char text[1200];
     const int n = snprintf(text, sizeof text,
-                           "format = 1\nid = \"%s\"\nname = \"Teste\"\nversion = \"1.0.0\"\narchitecture = \"aarch64\"\n"
+                           "format = 1\nid = \"%s\"\nname = \"%s\"\nversion = \"1.0.0\"\narchitecture = \"aarch64\"\n"
                            "type = \"app\"\napi_min = 1\napi_target = 1\ncategory = \"tools\"\nexecutable = \"bin/app\"\n"
-                           "license = \"MIT\"\n%s%s",
-                           id, perms && *perms ? "\n[permission]\n" : "", perms ? perms : "");
+                           "license = \"MIT\"\n%s%s%s",
+                           id, name, *plines ? "\n[permission]\n" : "", plines, home ? "\n[action.home]\n" : "");
     if (n <= 0 || size_t(n) >= sizeof text) return "manifesto grande demais";
     if (reg_write_manifest(root, id, reinterpret_cast<const uint8_t*>(text), size_t(n)) != RegError::Ok) return "gravar o manifesto falhou";
 

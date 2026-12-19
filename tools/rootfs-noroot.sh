@@ -42,16 +42,34 @@ if [ -f $OS/output/appsd-build/appctl ]; then
 else
   echo "aviso: $OS/output/appsd-build/appctl nao existe (rode tools/build.sh)" >&2
 fi
+# O instalador de mentira (system/appsd/testapp): grava registro, manifesto e executavel como o
+# instalador de verdade deixaria. Serve ao launcher e ao app de teste, ate o installd existir.
+A=$OS/system/appsd/testapp
+T=$OS/output/testapp-build
+build_installer() {
+  [ -x $T/testapp-install ] && return 0
+  mkdir -p $T
+  g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I$A -I$OS/sdk/app/lib $A/install_main.cpp $A/install.cpp \
+    $OS/sdk/app/lib/registry.cpp $OS/sdk/app/lib/manifest.cpp $OS/sdk/app/lib/manifest_text.cpp -o $T/testapp-install
+}
+# O launcher (system/launcher, docs/launcher.md): br.foss.launcher como uid 10001, com a fonte ao lado do
+# executavel (apps/<id>/current/share) e data/system/home apontando para ele. Para abrir: appctl open 10001.
+if [ -f $OS/output/launcher-build/launcher ]; then
+  build_installer
+  $T/testapp-install -n Launcher $S br.foss.launcher 10001 $OS/output/launcher-build/launcher "[action.home]"
+  mkdir -p $S/apps/br.foss.launcher/current/share
+  install -m 0644 $OS/system/fonts/DejaVuSans.ttf $S/apps/br.foss.launcher/current/share/DejaVuSans.ttf
+  printf '10001\n' > $S/data/system/home
+  chmod 0644 $S/data/system/home
+else
+  echo "aviso: $OS/output/launcher-build/launcher nao existe (rode tools/build.sh); sem launcher na imagem" >&2
+fi
 # App de TESTE, so com WITH_TESTAPP=1 (nao entra no rootfs normal): instala br.foss.testapp como
 # uid 10000, como o instalador deixaria (registro, manifesto, apps/<id>/current/bin/app e
 # data/<id>). Ele grava $HOME/proof.txt com o que o spawnd lhe deu. Ver system/appsd/testapp.
 if [ "${WITH_TESTAPP:-0}" = "1" ]; then
-  A=$OS/system/appsd/testapp
-  T=$OS/output/testapp-build
-  mkdir -p $T
+  build_installer
   g++ -std=c++17 -O2 -static -s $A/testapp.cpp -o $T/testapp
-  g++ -std=c++17 -O2 -fno-exceptions -fno-rtti -I$A -I$OS/sdk/app/lib $A/install_main.cpp $A/install.cpp \
-    $OS/sdk/app/lib/registry.cpp $OS/sdk/app/lib/manifest.cpp $OS/sdk/app/lib/manifest_text.cpp -o $T/testapp-install
   $T/testapp-install $S br.foss.testapp 10000 $T/testapp background.audio
 fi
 ln -sf /lib64/ld-linux-aarch64.so.1 $S/lib/ld-linux-aarch64.so.1

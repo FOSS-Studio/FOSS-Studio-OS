@@ -101,6 +101,23 @@ int main(int, char** argv) {
     check("instalar-de-novo-e-ok", testapp_install(r, "br.t.demo", 10000, app.c_str(), "background.audio\n") == nullptr &&
                                        registry_app_lookup(r, 10000, &m) && m.bg_declared == 1);
 
+    {  // o nome que o launcher mostra, e o app que vira o home
+        uint32_t u = 0;
+        char n[kBgNameField];
+        check("nome-padrao-e-teste", registry_next_app(r, 9999, &u, n, sizeof n) && u == 10000 && strcmp(n, "Teste") == 0);
+        check("instala-como-launcher", testapp_install(r, "br.t.home", 10093, app.c_str(), "[action.home]\n", "Launcher") == nullptr &&
+                                           registry_next_app(r, 10001, &u, n, sizeof n) && u == 10093 && strcmp(n, "Launcher") == 0);
+        check("sem-o-arquivo-nao-e-home", !registry_is_home(r, 10093));
+        check("com-o-arquivo-e-home", fx_write_home(r, "10093\n", 0644) && registry_is_home(r, 10093) && !registry_is_home(r, 10000));
+        check("nome-com-acento", testapp_install(r, "br.t.acento", 10094, app.c_str(), "", "Configura\xC3\xA7\xC3\xB5" "es") == nullptr &&
+                                     registry_next_app(r, 10093, &u, n, sizeof n) && u == 10094 && strcmp(n, "Configura\xC3\xA7\xC3\xB5" "es") == 0);
+        check("nome-com-aspas-recusado", err_is(testapp_install(r, "br.t.x", 10095, app.c_str(), "", "a\"b"), "nome"));
+        check("nome-com-barra-invertida-recusado", err_is(testapp_install(r, "br.t.x", 10095, app.c_str(), "", "a\\b"), "nome"));
+        check("nome-com-quebra-de-linha-recusado", err_is(testapp_install(r, "br.t.x", 10095, app.c_str(), "", "a\nb"), "nome"));
+        check("nome-vazio-recusado", err_is(testapp_install(r, "br.t.x", 10095, app.c_str(), "", ""), "nome"));
+        check("nome-comprido-demais-recusado", err_is(testapp_install(r, "br.t.x", 10095, app.c_str(), "", std::string(101, 'a').c_str()), "nome"));
+    }
+
     // --- recusas
     check("uid-baixo", err_is(testapp_install(r, "br.t.x", 9999, app.c_str(), ""), "uid"));
     check("uid-alto", err_is(testapp_install(r, "br.t.x", 20000, app.c_str(), ""), "uid"));
@@ -129,6 +146,14 @@ int main(int, char** argv) {
     check("cli-sem-executavel-2", run(inst, {r, "br.t.c", "10004"}, &out) == 2 && out.find("uso:") == 0);
     check("cli-uid-ruim-2", run(inst, {r, "br.t.c", "10x", app}, &out) == 2 && run(inst, {r, "br.t.c", "", app}, &out) == 2);
     check("cli-erro-1", run(inst, {r, "br.t.c", "5", app}, &out) == 1 && out.find("testapp-install:") == 0);
+    {
+        uint32_t u = 0;
+        char n[kBgNameField];
+        check("cli-com-nome", run(inst, {"-n", "Meu App", r, "br.t.cli2", "10097", app, "[action.home]"}, &out) == 0 &&
+                                  registry_next_app(r, 10096, &u, n, sizeof n) && u == 10097 && strcmp(n, "Meu App") == 0);
+        check("cli-nome-sem-valor-e-uso", run(inst, {"-n"}, &out) == 2 && out.find("uso:") == 0);
+        check("cli-nome-ruim-1", run(inst, {"-n", "a\"b", r, "br.t.cli3", "10098", app}, &out) == 1);
+    }
     check("cli-ok-0", run(inst, {r, "br.t.cli", "10003", app, "background.audio"}, &out) == 0 && out.find("instalado como uid 10003") != std::string::npos &&
                           registry_app_lookup(r, 10003, &m) && m.bg_declared == 1);
     check("cli-permissao-demais-2", run(inst, {r, "br.t.c", "10004", app, std::string(300, 'a'), std::string(300, 'b')}, &out) == 2);
