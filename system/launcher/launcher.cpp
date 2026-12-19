@@ -67,6 +67,7 @@ int main(int argc, char** argv) {
     int32_t scroll = 0, pressed = -1;
     TouchTracker touch;
     bool dirty = true;
+    uint32_t gen_seen = dds.generation(win);  // buffers novos (FOREGROUND depois de recolhidos) pedem quadro novo
     bool no_buffer = false;  // sem buffer livre: espera o DDS devolver um, sem girar a 200 Hz
     int64_t next_refresh = 0;
     const uint32_t self_uid = uint32_t(getuid());
@@ -107,6 +108,10 @@ int main(int argc, char** argv) {
             // v0: sem aviso na tela; o codigo (kOpenDenied etc.) vira mensagem quando houver systemui
         }
         if (dds.pump(dirty && !no_buffer ? 5 : 50) < 0) return 2;
+        if (dds.generation(win) != gen_seen) {  // o quadro da geracao antiga nao conta: desenha de novo
+            gen_seen = dds.generation(win);
+            dirty = true;
+        }
         DdsClient::InputEvent ev;
         while (dds.take_input(&ev)) {
             if (ev.key || ev.win != win) continue;

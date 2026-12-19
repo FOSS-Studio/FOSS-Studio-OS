@@ -172,6 +172,15 @@ int main() {
                 fclose(f);
             }
         }
+        {   // FOREGROUND depois de BACKGROUND traz buffers novos: o launcher tem de redesenhar sozinho
+            const uint64_t t = uint64_t(now_ms()) * 1000000ull;
+            check("background-aceito", r.d->core().on_background(1));
+            r.until([] { return false; }, 400);
+            check("foreground-aceito", r.d->core().on_foreground(1, t + 400000000ull));
+            r.d->server().run_actions();
+            check("geracao-nova-nasce-sem-quadro-exibido", r.d->core().shown_handle(1) == 0);
+            check("a-grade-volta-sozinha-com-buffers-novos", r.until([&] { return r.d->core().shown_handle(1) != 0; }, 5000) && r.px(ix, iy) == icon_color(10000));
+        }
         // toque na celula 1 abre o app 10001
         int32_t x1, y1, w1, h1;
         grid_cell_rect(g, 1, 0, &x1, &y1, &w1, &h1);
