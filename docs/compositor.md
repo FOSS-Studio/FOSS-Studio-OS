@@ -96,6 +96,10 @@ dds <fb> <socket> <ctl_socket> [<arquivo_de_uids>]      # ex.: dds /dev/fb0 /dev
   `Scene`, `Compositor` e `Server`, escuta nos dois sockets e marca a tela inteira suja: o primeiro
   quadro pinta tudo de preto. O uid do appsd vem de `etc/uids` (linha `appsd`); sem a linha o log
   avisa e vale 1002. Log em stderr: `dds: tela 1024x768 32bpp (r16:8 g8:8 b0:8) 60000 mHz`.
+- **Log da vida da janela (`watch_windows`):** uma linha por fato, a cada turno: `dds: janela N criada (uid U)`,
+  `janela N viva|recolhendo|recolhida` (muda de estado), `janela N mostrou um quadro (quadros do dds: K)` (quando o
+  quadro exibido passa de nenhum para algum, inclusive depois de buffers novos) e `janela N fechada`. É o jeito de
+  saber, pelo console, se o DDS recebeu e mostrou o quadro de um app. Até 32 janelas acompanhadas. Com `log_fd < 0` não há trabalho.
 - **Turno (`Ddsd::step`):** espera no `epoll` até o menor entre o pedido do compositor
   (`wait_ms`) e 2 s (teto para o sinal de parada, [P]); atende os sockets; se há quadro na hora,
   `frame` + cópia convertida das áreas sujas + `run_actions`. Sem commit, animação ou área suja o

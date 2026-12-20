@@ -36,7 +36,7 @@ protocolo velho).
 ## Como entra na imagem
 
 `tools/build.sh` compila (estático, aarch64) e `tools/rootfs-noroot.sh` instala como `br.foss.launcher`, uid
-**10001**, nome "Launcher", grava `data/system/home` com `10001` e põe a fonte. Quem abre é o `appsd`, sozinho (seção "O launcher abre sozinho" em `docs/appsd.md`); o `appctl open 10001` continua valendo.
+**10001**, nome "Launcher", grava `data/system/home` com `10001` e põe a fonte. Com `WITH_DEMO_APPS=1` instala também 12 apps de demonstração (mesmo executável de teste, nomes diferentes, uids 10010 a 10021) para encher a grade; fora isso o rootfs não os tem. Quem abre é o `appsd`, sozinho (seção "O launcher abre sozinho" em `docs/appsd.md`); o `appctl open 10001` continua valendo.
 
 ## devhost: o sistema sem QEMU [F]
 
@@ -70,4 +70,5 @@ ali), lista vazia e fonte ausente. Com `DUMP_PPM=arq.ppm` o teste grava a tela p
 - Nome só no idioma padrão do manifesto; sem tradução.
 - 256 apps no máximo na lista (`kMaxApps`).
 - Medidas em pixels fixos (16 px de folga do toque, 150 px por célula): sem densidade de tela ainda.
-- Não foi rodado no QEMU nem no celular; o seccomp e o Landlock foram conferidos pela leitura do código, não na prática.
+- Provado em 20/12 [F]: no QEMU o `appsd` abre o launcher sozinho (uid 10001, pelo `spawnd`) e a grade aparece sem toque; o primeiro quadro leva cerca de 5 s (log do dds: janela criada aos 13,2 s, primeiro quadro aos 18,1 s), porque o TCG é lento. No celular, nativo (`devhost`), 23 ms. **Ainda não provado:** toque no QEMU (só no `devhost`) e abrir um app de verdade pela grade.
+- Quando o DDS entrega buffers novos (FOREGROUND depois de BACKGROUND), o quadro da geração antiga não conta; o launcher percebe pela `generation` e redesenha sozinho (`test_e2e` cobre).

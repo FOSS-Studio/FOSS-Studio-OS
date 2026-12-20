@@ -50,7 +50,7 @@ Documentos que acompanham: `docs/uids.md` (0.1), `docs/manifesto.md` (0.2), `doc
 - `memfd_alloc` e `server`: alocador `memfd` com selos SHRINK|GROW|SEAL, `epoll`, `SOCK_SEQPACKET`, `SO_PEERCRED`, `SCM_RIGHTS` com contagem exata, fila de saída limitada (cliente lento é desconectado). Teste com 16536 mensagens válidas sem derrubar ninguém e sem vazar fds.
 - Commits: `0b7f6a1` (3a), `07e35a5` (2b2).
 
-**Não existe ainda:** composição e saída `fbdev` (4), adaptação do framework ao protocolo novo, `appsd`, `inputd`, `installd`, `othinstalld`, `notifd`, `systemui`, launcher (v0 escrito, aberto sozinho pelo `appsd`, ainda não provado no QEMU; `docs/launcher.md`), `userdata.img`, verificador de PIN, `dds_test` contra o `dds.c` antigo (nunca criado; o `dds.c` antigo será substituído).
+**Não existe ainda:** composição e saída `fbdev` (4), adaptação do framework ao protocolo novo, `appsd`, `inputd`, `installd`, `othinstalld`, `notifd`, `systemui`, launcher (v0 pronto: o `appsd` o abre sozinho e a grade aparece no QEMU e, nativo, no celular via `devhost`; falta abrir um app de verdade pela grade; `docs/launcher.md`), `userdata.img`, verificador de PIN, `dds_test` contra o `dds.c` antigo (nunca criado; o `dds.c` antigo será substituído).
 
 **Dívidas e problemas conhecidos**
 - Commit `3c7dda6` com testes falhando no histórico (corrigido depois).

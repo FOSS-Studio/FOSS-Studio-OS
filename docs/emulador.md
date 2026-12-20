@@ -95,14 +95,28 @@ Parar), assistente para escolher o pacote e o perfil, estados visíveis, painel 
 log do console com exportar, captura e gravação, rede desligada por padrão. Fora: loja de apps e bateria
 simulada.
 
+## Como rodar no Termux (20/12) [F]
+
+    python3 -B tools/osb.py pack --out ~/foss.osb         # depois de build.sh e rootfs-noroot.sh
+    (termux-x11 :0 &) ; python3 -B tools/osb.py run ~/foss.osb --vnc        # console no terminal; Ctrl-A X sai
+    DISPLAY=:0 tools/osbview/build/osbview $TMPDIR/osb-$(id -u)/vnc.sock     # outra sessão; o app Termux:X11 aberto
+    python3 -B tools/vnc-probe.py $TMPDIR/osb-$(id -u)/vnc.sock              # diagnóstico: quantos pixels não pretos
+
+- `WITH_DEMO_APPS=1` no `rootfs-noroot.sh` enche a grade do launcher com 12 apps de demonstração.
+- Um QEMU de uma rodada anterior continua vivo e disputa o `vnc.sock`: `pkill -f qemu-system` antes de subir outro.
+- A tela do QEMU é 1280x800 (padrão do `virtio-gpu`) e o TCG leva cerca de 5 s para o primeiro quadro do launcher.
+  Para ver e tocar no sistema na velocidade do aparelho, sem QEMU, existe o `devhost` (`docs/launcher.md`): DDS e
+  launcher nativos, 23 ms no celular; ele não tem `spawnd`/`appsd` de verdade nem uids.
+- No Termux:X11 o toque só clica onde você toca no modo "Simulated touchscreen".
+
 ## O que falta resolver
 
 - **Tela e entrada pelo VNC do QEMU [P].** `osb.py run --vnc` liga `-vnc unix:CAMINHO` (a pasta do socket é
   só do dono) e `tools/osbview` é um cliente RFB minimo que mostra a tela numa janela X11 (Termux:X11) e manda
   o ponteiro e as teclas de volta: um canal só, sem root e sem QMP. Só fala RFB 3.7 ou 3.8 sem senha, pixel
-  de 32 bits e codificação Raw (mais o aviso de mudança de tamanho). O cliente foi testado aqui contra um
-  servidor falso e no Xvfb; **contra um QEMU de verdade ainda não** [?], e a sintaxe `-vnc unix:` do QEMU 11.1 e
-  o desempenho de Raw (4 MB por tela cheia, só as áreas que mudam) também [?]. A APK precisará do mesmo
+  de 32 bits e codificação Raw (mais o aviso de mudança de tamanho). **Provado em 20/12 [F]:** `osb.py run --vnc` +
+  `osbview` no Termux mostram a tela do QEMU 11.1 (a sintaxe `-vnc unix:` funciona). O toque pela janela ainda não
+  foi provado no QEMU [?], e a lentidão do Raw (4 MB por tela cheia) não foi medida separada da do TCG. A APK precisará do mesmo
   cliente em outra linguagem; o protocolo é o contrato.
 - **Entrada.** Pelo VNC (acima). O QMP (`tools/qemu-input.py`) fica como plano B; a tecla foi provada no
   QEMU (`sendkey`), o toque ainda não [?].
@@ -120,7 +134,7 @@ simulada.
 |---|---|---|
 | M0 | Toque no QEMU (`tools/qemu-input.py`) | `ddsdemo: toque desce` no console |
 | M1 | Pacote `.osb` e `osb.py run` com os ajustes (feito) | `python3 tools/test_osb.py`; boot no Termux, tempo antes e depois |
-| M2 | `osbview`: tela do QEMU numa janela X11 por VNC (escrito, testado com servidor falso) | tela ao vivo no Termux:X11 |
+| M2 | `osbview`: tela do QEMU numa janela X11 por VNC (feito, provado em 20/12) | tela ao vivo no Termux:X11 |
 | M3 | Toque e tecla pela janela | `ddsdemo: toque desce` no console |
 | M4 | A APK: QEMU como `libqemu.so`, tela, toque, vários aparelhos | rodando no aparelho |
 | M5 | Medições (boot, quadros por segundo) e testes de interface | tabela em `docs/numeros.md` |

@@ -640,7 +640,7 @@ O app que não declarou tipo nunca entra na classe 2.
 - Testes [F]: `test_msg` (formato, fio, campo torto), `test_core`, `test_appreg`, `test_daemon` (pelo
   socket de verdade) e `test_lookup`; gcc, clang, ASan/UBSan.
 
-## O launcher abre sozinho [P, 19/12]
+## O launcher abre sozinho [F, provado no QEMU em 20/12]
 
 O `appsd` mantém o app escolhido como home (`data/system/home` + `[action.home]`, lido por `registry_home_uid`) aberto:
 
