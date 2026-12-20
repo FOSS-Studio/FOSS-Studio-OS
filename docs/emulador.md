@@ -95,7 +95,24 @@ Parar), assistente para escolher o pacote e o perfil, estados visíveis, painel 
 log do console com exportar, captura e gravação, rede desligada por padrão. Fora: loja de apps e bateria
 simulada.
 
-## Como rodar no Termux (20/12) [F]
+## Fluxo de desenvolvimento em um comando (20/12) [F, testado com repositório e proot de mentira; selftest ainda não rodou no QEMU real [?]]
+
+    tools/dev.sh build     # compila + rootfs com 12 apps de demonstração + empacota ~/foss.osb; "em dia" se nada mudou
+    tools/dev.sh test      # build + selftest (QEMU sem tela)
+    tools/dev.sh view      # build + QEMU com VNC em segundo plano + Termux:X11 + osbview
+    tools/dev.sh native    # devhost: DDS e launcher nativos numa janela X11, sem QEMU (instantâneo)
+
+- `build` guarda em `output/.dev-stamp` um hash do commit, do que está modificado e do conteúdo dos arquivos novos;
+  se for o mesmo e o `.osb` existir, pula tudo. `--force` refaz. Mostra o tempo de cada etapa e, se falhar, o fim do log.
+- `DEV_DRYRUN=1` só imprime os comandos. `OSB=caminho` muda o pacote.
+- `tools/selftest.py [PACOTE] [--timeout S] [--log ARQ] [--app UID] [--launcher UID] [--cmd CMD]` sobe o QEMU sem tela e
+  confere, no console: (1) `appsd` no ar; (2) launcher criou a janela e mostrou um quadro; (3) `appctl open 10010` abre o
+  app e ele mostra um quadro; (4) matar o app fecha a janela e o launcher volta. Imprime `PASSA`/`FALHOU` com o tempo
+  de cada etapa; sai 0 se tudo passou, 1 se falhou (mostra o fim do console), 2 se o uso estiver errado.
+  Log completo em `$TMPDIR/selftest.log`.
+- Testes: `python3 -B tools/test_selftest.py` (convidado de mentira) e `bash tools/test_dev.sh`.
+
+## Como rodar no Termux, passo a passo (20/12) [F]
 
     python3 -B tools/osb.py pack --out ~/foss.osb         # depois de build.sh e rootfs-noroot.sh
     (termux-x11 :0 &) ; python3 -B tools/osb.py run ~/foss.osb --vnc        # console no terminal; Ctrl-A X sai
