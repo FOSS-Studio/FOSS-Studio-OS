@@ -143,7 +143,7 @@ def run(guest, app_uid, launcher_uid, timeout, out):
         return last
 
     # 1. o appsd subiu
-    pos = group("o appsd subiu", [("appsd: no ar", r"appsd: no ar")], 0)
+    pos = group("o appsd subiu", [("appsd: abrindo o launcher", r"appsd: abrindo o launcher")], 0)
     if pos is None:
         return sum(results)
 
