@@ -76,14 +76,21 @@ if [ "${WITH_TESTAPP:-0}" = "1" ]; then
   $T/testapp-install -n Teste $S br.foss.testapp 10000 $T/testapp background.audio
 fi
 # Apps de DEMONSTRACAO, so com WITH_DEMO_APPS=1: enche a grade do launcher (toque e rolagem) com o mesmo
-# executavel de teste sob nomes diferentes. Nao entra no rootfs normal.
+# executavel (system/demoapp: desenha o uid e fecha ao toque) sob nomes diferentes. Sem o demoapp compilado cai
+# no app de teste, que nao desenha nada. Nao entra no rootfs normal.
 if [ "${WITH_DEMO_APPS:-0}" = "1" ]; then
   build_installer
-  [ -x $T/testapp ] || g++ -std=c++17 -O2 -static -s $A/testapp.cpp -o $T/testapp
+  if [ -f $OS/output/demoapp-build/demoapp ]; then
+    DEMO=$OS/output/demoapp-build/demoapp
+  else
+    echo "aviso: $OS/output/demoapp-build/demoapp nao existe (rode tools/build.sh); os demos usam o app de teste, que nao desenha" >&2
+    [ -x $T/testapp ] || g++ -std=c++17 -O2 -static -s $A/testapp.cpp -o $T/testapp
+    DEMO=$T/testapp
+  fi
   n=10010
   for nome in Relogio Calculadora Notas Camera Galeria Musica Mapas Contatos Agenda Arquivos Clima Ajustes; do
     id=br.foss.demo.$(echo $nome | tr 'A-Z' 'a-z')
-    $T/testapp-install -n $nome $S $id $n $T/testapp
+    $T/testapp-install -n $nome $S $id $n $DEMO
     n=$((n+1))
   done
 fi

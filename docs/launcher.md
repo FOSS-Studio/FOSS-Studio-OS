@@ -36,7 +36,7 @@ protocolo velho).
 ## Como entra na imagem
 
 `tools/build.sh` compila (estático, aarch64) e `tools/rootfs-noroot.sh` instala como `br.foss.launcher`, uid
-**10001**, nome "Launcher", grava `data/system/home` com `10001` e põe a fonte. Com `WITH_DEMO_APPS=1` instala também 12 apps de demonstração (mesmo executável de teste, nomes diferentes, uids 10010 a 10021) para encher a grade; fora isso o rootfs não os tem. Quem abre é o `appsd`, sozinho (seção "O launcher abre sozinho" em `docs/appsd.md`); o `appctl open 10001` continua valendo.
+**10001**, nome "Launcher", grava `data/system/home` com `10001` e põe a fonte. Com `WITH_DEMO_APPS=1` instala também 12 apps de demonstração (o `system/demoapp`, nomes diferentes, uids 10010 a 10021) para encher a grade; fora isso o rootfs não os tem. O `demoapp` abre em tela cheia, numa cor que depende do uid, com o uid em dígitos grandes, e **fecha ao soltar o dedo**: é o jeito de voltar ao launcher por enquanto (o `appsd` devolve a frente ao launcher quando o app da frente morre). Sem permissão nenhuma e sem fonte; `make test` em `system/demoapp` (desenho + executável contra um DDS de verdade). Quem abre é o `appsd`, sozinho (seção "O launcher abre sozinho" em `docs/appsd.md`); o `appctl open 10001` continua valendo.
 
 ## devhost: o sistema sem QEMU [F]
 

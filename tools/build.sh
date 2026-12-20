@@ -129,6 +129,10 @@ if [ "${BUILD_DDSD:-true}" = "true" ]; then
     make -C $OS_DIR/system/launcher $OUTPUT/launcher-build/launcher BUILD=$OUTPUT/launcher-build \
         CXX="aarch64-linux-gnu-g++ -static -s" || err "launcher: compilacao falhou"
     ok "launcher compiled"
+    info "Compiling demoapp (system/demoapp)..."
+    make -C $OS_DIR/system/demoapp $OUTPUT/demoapp-build/demoapp BUILD=$OUTPUT/demoapp-build \
+        CXX="aarch64-linux-gnu-g++ -static -s" || err "demoapp: compilacao falhou"
+    ok "demoapp compiled"
 fi
 
 # ══════════════════════════════════════════════════════════════════

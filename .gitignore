@@ -16,4 +16,5 @@ sdk/app/out.txt
 system/*/b_*/
 system/init/build/
 system/launcher/build/
+system/demoapp/build/
 system/launcher/b_*/
