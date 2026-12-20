@@ -53,6 +53,16 @@ public:
 
 private:
     void log(const char* msg);
+    void watch_windows();  // uma linha de log por fato: janela criada, estado, quadro mostrado, fechada
+
+    struct Seen {
+        uint32_t id;
+        int state;
+        bool shown;
+    };
+    static constexpr uint32_t kSeen = 32;
+    Seen seen_[kSeen];
+    uint32_t nseen_;
 
     DdsConfig cfg_;
     ClockFn clock_;

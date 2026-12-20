@@ -255,6 +255,41 @@ static void write_file(const std::string& p, const char* text) {
     if (fd >= 0) { (void)!write(fd, text, strlen(text)); close(fd); }
 }
 
+// o log conta a vida da janela: criada, viva, primeiro quadro, fechada.
+// Funcao a parte: o Ddsd e a tela pesam, e no main (ASan) eles ficariam na pilha o programa inteiro.
+static __attribute__((noinline)) void window_log_test() {
+    {
+        const std::string lp = path_of("wlog");
+        const int lfd = open(lp.c_str(), O_CREAT | O_TRUNC | O_RDWR, 0600);
+        Screen s(F_BGRA);
+        DdsConfig cfg = cfg_for(s, path_of("dds.sock"), path_of("dds-ctl.sock"));
+        cfg.log_fd = lfd;
+        Ddsd d(cfg);
+        check("log-janela: sobe", d.start());
+        run(d, 1);
+        Client c;
+        c.fd = connect_path(path_of("dds.sock"));
+        run(d, 1);
+        check("log-janela: cria", open_window(d, &c, 8, 6) && c.win != 0);
+        run(d, 2);
+        fill(c, 0, 8, 6, 0xFF204080u);
+        send_msg(c.fd, mk(kMsgCommit, {int64_t(c.win), int64_t(c.gen), 0, 0, 0, 8, 6, 0}));
+        run(d, 3);
+        close_client(&c);
+        run(d, 3);
+        char buf[800] = {0};
+        lseek(lfd, 0, SEEK_SET);
+        const ssize_t n = read(lfd, buf, sizeof buf - 1);
+        const char* a = n > 0 ? strstr(buf, "janela 1 criada (uid ") : nullptr;
+        const char* b = a ? strstr(a, "janela 1 viva") : nullptr;
+        const char* q = b ? strstr(b, "janela 1 mostrou um quadro") : nullptr;
+        const char* f = q ? strstr(q, "janela 1 fechada") : nullptr;
+        check("log-janela: criada, viva, quadro e fechada, nessa ordem", f != nullptr);
+        close(lfd);
+        unlink(lp.c_str());
+    }
+}
+
 int main() {
     snprintf(g_dir, sizeof g_dir, "%s/ddsd-%d", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp", int(getpid()));
     mkdir(g_dir, 0700);
@@ -356,6 +391,7 @@ int main() {
         close(lfd);
         unlink(lp.c_str());
     }
+    window_log_test();
     rmdir(g_dir);
     if (failures) { printf("%d FALHOU\n", failures); return 1; }
     printf("todos os testes passaram\n");
