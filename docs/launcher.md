@@ -38,6 +38,22 @@ protocolo velho).
 `tools/build.sh` compila (estático, aarch64) e `tools/rootfs-noroot.sh` instala como `br.foss.launcher`, uid
 **10001**, nome "Launcher", grava `data/system/home` com `10001` e põe a fonte. Quem abre é o `appsd`, sozinho (seção "O launcher abre sozinho" em `docs/appsd.md`); o `appctl open 10001` continua valendo.
 
+## devhost: o sistema sem QEMU [F]
+
+`system/launcher/devhost.cpp` roda o **DDS de verdade e o launcher de verdade** como processos comuns, sem emular
+CPU: a tela do DDS fica na memória e aparece numa janela X11 (Termux:X11 no celular); o clique vira toque no DDS.
+O `appsd` é de mentira (`fakeappsd.h`: lista N apps e anota o `OPEN`). Serve para ver e tocar na grade e para
+medir o peso do sistema sem a emulação. Não testa `spawnd`, `appsd`, uids, Landlock nem seccomp.
+
+    cd system/launcher && make build/devhost build/launcher
+    DISPLAY=:0 build/devhost                       # janela; fechar encerra
+    build/devhost --headless --seconds 5 --ppm tela.ppm
+    opções: --size LxA (480x800) --apps N (12) --scale K --seconds S --tap-cell N --check
+
+No fim imprime o tempo do primeiro quadro do launcher e o tempo médio de um quadro do DDS. Medido no PC (x86,
+nativo): primeiro quadro em ~20 ms, contra ~5 s dentro do QEMU (TCG) no celular. `make test-devhost` confere sem X
+e, se existir `xvfb-run`, com X de mentira e um toque entrando pelo `XSendEvent` (tem de virar `OPEN`).
+
 ## Testes [F]
 
 `make test` em `system/launcher`: grade, gesto, texto, desenho, cliente do `appsd` (contra um servidor de

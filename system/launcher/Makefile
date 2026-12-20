@@ -41,8 +41,18 @@ $(BUILD)/test_%: tests/test_%.cpp tests/check.h $(OBJ) $(APPSD_OBJ)
 > mkdir -p $(dir $@)
 > $(CXX) $(CXXFLAGS) $(filter %.cpp %.o,$^) -o $@
 
+# devhost: o DDS e o launcher como processos comuns, tela numa janela X11 (precisa de -lX11; fora do `all`)
+$(BUILD)/devhost: devhost.cpp fakeappsd.h $(OBJ) $(APPSD_OBJ) $(DDS_OBJ) $(DDSD_OBJ)
+> mkdir -p $(dir $@)
+> $(CXX) $(CXXFLAGS) $(filter %.cpp %.o,$^) -o $@ -lX11
+
+# confere sem X (e, se houver xvfb-run, com X de mentira): o launcher aparece na tela do DDS
+test-devhost: $(BUILD)/devhost $(BUILD)/launcher
+> $(BUILD)/devhost --headless --check --seconds 8 --launcher $(BUILD)/launcher
+> if command -v xvfb-run >/dev/null 2>&1; then xvfb-run -a $(BUILD)/devhost --check --seconds 8 --tap-cell 1 --launcher $(BUILD)/launcher; fi
+
 clean:
 > rm -rf $(BUILD)
 
 -include $(wildcard $(BUILD)/*.d)
-.PHONY: all test clean
+.PHONY: all test test-devhost clean
