@@ -56,7 +56,8 @@ Fatia 4, parte 3, feita em 11/12 [F]: `appctl` (`appctl.*`, `appctl_main.cpp`), 
 linha de comando: `appctl [-s socket] open <uid>` manda `OPEN` ao `appsd` e espera o
 `OPEN_RESULT` (até 10 s). Saída 0 = aberto; 1 = o `appsd` recusou (a mensagem diz o motivo:
 negado, uid fora da faixa, não instalado, processo não criado); 2 = uso errado; 3 = não
-conectou, conexão caiu, resposta inválida ou demorou. Não tem regra própria: o uid vai como
+conectou, conexão caiu, resposta inválida ou demorou; a mensagem diz qual (20/12: ela passou a dizer a causa exata:
+conexão fechada sem resposta, erro de leitura, resposta que não decodifica com tamanho/tipo/erro, ou resposta de outro pedido). Não tem regra própria: o uid vai como
 está e quem decide é o `appsd` (hoje só uid de sistema abre apps [?]). Entrou no
 `tools/build.sh` (passo Appsd, `BUILD_APPSD`), em `tools/rootfs-noroot.sh`
 (`/system/appsd/appsd` e `/bin/appctl`) e no `etc/services` (argumentos do `appsd`).

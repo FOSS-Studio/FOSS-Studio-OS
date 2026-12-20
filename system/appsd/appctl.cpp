@@ -106,11 +106,25 @@ int appctl_run(int argc, char** argv, int out_fd, int err_fd, int timeout_ms) {
         return kAppctlNoLink;
     }
     const ssize_t r = recv(fd, buf, sizeof buf, 0);
+    const int rerr = errno;
     close(fd);
+    if (r < 0) {
+        say(err_fd, "appctl: erro ao ler a resposta do appsd: %s\n", strerror(rerr));
+        return kAppctlNoLink;
+    }
+    if (r == 0) {
+        say(err_fd, "appctl: o appsd fechou a conexao sem responder\n");
+        return kAppctlNoLink;
+    }
     BgMsg res;
-    if (r <= 0 || r > ssize_t(kBgMaxSize) ||
-        bg_decode(buf, size_t(r), 0, BgDir::ToClient, &res) != BgDecodeError::Ok || res.type != kBgOpenResult || res.uid != uid) {
-        say(err_fd, "appctl: o appsd fechou a conexao ou respondeu algo invalido\n");
+    const BgDecodeError de = r > ssize_t(kBgMaxSize) ? BgDecodeError::BadLength : bg_decode(buf, size_t(r), 0, BgDir::ToClient, &res);
+    if (de != BgDecodeError::Ok) {
+        const uint32_t t = r >= 4 ? uint32_t(buf[0]) | uint32_t(buf[1]) << 8 | uint32_t(buf[2]) << 16 | uint32_t(buf[3]) << 24 : 0;
+        say(err_fd, "appctl: resposta invalida do appsd (%d bytes, tipo %u, erro %d)\n", int(r), unsigned(t), int(de));
+        return kAppctlNoLink;
+    }
+    if (res.type != kBgOpenResult || res.uid != uid) {
+        say(err_fd, "appctl: resposta de outro pedido (tipo %u, uid %u)\n", unsigned(res.type), unsigned(res.uid));
         return kAppctlNoLink;
     }
     if (res.code == kOpenOk) {

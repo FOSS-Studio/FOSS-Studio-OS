@@ -144,13 +144,13 @@ int main() {
 
     h.mode = Drop;
     o = run(&srv, {"appctl", "-s", path, "open", "10000"});
-    check("appsd-derruba-sai-3", o.code == kAppctlNoLink && o.out.empty() && !o.err.empty());
+    check("appsd-derruba-sai-3", o.code == kAppctlNoLink && o.out.empty() && o.err.find("fechou a conexao sem responder") != std::string::npos);
     h.mode = WrongUid;
     o = run(&srv, {"appctl", "-s", path, "open", "10000"});
-    check("resposta-de-outro-uid-sai-3", o.code == kAppctlNoLink && o.out.empty());
+    check("resposta-de-outro-uid-sai-3", o.code == kAppctlNoLink && o.out.empty() && o.err.find("outro pedido (tipo 102, uid 10001)") != std::string::npos);
     h.mode = WrongType;
     o = run(&srv, {"appctl", "-s", path, "open", "10000"});
-    check("resposta-de-outro-tipo-sai-3", o.code == kAppctlNoLink && o.out.empty());
+    check("resposta-que-nao-codifica-sai-3", o.code == kAppctlNoLink && o.out.empty() && o.err.find("nao respondeu a tempo") != std::string::npos);
     o = run(&srv, {"appctl", "-s", path, "open", "0"});  // BG_RESULT tem uid 0: so o tipo o denuncia
     check("resposta-de-outro-tipo-com-uid-igual-sai-3", o.code == kAppctlNoLink && o.out.empty());
     h.mode = Silent;
