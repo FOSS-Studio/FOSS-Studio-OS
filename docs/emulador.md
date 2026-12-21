@@ -106,7 +106,7 @@ simulada.
   se for o mesmo e o `.osb` existir, pula tudo. `--force` refaz. Mostra o tempo de cada etapa e, se falhar, o fim do log.
 - `DEV_DRYRUN=1` só imprime os comandos. `OSB=caminho` muda o pacote.
 - `tools/selftest.py [PACOTE] [--timeout S] [--log ARQ] [--app UID] [--launcher UID] [--cmd CMD]` sobe o QEMU sem tela e
-  confere, no console: (1) `appsd` abriu o launcher (`appsd: abrindo o launcher`); (2) launcher criou a janela e mostrou um quadro; (3) `appctl open 10010` abre o
+  confere, no console: (1) `appsd` iniciado (`init: appsd: iniciado`; a linha "abrindo o launcher" nem sempre aparece); (2) launcher criou a janela e mostrou um quadro; (3) `appctl open 10010` abre o
   app e ele mostra um quadro; (4) matar o app fecha a janela e o launcher volta. Imprime `PASSA`/`FALHOU` com o tempo
   de cada etapa; sai 0 se tudo passou, 1 se falhou (mostra o fim do console), 2 se o uso estiver errado.
   Log completo em `$TMPDIR/selftest.log`.

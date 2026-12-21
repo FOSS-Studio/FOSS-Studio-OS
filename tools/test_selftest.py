@@ -20,7 +20,7 @@ FAKE = textwrap.dedent('''
         print(s, flush=True)
     out("[    9.1] init: spawnd: iniciado (pid 52)")
     if mode != "sem_appsd":
-        out("[   10.5] appsd: abrindo o launcher")
+        out("[   10.5] init: appsd: iniciado")
     if mode == "morre_cedo":
         sys.exit(0)
     if mode == "sem_appsd":
@@ -95,7 +95,7 @@ class T(unittest.TestCase):
         n, out = self.go("sem_appsd", timeout=1)
         self.assertEqual(n, 0)
         self.assertIn("FALHOU", out)
-        self.assertIn("appsd: abrindo o launcher", out)
+        self.assertIn("init: appsd: iniciado", out)
 
     def test_guest_que_morre_cedo(self):
         n, out = self.go("morre_cedo")
