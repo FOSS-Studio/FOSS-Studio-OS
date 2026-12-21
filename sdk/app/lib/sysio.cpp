@@ -5,7 +5,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <string.h>
-#include <sys/random.h>
+#include <sys/syscall.h>
 #include <termios.h>
 #include <unistd.h>
 
@@ -14,6 +14,9 @@ extern "C" {
 }
 
 namespace {
+
+// A syscall direta: o bionic so declara getrandom() a partir da API 28 e o Termux compila com API menor.
+ssize_t getrandom(void* buf, size_t n, unsigned flags) { return syscall(SYS_getrandom, buf, n, flags); }
 
 volatile sig_atomic_t g_signalled = 0;
 
