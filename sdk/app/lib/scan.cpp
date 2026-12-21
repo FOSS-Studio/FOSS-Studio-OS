@@ -244,7 +244,7 @@ bool scan_dir(const char* root_in, ScanResult* r) {
     memcpy(full, root, rl + 1);
     rel[0] = 0;
     walk(r, full, rl, rel, 0, true);
-    if (manifest_ok) cross_check(r);
+    if (manifest_ok && !r->too_many) cross_check(r);  // lista cortada na ordem do disco: diria "ausente" do que existe
     qsort(r->entries, r->entry_count, sizeof(ScanEntry), cmp_entry);
     return r->problem_total == 0;
 }
