@@ -51,6 +51,14 @@ public:
         owner[p] = {u, g};
         return 0;
     }
+    std::vector<std::string> tree_calls;
+    int change_owner_tree(const char* p, uid_t u, gid_t g) override {
+        tree_calls.push_back(p);
+        if (fail_on == p) return EACCES;
+        if (!dirs.count(p)) return ENOENT;
+        owner[p] = {u, g};
+        return 0;
+    }
 };
 struct Runner : ServiceRunner {
     std::vector<std::string> missing;
@@ -106,6 +114,56 @@ int main() {
         check("dev-entregue", fs.owner["/dev/fb0"] == std::make_pair(1000u, 1000u) && fs.owner["/dev/input0"].first == 1000);
         check("root-nao-mexe-em-dev", fs.owner["/dev/fb0"].first != 0);
         check("cgroup-pronto", fs.dirs.count("/cg/fso/spawnd") && fs.owner["/cg/fso"].first == 1010 && l.has("spawnd: cgroup fso/spawnd pronto"));
+    }
+    {  // own=: cria se faltar, passa o dono; "/*" percorre a arvore; falha conta e o resto segue
+        FakeFs fs;
+        fs.dirs["/data"] = true;
+        Runner r;
+        Log l;
+        ServiceTable t;
+        memset(&t, 0, sizeof t);
+        ServiceSpec in = spec("installd", 1003);
+        snprintf(in.own[0], sizeof in.own[0], "/data");
+        in.own_tree[0] = false;
+        snprintf(in.own[1], sizeof in.own[1], "/data/system");
+        in.own_tree[1] = true;
+        snprintf(in.own[2], sizeof in.own[2], "/apps");
+        in.own_tree[2] = true;
+        in.nown = 3;
+        t.s[t.n++] = in;
+        check("own-sem-falhas", prepare_services(fs, t, r, "/cg", l) == 0);
+        check("own-pasta-existente-so-muda-o-dono", fs.owner["/data"] == std::make_pair(1003u, 1003u) && fs.tree_calls.size() == 2);
+        check("own-cria-o-que-falta", fs.dirs.count("/data/system") && fs.dirs.count("/apps"));
+        check("own-arvore-so-com-barra-asterisco", fs.tree_calls[0] == "/data/system" && fs.tree_calls[1] == "/apps" &&
+                                                    fs.owner["/data/system"].first == 1003 && fs.owner["/apps"].first == 1003);
+    }
+    {
+        FakeFs fs;
+        fs.fail_on = "/data";
+        Runner r;
+        Log l;
+        ServiceTable t;
+        memset(&t, 0, sizeof t);
+        ServiceSpec in = spec("installd", 1003);
+        snprintf(in.own[0], sizeof in.own[0], "/data");
+        snprintf(in.own[1], sizeof in.own[1], "/apps");
+        in.own_tree[1] = true;
+        in.nown = 2;
+        t.s[t.n++] = in;
+        check("own-falha-conta-e-segue", prepare_services(fs, t, r, "/cg", l) == 1 && l.has("installd: dono de /data") && fs.owner["/apps"].first == 1003);
+    }
+    {  // executavel ausente: nao mexe nas pastas
+        FakeFs fs;
+        Runner r;
+        r.missing = {"/bin/installd"};
+        Log l;
+        ServiceTable t;
+        memset(&t, 0, sizeof t);
+        ServiceSpec in = spec("installd", 1003);
+        snprintf(in.own[0], sizeof in.own[0], "/apps");
+        in.nown = 1;
+        t.s[t.n++] = in;
+        check("own-executavel-ausente", prepare_services(fs, t, r, "/cg", l) == 0 && !fs.dirs.count("/apps") && fs.owner.empty());
     }
     {  // executavel ausente: nada e preparado para ele
         FakeFs fs;

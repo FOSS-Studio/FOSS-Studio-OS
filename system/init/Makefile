@@ -8,7 +8,7 @@ CXXFLAGS := -std=c++17 -O2 -g -fno-exceptions -fno-rtti -Wall -Wextra -Werror -M
 DDS_OBJ := $(BUILD)/dds_uidtab.o
 
 LIB_OBJ := $(BUILD)/services.o $(BUILD)/initfs.o $(BUILD)/cgtree.o $(BUILD)/start.o $(BUILD)/supervisor.o $(BUILD)/splash_draw.o $(BUILD)/prepare.o $(BUILD)/tables.o $(BUILD)/boot.o $(DDS_OBJ)
-TESTS := $(BUILD)/test_services $(BUILD)/test_cgtree $(BUILD)/test_start $(BUILD)/test_supervisor $(BUILD)/test_splash_draw $(BUILD)/test_prepare $(BUILD)/test_tables $(BUILD)/test_loop
+TESTS := $(BUILD)/test_services $(BUILD)/test_cgtree $(BUILD)/test_start $(BUILD)/test_supervisor $(BUILD)/test_splash_draw $(BUILD)/test_prepare $(BUILD)/test_tables $(BUILD)/test_loop $(BUILD)/test_initfs
 
 all: $(LIB_OBJ) $(BUILD)/init
 

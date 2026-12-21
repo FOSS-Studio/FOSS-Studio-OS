@@ -6,12 +6,17 @@
 // O uid vem de etc/uids pelo nome (um so lugar para os numeros); o gid e igual ao uid.
 // Opcoes (antes do "--"):
 //   root              roda como uid 0, sem consultar etc/uids (ex.: o console de depuracao)
-//   caps=a,b          so estas permissoes (capabilities) ficam: setuid, setgid, kill. Chegam
+//   caps=a,b          so estas permissoes (capabilities) ficam: setuid, setgid, kill, chown,
+//                     dac_override, fowner. Chegam
 //                     ao programa como ambient; todas as outras somem, ate do limite maximo
 //   nofile=N          limite de arquivos abertos (1 a 1048576)
 //   delegate=pasta    o init prepara o cgroup <pasta>, entrega ao uid do servico e o inicia
 //                     em <pasta>/<nome> (ver cgtree.h)
 //   dev=/dev/a,/dev/b o init passa o dono destes dispositivos ao uid do servico
+//   own=/p1,/p2/*     o init cria (modo 0755, se faltar) estas pastas e passa o dono ao uid do servico.
+//                     So dentro de /data e /apps (ou eles mesmos). Com "/*" no fim a arvore toda muda de
+//                     dono, mas so se a pasta de cima ainda nao for do uid (primeiro boot ou imagem nova);
+//                     sem "/*" so a pasta. Assim o instalador pode gravar o que a imagem trouxe de pronto.
 //   tty=/dev/x        o servico ganha este terminal como entrada, saida e erro
 // Comentario com '#'; linhas vazias e CRLF sao aceitos.
 #pragma once
@@ -25,6 +30,7 @@ constexpr size_t kSvcNameMax = 31;
 constexpr size_t kSvcArgMax = 8;      // com o executavel
 constexpr size_t kSvcStrMax = 255;    // um caminho ou argumento
 constexpr size_t kSvcDevMax = 4;
+constexpr size_t kSvcOwnMax = 4;
 constexpr size_t kSvcFileMax = 8192;  // bytes lidos de um arquivo
 constexpr uint32_t kSvcNofileMax = 1048576;
 
@@ -38,6 +44,9 @@ struct ServiceSpec {
     char tty[64];       // "" = nenhum
     char dev[kSvcDevMax][64];
     uint32_t ndev;
+    char own[kSvcOwnMax][64];  // sem o "/*" final
+    bool own_tree[kSvcOwnMax];
+    uint32_t nown;
     char argv[kSvcArgMax][kSvcStrMax + 1];  // argv[0] = executavel
     uint32_t argc;
 };
@@ -51,7 +60,7 @@ enum class SvcError : uint8_t {
     Ok, Io, TooBig, TooMany, BadLine, BadName, DupName,
     NoUid,       // o nome nao esta em etc/uids (e nao e root)
     BadUid,      // o nome resolve para o uid 0: use a opcao root
-    BadOption, BadCap, BadNofile, BadDev, BadTty, BadDelegate, BadExe, TooManyArgs,
+    BadOption, BadCap, BadNofile, BadDev, BadOwn, BadTty, BadDelegate, BadExe, TooManyArgs,
 };
 
 // Em erro, *bad_line (se nao nulo) diz a linha (a partir de 1) e *out fica vazio.

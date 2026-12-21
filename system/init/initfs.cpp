@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 #include "initfs.h"
 
+#include <ftw.h>
+
 #include <errno.h>
 #include <fcntl.h>
 #include <string.h>
@@ -46,4 +48,25 @@ int RealInitFs::make_dir(const char* path, mode_t mode) { return mkdir(path, mod
 
 int RealInitFs::change_owner(const char* path, uid_t uid, gid_t gid) {
     return fchownat(AT_FDCWD, path, uid, gid, AT_SYMLINK_NOFOLLOW) == 0 ? 0 : errno;
+}
+
+namespace {
+uid_t g_tree_uid;
+gid_t g_tree_gid;
+int g_tree_err;
+int tree_cb(const char* p, const struct stat*, int, struct FTW*) {
+    if (fchownat(AT_FDCWD, p, g_tree_uid, g_tree_gid, AT_SYMLINK_NOFOLLOW) != 0 && g_tree_err == 0) g_tree_err = errno;
+    return 0;  // segue mesmo com erro: melhor deixar o resto certo
+}
+}  // namespace
+
+int RealInitFs::change_owner_tree(const char* path, uid_t uid, gid_t gid) {
+    struct stat st;
+    if (lstat(path, &st) != 0) return errno;
+    if (st.st_uid == uid) return 0;  // ja e do servico: nao refaz a arvore a cada boot
+    g_tree_uid = uid;
+    g_tree_gid = gid;
+    g_tree_err = 0;
+    if (nftw(path, tree_cb, 16, FTW_PHYS | FTW_MOUNT) != 0 && g_tree_err == 0) g_tree_err = errno ? errno : EIO;
+    return g_tree_err;
 }

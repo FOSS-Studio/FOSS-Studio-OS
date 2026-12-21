@@ -3,6 +3,7 @@
 
 #include "cgtree.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -23,6 +24,18 @@ int prepare_services(InitFs& fs, const ServiceTable& table, ServiceRunner& runne
                 const int e = fs.change_owner(s.dev[d], s.uid, s.gid);
                 if (e != 0) {
                     snprintf(m, sizeof m, "init: %s: dono de %s: %s", s.name, s.dev[d], strerror(e));
+                    log.line(m);
+                    failed++;
+                }
+            }
+        }
+        if (!s.root) {
+            for (uint32_t o = 0; o < s.nown; o++) {
+                int e = fs.make_dir(s.own[o], 0755);
+                if (e == EEXIST) e = 0;
+                if (e == 0) e = s.own_tree[o] ? fs.change_owner_tree(s.own[o], s.uid, s.gid) : fs.change_owner(s.own[o], s.uid, s.gid);
+                if (e != 0) {
+                    snprintf(m, sizeof m, "init: %s: dono de %s: %s", s.name, s.own[o], strerror(e));
                     log.line(m);
                     failed++;
                 }

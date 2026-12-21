@@ -58,7 +58,7 @@ acordavam à toa (o `spawnd` 10 vezes por segundo para olhar se algum app morreu
 5. Monta `/dev/vda` em `/mnt`, move `proc`, `sys` e `dev` para lá e troca a raiz.
 6. `/dev/socket` (modo 1777), `/tmp` (tmpfs 1777) e o cgroup v2 em `/sys/fs/cgroup`.
 7. Lê `etc/uids` e `etc/services`; se falhar, usa a tabela de emergência (só o console).
-8. Prepara: dono dos `dev=` e a árvore de cgroup de quem pede `delegate=`.
+8. Prepara: dono dos `dev=`, dono das pastas de `own=` e a árvore de cgroup de quem pede `delegate=`.
 9. Laço: recolhe todo filho (`waitpid(-1)`), inicia o que está na hora, dorme até o
    próximo prazo ou até `SIGCHLD` (teto de 1 s).
 
@@ -93,11 +93,12 @@ bytes. Qualquer erro recusa o arquivo inteiro e diz o número da linha.
 
 | Opção | Efeito |
 |---|---|
-| `root` | roda como root (uid 0). Não vale junto com `caps` nem `delegate` |
-| `caps=setuid,setgid,kill` | permissões que o serviço mantém (as outras somem do limite máximo). Hoje só essas três |
+| `root` | roda como root (uid 0). Não vale junto com `caps`, `delegate` nem `own` |
+| `caps=setuid,setgid,kill` | permissões que o serviço mantém (as outras somem do limite máximo): `setuid`, `setgid`, `kill`, `chown`, `dac_override`, `fowner` (as três últimas, desde 21/12, para o `installd`) |
 | `nofile=N` | limite de arquivos abertos, 1 a 1048576 |
 | `delegate=nome` | o serviço vive em `<cgroot>/<nome>/<serviço>` (ver abaixo) |
 | `dev=/dev/a,/dev/b` | até 4 dispositivos que o init entrega ao uid do serviço |
+| `own=/p1,/p2/*` | até 4 pastas dentro de `/data` ou `/apps` (ou elas mesmas): o init cria (0755) se faltar e passa o dono ao uid do serviço. Com `/*` no fim a árvore toda muda de dono, mas só se a pasta de cima ainda não for do uid (primeiro boot ou imagem nova; nos boots seguintes não percorre de novo). Serve para o instalador poder gravar o que a imagem trouxe pronto. Asterisco só no fim, sem `..`, sem repetir |
 | `tty=/dev/x` | terminal do serviço (entrada, saída e terminal de controle) |
 
 Sem `root`, o uid e o gid vêm de `etc/uids` pelo nome do serviço; nome ausente é erro, e

@@ -66,6 +66,7 @@ public:
         owner[path] = {u, g};
         return 0;
     }
+    int change_owner_tree(const char*, uid_t, gid_t) override { return ENOSYS; }
     size_t index_of(const std::string& prefix) const {
         for (size_t i = 0; i < log.size(); i++)
             if (log[i].compare(0, prefix.size(), prefix) == 0) return i;

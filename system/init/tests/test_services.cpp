@@ -30,7 +30,7 @@ static bool is(const std::string& text, SvcError want) {
 }
 
 int main() {
-    const char* ut = "init 0\ndds 1000\nappsd 1002\nspawnd 1010\n";
+    const char* ut = "init 0\ndds 1000\nappsd 1002\ninstalld 1003\nspawnd 1010\n";
     check("uids-prontos", uid_table_parse(ut, strlen(ut), &uids, nullptr) == UidTabError::Ok);
 
     {  // uma linha completa
@@ -103,6 +103,21 @@ int main() {
         check("dev-item-vazio", is("dds dev=/dev/a,,/dev/b -- /bin/x\n", SvcError::BadDev));
         check("dev-demais", is("dds dev=/dev/a,/dev/b,/dev/c,/dev/d,/dev/e -- /bin/x\n", SvcError::BadDev));
         check("dev-quatro", parse("dds dev=/dev/a,/dev/b,/dev/c,/dev/d -- /bin/x\n") == SvcError::Ok && T.s[0].ndev == 4);
+        check("cap-chown-dac-fowner", parse("installd caps=chown,dac_override,fowner -- /bin/x\n") == SvcError::Ok &&
+                                          T.s[0].caps == ((uint64_t(1) << CAP_CHOWN) | (uint64_t(1) << CAP_DAC_OVERRIDE) | (uint64_t(1) << CAP_FOWNER)));
+        check("own-ok", parse("installd own=/data,/data/system/*,/apps/* -- /bin/x\n") == SvcError::Ok && T.s[0].nown == 3 &&
+                            strcmp(T.s[0].own[0], "/data") == 0 && !T.s[0].own_tree[0] &&
+                            strcmp(T.s[0].own[1], "/data/system") == 0 && T.s[0].own_tree[1] &&
+                            strcmp(T.s[0].own[2], "/apps") == 0 && T.s[0].own_tree[2]);
+        check("own-fora-de-data-e-apps", is("installd own=/etc -- /bin/x\n", SvcError::BadOwn) && is("installd own=/ -- /bin/x\n", SvcError::BadOwn) &&
+                                             is("installd own=/datax -- /bin/x\n", SvcError::BadOwn) && is("installd own=/system/x -- /bin/x\n", SvcError::BadOwn));
+        check("own-com-ponto-ponto", is("installd own=/data/../etc -- /bin/x\n", SvcError::BadOwn) && is("installd own=/data//x -- /bin/x\n", SvcError::BadOwn));
+        check("own-barra-no-fim", is("installd own=/data/ -- /bin/x\n", SvcError::BadOwn));
+        check("own-asterisco-so-no-fim", is("installd own=/data/*/x -- /bin/x\n", SvcError::BadOwn) && is("installd own=/data* -- /bin/x\n", SvcError::BadOwn));
+        check("own-item-vazio-e-repetido", is("installd own=/data,,/apps -- /bin/x\n", SvcError::BadOwn) && is("installd own=/data,/data/* -- /bin/x\n", SvcError::BadOwn));
+        check("own-demais", is("installd own=/data/a,/data/b,/data/c,/data/d,/data/e -- /bin/x\n", SvcError::BadOwn));
+        check("own-opcao-repetida", is("installd own=/data own=/apps -- /bin/x\n", SvcError::BadOption));
+        check("own-com-root", is("shell root own=/data -- /bin/sh\n", SvcError::BadOption));
         check("tty-fora-de-dev", is("shell root tty=/tmp/x -- /bin/sh\n", SvcError::BadTty));
         check("delegate-maiusculo", is("spawnd delegate=Fso -- /bin/x\n", SvcError::BadDelegate));
         check("delegate-com-barra", is("spawnd delegate=a/b -- /bin/x\n", SvcError::BadDelegate));

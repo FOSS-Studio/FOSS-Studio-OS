@@ -16,6 +16,9 @@ public:
     virtual int write_file(const char* path, const char* text) = 0;
     virtual int make_dir(const char* path, mode_t mode) = 0;  // EEXIST: ja existe
     virtual int change_owner(const char* path, uid_t uid, gid_t gid) = 0;  // sem seguir link
+    // Passa o dono de path e de tudo que esta dentro (sem seguir link), MAS so se path ainda nao for
+    // do uid: pasta que ja e do servico nao e percorrida de novo a cada boot. 0 ou um errno.
+    virtual int change_owner_tree(const char* path, uid_t uid, gid_t gid) = 0;
 };
 
 class RealInitFs : public InitFs {
@@ -24,4 +27,5 @@ public:
     int write_file(const char* path, const char* text) override;
     int make_dir(const char* path, mode_t mode) override;
     int change_owner(const char* path, uid_t uid, gid_t gid) override;
+    int change_owner_tree(const char* path, uid_t uid, gid_t gid) override;
 };

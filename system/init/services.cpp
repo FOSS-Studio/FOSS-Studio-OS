@@ -55,6 +55,9 @@ bool cap_number(const char* name, int* cap) {
     if (strcmp(name, "setuid") == 0) *cap = CAP_SETUID;
     else if (strcmp(name, "setgid") == 0) *cap = CAP_SETGID;
     else if (strcmp(name, "kill") == 0) *cap = CAP_KILL;
+    else if (strcmp(name, "chown") == 0) *cap = CAP_CHOWN;
+    else if (strcmp(name, "dac_override") == 0) *cap = CAP_DAC_OVERRIDE;
+    else if (strcmp(name, "fowner") == 0) *cap = CAP_FOWNER;
     else return false;
     return true;
 }
@@ -89,7 +92,7 @@ SvcError parse_line(char* line, const UidTable& uids, ServiceSpec* sp) {
     memcpy(sp->name, tok[0], strlen(tok[0]) + 1);
 
     size_t i = 1;
-    bool have_root = false, have_caps = false, have_nofile = false, have_delegate = false, have_dev = false, have_tty = false;
+    bool have_root = false, have_caps = false, have_nofile = false, have_delegate = false, have_dev = false, have_own = false, have_tty = false;
     for (; i < nt && strcmp(tok[i], "--") != 0; i++) {
         char* t = tok[i];
         char* eq = strchr(t, '=');
@@ -128,6 +131,23 @@ SvcError parse_line(char* line, const UidTable& uids, ServiceSpec* sp) {
                     return true;
                 }))
                 return SvcError::BadDev;
+        } else if (strcmp(t, "own") == 0) {
+            if (have_own) return SvcError::BadOption;
+            have_own = true;
+            if (!each_item(v, [&](char* d) {
+                    size_t n = strlen(d);
+                    const bool tree = n > 2 && d[n - 2] == '/' && d[n - 1] == '*';
+                    if (tree) d[n - 2] = 0;
+                    const bool in_data = strcmp(d, "/data") == 0 || strncmp(d, "/data/", 6) == 0;
+                    const bool in_apps = strcmp(d, "/apps") == 0 || strncmp(d, "/apps/", 6) == 0;
+                    if (sp->nown == kSvcOwnMax || strchr(d, '*') || !(in_data || in_apps) || !safe_path(d, "/", sizeof sp->own[0])) return false;
+                    for (uint32_t k = 0; k < sp->nown; k++)
+                        if (strcmp(sp->own[k], d) == 0) return false;
+                    memcpy(sp->own[sp->nown], d, strlen(d) + 1);
+                    sp->own_tree[sp->nown++] = tree;
+                    return true;
+                }))
+                return SvcError::BadOwn;
         } else if (strcmp(t, "tty") == 0) {
             if (have_tty) return SvcError::BadOption;
             have_tty = true;
@@ -151,7 +171,7 @@ SvcError parse_line(char* line, const UidTable& uids, ServiceSpec* sp) {
     }
 
     if (have_root) {
-        if (have_caps || have_delegate) return SvcError::BadOption;  // sem uid para entregar nada
+        if (have_caps || have_delegate || have_own) return SvcError::BadOption;  // sem uid para entregar nada
         sp->root = true;
         sp->uid = sp->gid = 0;
     } else {
@@ -248,6 +268,7 @@ const char* services_error_str(SvcError e) {
         case SvcError::BadCap: return "capability desconhecida (so setuid, setgid, kill)";
         case SvcError::BadNofile: return "nofile ruim";
         case SvcError::BadDev: return "dev ruim";
+        case SvcError::BadOwn: return "own ruim";
         case SvcError::BadTty: return "tty ruim";
         case SvcError::BadDelegate: return "delegate ruim";
         case SvcError::BadExe: return "executavel ruim (caminho absoluto, sem .. nem //)";
