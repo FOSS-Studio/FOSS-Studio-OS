@@ -65,7 +65,8 @@ bool atomic_write(const char* dir, const char* name, const char* data, size_t n)
     if (snprintf(fin, sizeof fin, "%s/%s", dir, name) >= int(sizeof fin)) return false;
     const int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     if (fd < 0) return false;
-    bool ok = write_all(fd, data, n) && fsync(fd) == 0;
+    // fchmod: o modo nao pode depender do umask de quem grava (appsd e spawnd, outros uids, precisam ler)
+    bool ok = fchmod(fd, 0644) == 0 && write_all(fd, data, n) && fsync(fd) == 0;
     if (close(fd) != 0) ok = false;
     if (ok) ok = rename(tmp, fin) == 0;
     if (!ok) {
