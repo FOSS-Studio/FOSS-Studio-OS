@@ -18,8 +18,18 @@ enum class InstallError : uint8_t {
     Io,
 };
 
+// Ganchos opcionais de quem instala (o installd). Tudo zerado = comportamento de linha de comando.
 struct InstallOptions {
     bool downgrade;
+    // Quem descomprime os chunks; nullptr = o zstd deste processo. O installd passa um que fala com o
+    // filho sem privilegio. O que ele devolve e conferido contra o indice assinado de qualquer jeito.
+    const FrameDecoder* decoder;
+    // Chamado depois de extrair e conferir, com o uid ja decidido e ANTES de gravar o registro (o
+    // registro e o ponto em que o app existe). Cria/ajusta a pasta de dados data/<id> (o installd
+    // faz o chown para o uid do app). Pode ser chamado de novo numa atualizacao: tem de ser idempotente.
+    // false = a instalacao e desfeita e o resultado e Io. nullptr = nao faz nada.
+    bool (*prepare_data)(void* ctx, const char* root, const char* id, uint32_t uid);
+    void* prepare_ctx;
 };
 
 struct InstallResult {

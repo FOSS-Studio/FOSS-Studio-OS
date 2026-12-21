@@ -92,7 +92,7 @@ static void flip(const char* path, long off_from_start, long off_from_end) {
 }
 
 static InstallError inst(const char* pkg, bool down) {
-    InstallOptions o;
+    InstallOptions o = {};
     o.downgrade = down;
     install_file(root, pkg, o, &R);
     return R.code;
@@ -144,6 +144,18 @@ static bool man_is(const char* id, const char* pkgfile) {
 
 static int count_entries(const char* rel) {
     DIR* d = opendir(path(rel));
+    if (!d) return -1;
+    int n = 0;
+    while (struct dirent* e = readdir(d))
+        if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) n++;
+    closedir(d);
+    return n;
+}
+
+static int count_entries_in(const char* rt, const char* rel) {
+    char p[400];
+    snprintf(p, sizeof p, "%s/%s", rt, rel);
+    DIR* d = opendir(p);
     if (!d) return -1;
     int n = 0;
     while (struct dirent* e = readdir(d))
@@ -322,7 +334,7 @@ int main() {
         reg_init(root4);
         snprintf(tp4, sizeof tp4, "%s/data/system/packages/.tmp-%d", root4, int(getpid()));
         mkdir(tp4, 0755);
-        InstallOptions o;
+        InstallOptions o = {};
         o.downgrade = false;
         check("nova-falha-no-registro", !install_file(root4, a10, o, &R) && R.code == InstallError::RegistryFailed);
         {
@@ -398,7 +410,7 @@ int main() {
         char np[200];
         snprintf(np, sizeof np, "%s/data/system/next-uid", root2);
         wr(np, "10010\n", 6, 0644);
-        InstallOptions o;
+        InstallOptions o = {};
         o.downgrade = false;
         check("removido-chave-diferente", !install_file(root2, b11, o, &R) && R.code == InstallError::KeyMismatch);
         check("removido-mesma-chave", install_file(root2, a10, o, &R) && R.uid == 10007 && !R.updated);
@@ -421,7 +433,7 @@ int main() {
         reg_init(root3);
         snprintf(np, sizeof np, "%s/data/system/next-uid", root3);
         wr(np, "20000\n", 6, 0644);
-        InstallOptions o;
+        InstallOptions o = {};
         o.downgrade = false;
         check("uids-esgotados", !install_file(root3, a10, o, &R) && R.code == InstallError::NoUids);
         char sd[200], ap[200];
@@ -429,6 +441,85 @@ int main() {
         snprintf(ap, sizeof ap, "%s/apps/br.exemplo.app", root3);
         struct stat st;
         check("uids-esgotados-limpo", stat(ap, &st) != 0);
+    }
+
+    // decodificador de fora (o installd usa um que fala com o filho sem privilegio) e gancho da pasta de dados
+    {
+        struct Dec {
+            int fd;
+            int calls;
+            int mode;  // 0 certo, 1 bytes errados com Ok, 2 recusa, 3 bytes certos mas um bit trocado
+        } dec{-1, 0, 0};
+        auto decode = [](void* c, uint64_t off, uint32_t csz, uint32_t sz, uint8_t* out) -> PkgError {
+            Dec* d = static_cast<Dec*>(c);
+            d->calls++;
+            if (d->mode == 2) return PkgError::ChunkDecompressFailed;
+            uint8_t comp[kChunkSize + 1024];
+            if (csz > sizeof comp || pread(d->fd, comp, csz, off_t(off)) != ssize_t(csz)) return PkgError::ReadFailed;
+            if (d->mode == 1) {
+                memset(out, 0x41, sz);
+                return PkgError::Ok;
+            }
+            const PkgError e = decode_frame(comp, csz, sz, out);
+            if (e == PkgError::Ok && d->mode == 3) out[0] ^= 1;
+            return e;
+        };
+        FrameDecoder fdec{decode, &dec};
+        struct Hook {
+            int calls;
+            uint32_t uid;
+            char id[64];
+            bool ok;
+        } hook{0, 0, "", true};
+        auto prep = [](void* c, const char* rt, const char* id, uint32_t uid) {
+            Hook* h = static_cast<Hook*>(c);
+            h->calls++;
+            h->uid = uid;
+            snprintf(h->id, sizeof h->id, "%s", id);
+            char d[300];
+            snprintf(d, sizeof d, "%s/data/%s", rt, id);
+            mkdir(d, 0700);  // o installd faz isto e o chown
+            return h->ok;
+        };
+        dec.fd = open(a10, O_RDONLY);
+        InstallOptions o = {};
+        o.decoder = &fdec;
+        o.prepare_data = prep;
+        o.prepare_ctx = &hook;
+        char rt[160];
+        auto fresh = [&](const char* name) {
+            snprintf(rt, sizeof rt, "%s/%s", base, name);
+            mkdir(rt, 0755);
+            reg_init(rt);
+        };
+        AppRecord rec;
+
+        fresh("rootd1");
+        dec.mode = 1;
+        check("decodificador-bytes-errados-recusado", !install_file(rt, a10, o, &R) && R.code == InstallError::ExtractFailed &&
+                                                          R.pkg.code == PkgError::ChunkHashMismatch);
+        check("decodificador-errado-nao-instala", reg_read_app(rt, "br.exemplo.app", &rec) == RegError::NotFound && hook.calls == 0);
+        dec.mode = 3;
+        check("decodificador-bit-trocado-recusado", !install_file(rt, a10, o, &R) && R.pkg.code == PkgError::ChunkHashMismatch);
+        dec.mode = 2;
+        check("decodificador-recusa", !install_file(rt, a10, o, &R) && R.code == InstallError::ExtractFailed &&
+                                          R.pkg.code == PkgError::ChunkDecompressFailed);
+        check("falhas-deixam-staging-vazio", count_entries_in(rt, "data/system/staging") == 0);
+
+        dec.mode = 0;
+        dec.calls = 0;
+        check("decodificador-certo-instala", install_file(rt, a10, o, &R) && R.code == InstallError::Ok && dec.calls > 0);
+        check("gancho-chamado-uma-vez-com-uid-e-id", hook.calls == 1 && hook.uid == R.uid && strcmp(hook.id, "br.exemplo.app") == 0);
+        check("pasta-de-dados-criada-antes-do-registro", reg_read_app(rt, "br.exemplo.app", &rec) == RegError::Ok && rec.uid == hook.uid);
+
+        fresh("rootd2");
+        hook.calls = 0;
+        hook.ok = false;
+        check("gancho-falha-desfaz", !install_file(rt, a10, o, &R) && R.code == InstallError::Io && hook.calls == 1 &&
+                                         reg_read_app(rt, "br.exemplo.app", &rec) == RegError::NotFound &&
+                                         count_entries_in(rt, "data/system/staging") == 0 &&
+                                         count_entries_in(rt, "data/system/manifests") == 0);
+        close(dec.fd);
     }
 
     // arquivo que nao e pacote

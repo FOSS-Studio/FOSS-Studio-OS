@@ -227,7 +227,7 @@ struct Out {
 };
 bool out_sink(void* c, const uint8_t* d, size_t n) { return write_all(((Out*)c)->fd, d, n); }
 
-bool extract(const VerifiedPackage& vp, const char* stage, InstallResult* r) {
+bool extract(const VerifiedPackage& vp, const FrameDecoder& dec, const char* stage, InstallResult* r) {
     const Index& ix = vp.index();
     PackageError pe;
     memset(&pe, 0, sizeof pe);
@@ -254,7 +254,7 @@ bool extract(const VerifiedPackage& vp, const char* stage, InstallResult* r) {
             return fail(r, InstallError::ExtractFailed, "não consegui criar %.*s: %s",
                         int(f.name_len), (const char*)f.name, strerror(errno));
         Out o{fd};
-        bool ok = read_file(vp, i, out_sink, &o, &pe);
+        bool ok = read_file_with(vp, dec, i, out_sink, &o, &pe);
         if (ok) ok = fchmod(fd, f.mode ? 0755 : 0644) == 0 && fsync(fd) == 0;
         if (close(fd) != 0) ok = false;
         if (!ok) {
@@ -365,7 +365,9 @@ bool install_locked(const char* root, const Source& src, const InstallOptions& o
     snprintf(stage, sizeof stage, "%s/data/system/staging/%d-%d", root, int(getpid()), ++counter);
     if (mkdir(stage, 0755) != 0)
         return fail(r, InstallError::Io, "não consegui criar o staging: %s", strerror(errno));
-    if (!extract(*vp, stage, r) || !verify_staged(*vp, stage, r)) {
+    LocalDecoderState local_state;
+    const FrameDecoder local = local_decoder(&local_state, &src);
+    if (!extract(*vp, opt.decoder ? *opt.decoder : local, stage, r) || !verify_staged(*vp, stage, r)) {
         (void)rm_rf(stage);
         return false;
     }
@@ -379,6 +381,11 @@ bool install_locked(const char* root, const Source& src, const InstallOptions& o
                         ue == RegError::NoUids ? "acabaram os uids (10000 a 19999)"
                                                : "não consegui reservar o uid");
         }
+    }
+
+    if (opt.prepare_data && !opt.prepare_data(opt.prepare_ctx, root, m.id, uid)) {
+        (void)rm_rf(stage);
+        return fail(r, InstallError::Io, "não consegui preparar a pasta de dados de %s", m.id);
     }
 
     char appdir[kPath], ver[40], dest[kPath];

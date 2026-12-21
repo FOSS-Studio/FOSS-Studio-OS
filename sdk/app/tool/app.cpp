@@ -649,7 +649,7 @@ int install_cmd(int argc, char** argv) {
         } else return usage();
     }
     if (root[0] == 0) return usage();
-    InstallOptions o;
+    InstallOptions o = {};
     o.downgrade = down;
     static InstallResult R;
     const bool ok = install_file(root, argv[2], o, &R);

@@ -215,6 +215,17 @@ sempre recusada; downgrade só com `--downgrade` e, havendo
 `remove` apaga app, dados e registro (uid não reutilizado);
 `--manter-dados` marca `removed` e mantém `data/<id>`.
 
+## Quem descomprime os chunks [D, 21/12]
+
+A leitura de chunks (`read_chunk_with`) confere tudo o que o índice assinado diz: limites do
+chunk, tamanho e SHA-256 do resultado. Quem só transforma bytes é um `FrameDecoder` (`package.h`);
+o padrão é o zstd do próprio processo (`frame.cpp`, o único arquivo que fala com o zstd). O
+`installd` usa outro, que pede a um filho sem privilégio: o que o filho devolver é conferido
+contra o índice de qualquer jeito, então um filho comprometido não consegue gravar byte que a
+assinatura não cobre. `InstallOptions` ganhou `decoder` e `prepare_data` (gancho chamado depois de
+extrair e conferir, antes do registro, para criar `data/<id>` com o dono certo; idempotente).
+Tudo zerado = comportamento de antes (ferramenta `app`).
+
 ## Em aberto
 
 - códigos de erro do leitor de pacote

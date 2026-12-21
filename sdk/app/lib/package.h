@@ -150,15 +150,42 @@ private:
 
 // ---- Parte 5c2: chunks (so sobre um VerifiedPackage) ----
 
+// Quem descomprime um quadro zstd. A leitura de chunks confere tudo o que o indice assinado diz
+// (limites, tamanho, SHA-256 do resultado); o decodificador so transforma bytes. Assim o zstd,
+// que e a parte maior e mais exposta, pode rodar em outro processo sem privilegio (system/installd)
+// sem que o processo que grava precise confiar nele.
+// decode: le comp_size bytes do pacote em file_off (posicao no arquivo, ja conferida contra a regiao
+// de dados) e escreve exatamente `size` bytes em out (kChunkSize bytes disponiveis). Devolve
+// PkgError::Ok, ou o motivo (ChunkDecompressFailed, ChunkSizeMismatch, ReadFailed...).
+struct FrameDecoder {
+    PkgError (*decode)(void* ctx, uint64_t file_off, uint32_t comp_size, uint32_t size, uint8_t* out);
+    void* ctx;
+};
+
+// Decodifica um quadro ja lido em memoria: exatamente um quadro zstd, sem sobra, declarando o tamanho
+// do indice; saida limitada a 64 KiB. Usado pelo decodificador local e pelo filho do installd.
+PkgError decode_frame(const uint8_t* comp, uint32_t comp_size, uint32_t size, uint8_t* out);
+
+// O decodificador do proprio processo: pread na fonte do pacote + decode_frame.
+// `holder` guarda o estado; o resultado vale enquanto holder e src viverem.
+struct LocalDecoderState {
+    const Source* src;
+};
+FrameDecoder local_decoder(LocalDecoderState* holder, const Source* src);
+
 // Descomprime e confere o chunk k. out tem de ter kChunkSize bytes. So
 // devolve true depois de conferir tamanho e SHA-256; em falha, out e zerado.
+bool read_chunk_with(const VerifiedPackage& vp, const FrameDecoder& dec, uint32_t k, uint8_t* out,
+                     uint32_t* n, PackageError* err);
 bool read_chunk(const VerifiedPackage& vp, uint32_t k, uint8_t* out, uint32_t* n,
-                PackageError* err);
+                PackageError* err);  // decodificador local
 
 // Destino dos bytes de um arquivo. Devolve false para parar (disco cheio...).
 typedef bool (*ChunkSink)(void* ctx, const uint8_t* data, size_t n);
 
 // Percorre os chunks do arquivo i, em ordem, entregando cada um ja
 // verificado. Memoria constante (um chunk por vez).
+bool read_file_with(const VerifiedPackage& vp, const FrameDecoder& dec, uint32_t i, ChunkSink sink,
+                    void* ctx, PackageError* err);
 bool read_file(const VerifiedPackage& vp, uint32_t i, ChunkSink sink, void* ctx,
-               PackageError* err);
+               PackageError* err);  // decodificador local
