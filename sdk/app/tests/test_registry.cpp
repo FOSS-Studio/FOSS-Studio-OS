@@ -9,6 +9,7 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include "tmpdir.h"
 
 static int failures = 0;
 static char root[64];
@@ -50,7 +51,7 @@ static const char* GOOD =
     "format = 1\nuid = 10000\nversion = \"1.2.3\"\nkey = \"34ada0c2f33f58d20085ec927246060e2b48f34314760717a8140b0374c9bd5a\"\nstate = \"installed\"\n";
 
 int main() {
-    strcpy(root, "/tmp/regXXXXXX");
+    tmp_template(root, sizeof root, "regXXXXXX");
     if (!mkdtemp(root)) { printf("mkdtemp falhou\n"); return 1; }
     check("init", reg_init(root) == RegError::Ok);
     check("init-de-novo", reg_init(root) == RegError::Ok);

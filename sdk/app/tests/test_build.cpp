@@ -11,6 +11,7 @@
 extern "C" {
 #include "monocypher.h"
 #include "monocypher-ed25519.h"
+#include "tmpdir.h"
 }
 
 static int failures = 0;
@@ -67,9 +68,9 @@ static void fresh() {
         const int rc = system(cmd);
         (void)rc;
     }
-    strcpy(root, "/tmp/buildXXXXXX");
+    tmp_template(root, sizeof root, "buildXXXXXX");
     if (!mkdtemp(root)) { printf("mkdtemp falhou\n"); exit(1); }
-    strcpy(outp, "/tmp/outXXXXXX");
+    tmp_template(outp, sizeof outp, "outXXXXXX");
     const int fd = mkstemp(outp);
     if (fd < 0) { printf("mkstemp falhou\n"); exit(1); }
     close(fd);
@@ -198,7 +199,7 @@ int main() {
     scan_dir(root, &R);
     path_of("icon.png", p, sizeof p);
     unlink(p);
-    symlink("bin/calc", p);                // virou symlink
+    if (symlink("bin/calc", p) != 0) printf("symlink falhou\n");              // virou symlink
     check("arquivo-virou-symlink", !do_build(&be));
     scan_free(&R);
 

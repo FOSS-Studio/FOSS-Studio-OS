@@ -7,6 +7,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "tmpdir.h"
 
 static int failures = 0;
 static char dir[64];
@@ -47,7 +48,7 @@ static bool exists(const char* rel) {
 }
 
 int main() {
-    strcpy(dir, "/tmp/outXXXXXX");
+    tmp_template(dir, sizeof dir, "outXXXXXX");
     if (!mkdtemp(dir)) { printf("mkdtemp falhou\n"); return 1; }
     char in[256], out[256], want[256];
 

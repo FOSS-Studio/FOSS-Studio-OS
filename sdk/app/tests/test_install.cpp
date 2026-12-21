@@ -15,6 +15,7 @@
 extern "C" {
 #include "monocypher.h"
 #include "monocypher-ed25519.h"
+#include "tmpdir.h"
 }
 
 static int failures = 0;
@@ -165,7 +166,7 @@ static int count_entries_in(const char* rt, const char* rel) {
 }
 
 int main() {
-    strcpy(base, "/tmp/instXXXXXX");
+    tmp_template(base, sizeof base, "instXXXXXX");
     if (!mkdtemp(base)) { printf("mkdtemp falhou\n"); return 1; }
     snprintf(root, sizeof root, "%s/root", base);
     mkdir(root, 0755);

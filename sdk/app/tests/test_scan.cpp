@@ -8,6 +8,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "tmpdir.h"
 
 static int failures = 0;
 static char root[64];
@@ -73,7 +74,7 @@ static void fresh() {
         const int rc = system(cmd);
         (void)rc;
     }
-    strcpy(root, "/tmp/scanXXXXXX");
+    tmp_template(root, sizeof root, "scanXXXXXX");
     if (!mkdtemp(root)) { printf("mkdtemp falhou\n"); exit(1); }
     put("manifest", manifest("bin/calc", "icon.png"), 0644);
     put("bin/calc", "ELF", 0755);
@@ -144,7 +145,7 @@ int main() {
     {
         char p[512];
         path_of("link", p, sizeof p);
-        symlink("bin/calc", p);
+        if (symlink("bin/calc", p) != 0) printf("symlink falhou\n");
     }
     expect("symlink", 1, "link", "symlink");
 
@@ -223,7 +224,7 @@ int main() {
         char p[512];
         path_of("manifest", p, sizeof p);
         unlink(p);
-        symlink("icon.png", p);
+        if (symlink("icon.png", p) != 0) printf("symlink falhou\n");
     }
     expect("manifest-symlink", 1, "manifest", "regular");
     fresh(); put("manifest", "format = 2\n", 0644);
