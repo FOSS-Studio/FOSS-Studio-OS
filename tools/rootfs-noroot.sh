@@ -121,7 +121,7 @@ if [ "${WITH_INSTALL_TEST:-0}" = "1" ]; then
     printf 'format = 1\nid = "br.foss.instalado"\nname = "Instalado"\nversion = "1.0.0"\narchitecture = "aarch64"\ntype = "app"\napi_min = 1\napi_target = 1\ncategory = "tools"\nexecutable = "bin/app"\nlicense = "MIT"\n' > $IT/src/manifest
     install -m 0755 $OS/output/demoapp-build/demoapp $IT/src/bin/app
     chmod 0644 $IT/src/manifest
-    rm -f $IT/key $IT/demo.app
+    rm -f $IT/key $IT/key.pub $IT/demo.app
     printf 'senha-so-do-teste\n' | $APPTOOL keygen $IT/key --senha-fd 0 >/dev/null
     printf 'senha-so-do-teste\n' | $APPTOOL pack $IT/src $IT/key $IT/demo.app --senha-fd 0 --nivel 3 >/dev/null
     mkdir -p $S/test
