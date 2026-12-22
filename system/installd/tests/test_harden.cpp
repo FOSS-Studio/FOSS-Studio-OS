@@ -59,6 +59,17 @@ template <class F> static int in_child(F f, char* out = nullptr, size_t cap = 0)
     waitpid(p, &st, 0);
     return st;
 }
+// Tamanho atual do espaco de enderecos: o limite do teste e "isto + 64 MiB", porque em alguns sistemas
+// (Android) o processo ja tem bem mais que 256 MiB mapeados.
+static uint64_t vm_size() {
+    FILE* f = fopen("/proc/self/statm", "r");
+    unsigned long long pages = 0;
+    if (f) {
+        if (fscanf(f, "%llu", &pages) != 1) pages = 0;
+        fclose(f);
+    }
+    return uint64_t(pages) * uint64_t(sysconf(_SC_PAGESIZE));
+}
 static bool killed_by_sys(int st) { return WIFSIGNALED(st) && WTERMSIG(st) == SIGSYS; }
 static bool exited_ok(int st) { return WIFEXITED(st) && WEXITSTATUS(st) == 0; }
 
@@ -100,7 +111,7 @@ int main() {
         int st = in_child([&](int w) {
             HardenOptions h;
             memset(&h, 0, sizeof h);
-            h.as_limit = 256ull << 20;
+            h.as_limit = vm_size() + (64ull << 20);
             h.keep[0] = w;
             h.nkeep = 1;
             char e[160];
@@ -213,7 +224,8 @@ int main() {
             char e[160];
             say(w, harden_drop_ids(1004, 1004, e, sizeof e) ? "trocou" : "recusou");
         }, out, sizeof out);
-        check("sem-root-a-troca-de-uid-recusa", exited_ok(st) && strcmp(out, "recusou") == 0);
+        // no Android o filtro do proprio sistema mata app que tenta trocar de uid: tambem vale como recusa
+        check("sem-root-a-troca-de-uid-recusa", (exited_ok(st) && strcmp(out, "recusou") == 0) || killed_by_sys(st));
     }
     (void)err;
 
