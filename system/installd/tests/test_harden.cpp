@@ -156,7 +156,7 @@ int main() {
         {"open", [] { const int r = open("/etc/passwd", O_RDONLY); (void)r; }},
         {"openat", [] { const long r = syscall(SYS_openat, -100, "/etc/passwd", 0, 0); (void)r; }},
         {"socket", [] { const int r = socket(AF_UNIX, SOCK_STREAM, 0); (void)r; }},
-        {"fork", [] { const long r = syscall(SYS_fork == 0 ? SYS_getpid : SYS_clone, 0, 0, 0, 0, 0); (void)r; }},
+        {"fork", [] { const long r = syscall(SYS_clone, 0, 0, 0, 0, 0); (void)r; }},
         {"execve", [] { const long r = syscall(SYS_execve, "/bin/true", nullptr, nullptr); (void)r; }},
         {"setuid", [] { const long r = syscall(SYS_setuid, 0); (void)r; }},
         {"unlink", [] { const long r = syscall(SYS_unlinkat, -100, "/tmp/x", 0); (void)r; }},
