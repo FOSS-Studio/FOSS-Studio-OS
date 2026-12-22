@@ -31,6 +31,12 @@ TESTS := $(BUILD)/test_sha256 $(BUILD)/test_manifest_text $(BUILD)/test_manifest
 
 all: $(LIB_OBJ) $(BUILD)/app
 
+# so a biblioteca (os objetos): quem linka o instalador em outro programa (system/installd) usa este alvo
+lib: $(LIB_OBJ)
+
+# a biblioteca mais o que os testes de quem usa o instalador precisam para montar pacotes
+testlib: $(LIB_OBJ) $(BUILD)/lib/build.o $(ZCOMP_OBJ)
+
 test: $(TESTS) $(BUILD)/app
 > for t in $(TESTS); do ./$$t || exit 1; done
 > sh tests/e2e_keygen.sh $(BUILD)/app
@@ -80,4 +86,4 @@ clean:
 > rm -rf $(BUILD)
 
 -include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
-.PHONY: all test clean
+.PHONY: all lib testlib test clean
