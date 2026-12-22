@@ -111,6 +111,7 @@ simulada.
   de cada etapa; sai 0 se tudo passou, 1 se falhou (mostra o fim do console), 2 se o uso estiver errado.
   Log completo em `$TMPDIR/selftest.log`.
 - `--install /test/demo.app [--id ID]` (o `dev.sh test` passa): mais 3 etapas, pelo installd de verdade: `instctl install` (devolve o uid), o app instalado abre, aparece e fecha, `instctl remove` e o `appsd` passa a recusar o uid. O `/test/demo.app` é o demoapp empacotado e assinado no build com uma chave descartável (`WITH_INSTALL_TEST=1`, `tools/rootfs-noroot.sh`). **[?]** ainda não rodou no QEMU real: é a prova de que o seccomp do decodificador basta na imagem.
+- `tools/guestrun.py [PACOTE] [--espera S] "cmd 1" "cmd 2"...`: sobe o pacote sem tela, espera o boot (30 s) e roda os comandos no shell do guest, mostrando a saída de cada um (`ps`, `ls -ln`, `dmesg`). Serve para olhar dentro do sistema quando o selftest falha.
 - Testes: `python3 -B tools/test_selftest.py` (convidado de mentira) e `bash tools/test_dev.sh`.
 
 ## Como rodar no Termux, passo a passo (20/12) [F]

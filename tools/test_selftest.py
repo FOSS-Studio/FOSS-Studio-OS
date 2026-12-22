@@ -170,5 +170,36 @@ class T(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
 
 
+GUESTSH = textwrap.dedent('''
+    import sys
+    print("[ 1.0] init: shell: iniciado (pid 5)", flush=True)
+    for l in sys.stdin:
+        l = l.strip()
+        if l.startswith("poweroff"):
+            break
+        print(l, flush=True)  # eco do comando digitado, como o console de verdade
+        if "; echo FIM" in l:
+            print("saida de " + l.split(";")[0], flush=True)
+            print(l.split("echo ")[1].replace("$?", "0"), flush=True)
+''')
+
+
+class GuestRun(unittest.TestCase):
+    def test_mostra_a_saida_de_cada_comando(self):
+        d = tempfile.mkdtemp()
+        f = os.path.join(d, "g.py")
+        with open(f, "w") as fh:
+            fh.write(GUESTSH)
+        env = dict(os.environ, GUESTRUN_CMD="%s -u %s" % (sys.executable, f), TMPDIR=d)
+        r = subprocess.run([sys.executable, os.path.join(HERE, "guestrun.py"), "--espera", "0", "--timeout", "3", "ls -l", "ps"],
+                           capture_output=True, text=True, timeout=60, env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.splitlines(), ["$ ls -l", "saida de ls -l", "$ ps", "saida de ps"])
+
+    def test_uso_errado(self):
+        r = subprocess.run([sys.executable, os.path.join(HERE, "guestrun.py")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
