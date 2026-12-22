@@ -52,6 +52,7 @@ int main() {
     if (FX_ASAN) { cfg.seccomp = false; cfg.decoder_as_limit = 0; }
 
     InstMsg r = install(cfg, v1);
+    if (r.code != kInstOk) printf("# primeira instalacao: code=%u lib=%u texto=[%s]\n", unsigned(r.code), unsigned(r.lib), r.text);
     check("instala", r.code == kInstOk && r.uid >= 10000 && r.updated == 0);
     const uint32_t uid = r.uid;
     check("registro-tem-o-app", fx_uid_of(root, "br.exemplo.app") == uid);
