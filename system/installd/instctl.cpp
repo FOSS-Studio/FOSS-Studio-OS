@@ -115,7 +115,7 @@ int talk(const char* sock, const InstMsg& req, int fd, int out_fd, int err_fd, i
         return kInstctlNoLink;
     }
     if (res.code == kInstOk) {
-        if (req.type == kInstInstall) say(out_fd, "%s (uid %u%s)\n", res.text, unsigned(res.uid), res.updated ? ", atualizado" : "");
+        if (req.type == kInstInstall) say(out_fd, "%s%s\n", res.text, res.updated ? " [atualizado]" : "");
         else say(out_fd, "%s\n", res.text);
         return kInstctlOk;
     }

@@ -17,6 +17,12 @@ inputd dev=/dev/input/event0,/dev/input/event1,/dev/input/event2,/dev/input/even
 # de controle do DDS. Sobe sem o spawnd ou sem o DDS e reconecta sozinho quando aparecerem.
 appsd -- /system/appsd/appsd / /dev/socket/appsd /dev/socket/spawnd /dev/socket/dds-ctl
 
+# Instala e remove apps (docs/installd.md). Argumentos: raiz, socket e uid do filho decodificador.
+# setuid/setgid e chown: o filho sem privilegio e a pasta de dados do app; dac_override e fowner: remover
+# a pasta de dados (do uid do app). own= entrega ao uid 1003 o que ele escreve (a imagem vem com donos
+# arbitrarios).
+installd caps=setuid,setgid,chown,dac_override,fowner own=/data,/data/system/*,/apps/* -- /system/installd/installd / /dev/socket/installd 1004
+
 # Cria os processos dos apps: so setuid e setgid, e mora em fso/spawnd no cgroup
 # (docs/init.md). Argumentos: raiz, base do cgroup, socket.
 spawnd caps=setuid,setgid nofile=32768 delegate=fso -- /system/spawnd/spawnd / /sys/fs/cgroup/fso /dev/socket/spawnd

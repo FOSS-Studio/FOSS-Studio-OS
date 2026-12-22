@@ -1,7 +1,8 @@
 # installd: instalação e remoção de apps
 
-Estado: **código e testes prontos (patch 0106); ainda não entra na imagem** (isso é o
-patch 0107: `tools/build.sh`, `etc/services`, `tools/rootfs-noroot.sh`). Marcas:
+Estado: código e testes prontos; **entra na imagem** (`tools/build.sh` passo Installd,
+`etc/services`, `tools/rootfs-noroot.sh`). O selftest do QEMU (`tools/dev.sh test`) instala,
+abre, fecha e remove um app de verdade pelo installd. Marcas:
 **[F]** feito e testado, **[D]** decisão, **[?]** ainda não verificado ou em aberto.
 
 ## O que é
@@ -70,7 +71,7 @@ só permite `read, write, pread64, close, exit, exit_group, rt_sigreturn, brk, m
 mremap, mprotect, madvise`. Qualquer outra chamada mata o processo (`SECCOMP_RET_KILL_PROCESS`).
 Se o filho não conseguir se prender, ele sai com 111 e a instalação falha: **nunca** roda
 sem a prisão. Testado em x86_64 (filtro também montado para aarch64). **[F]**
-**[?]** Falta provar no QEMU aarch64 estático que a lista basta (patch 0107): se faltar uma
+**[?]** Falta provar no QEMU aarch64 estático que a lista basta (selftest etapa 5): se faltar uma
 chamada, o sintoma é "o decodificador foi morto" no texto do erro.
 
 ## Instalar e atualizar
@@ -95,7 +96,7 @@ Saídas: 0 feito; 1 recusado (texto no stderr); 2 uso errado; 3 sem resposta (in
 conexão caiu, resposta inválida ou mais de 10 min). Instalar pacote grande no QEMU demora, por
 isso o tempo é longo. **[F]**
 
-## Como o init sobe (patch 0107)
+## Como o init sobe
 
     installd caps=setuid,setgid,chown,dac_override,fowner own=/data,/data/system/*,/apps/* -- /system/installd/installd / /dev/socket/installd 1004
 

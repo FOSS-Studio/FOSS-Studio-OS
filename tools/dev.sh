@@ -24,17 +24,17 @@ run()  { if [ "$DRY" = 1 ]; then echo "+ $*"; return 0; fi; "$@"; }
 
 # Roda um comando no ambiente do build (Debian do proot, ou direto), com os demos ligados.
 in_build() {
-    local inner="export MOSB_OS=/home/devzin/os WITH_DEMO_APPS=1; cd /home/devzin/os && $1"
+    local inner="export MOSB_OS=/home/devzin/os WITH_DEMO_APPS=1 WITH_INSTALL_TEST=1; cd /home/devzin/os && $1"
     if command -v proot-distro >/dev/null 2>&1; then
         run proot-distro login debian --bind "$ROOT:/home/devzin/os" -- bash -c "$inner"
     else
-        run bash -c "export MOSB_OS=$ROOT WITH_DEMO_APPS=1; cd $ROOT && $1"
+        run bash -c "export MOSB_OS=$ROOT WITH_DEMO_APPS=1 WITH_INSTALL_TEST=1; cd $ROOT && $1"
     fi
 }
 
 # O que identifica o estado do codigo: o commit, o que esta modificado e o que e novo (o conteudo dos arquivos novos tambem conta; o que o .gitignore tira nao).
 stamp() {
-    { git -C "$ROOT" rev-parse HEAD; git -C "$ROOT" diff HEAD | sha1sum; git -C "$ROOT" status --porcelain | sha1sum; git -C "$ROOT" ls-files -o --exclude-standard -z | (cd "$ROOT" && xargs -0 -r sha1sum) | sha1sum; echo "demo=1"; } | sha1sum | cut -c1-40
+    { git -C "$ROOT" rev-parse HEAD; git -C "$ROOT" diff HEAD | sha1sum; git -C "$ROOT" status --porcelain | sha1sum; git -C "$ROOT" ls-files -o --exclude-standard -z | (cd "$ROOT" && xargs -0 -r sha1sum) | sha1sum; echo "demo=1 inst=1"; } | sha1sum | cut -c1-40
 }
 
 step_time() { local t0=$1; echo $(( $(date +%s) - t0 )); }
@@ -79,7 +79,7 @@ do_build() {
 do_test() {
     do_build
     say "selftest (sobe o QEMU sem tela; leva alguns minutos no TCG)"
-    run python3 -B "$ROOT/tools/selftest.py" "$OSB"
+    run python3 -B "$ROOT/tools/selftest.py" "$OSB" --install /test/demo.app
 }
 
 do_view() {

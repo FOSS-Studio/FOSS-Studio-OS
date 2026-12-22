@@ -3,12 +3,16 @@
 console, que cada etapa aconteceu. Sem tela, sem toque, sem olhar nada: imprime PASSA ou FALHOU por etapa.
 
   python3 tools/selftest.py [PACOTE.osb] [--timeout S] [--log ARQ] [--app UID] [--launcher UID]
+                            [--install /CAMINHO/NO/GUEST.app [--id ID]]
                             [--cmd "COMANDO"]   (outro jeito de subir o guest: para testes)
 
 O que confere (as linhas vem do log do dds e do appsd, o mesmo que aparece no console):
   1. o appsd subiu;  2. o launcher abriu sozinho, criou a janela e mostrou o primeiro quadro;
   3. `appctl open UID` abre o app, que cria a janela, vai para a frente e mostra um quadro;
   4. o app fecha (kill) e o launcher volta para a frente e mostra um quadro de novo.
+Com --install CAMINHO (um .app dentro do guest) confere tambem o installd, mais 3 etapas:
+  5. `instctl install` instala e devolve o uid;  6. o app instalado abre, aparece e fecha;
+  7. `instctl remove ID` remove e o appsd passa a recusar o uid.
 O pacote precisa ter o app de demonstracao (rootfs com WITH_DEMO_APPS=1). Veja docs/emulador.md.
 Saida: 0 = tudo passou; 1 = alguma etapa falhou (mostra o fim do console); 2 = uso.
 """
@@ -21,7 +25,8 @@ import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STEPS = 5  # etapas que `run` anuncia quando tudo passa
+STEPS = 5  # etapas que `run` anuncia quando tudo passa (sem --install)
+INSTALL_STEPS = 3  # etapas a mais com --install: instalar, abrir o app instalado, remover
 
 
 class Guest:
@@ -70,6 +75,10 @@ class Guest:
         with self.cv:
             return len(self.lines)
 
+    def lines_since(self, start):
+        with self.cv:
+            return list(self.lines[start:])
+
     def send(self, text):
         try:
             self.p.stdin.write(text.encode() + b"\n")
@@ -115,7 +124,7 @@ class Guest:
             self.log.close()
 
 
-def run(guest, app_uid, launcher_uid, timeout, out):
+def run(guest, app_uid, launcher_uid, timeout, out, install=None):
     """Roda as etapas. Devolve quantas passaram (STEPS se tudo passou). Cada etapa e um grupo de padroes que pode chegar em qualquer
     ordem (o appsd e o dds escrevem em momentos proximos e a ordem entre eles varia)."""
     results = []
@@ -181,10 +190,66 @@ def run(guest, app_uid, launcher_uid, timeout, out):
     # 4. fechar o app: o launcher volta
     at = guest.mark()
     guest.send("kill $(ps | grep ' %d ' | grep -v grep | cut -c1-5)" % app_uid)
-    group("o app fechou e o launcher voltou para a frente com um quadro novo",
-          [("janela %s do app fechada" % aw, r"dds: janela %s fechada" % aw),
-           ("janela %s do launcher na frente de novo" % lw, r"appsd: dds FOREGROUND janela %s\b" % lw),
-           ("quadro novo da janela %s" % lw, r"dds: janela %s mostrou um quadro" % lw)], at)
+    pos = group("o app fechou e o launcher voltou para a frente com um quadro novo",
+                [("janela %s do app fechada" % aw, r"dds: janela %s fechada" % aw),
+                 ("janela %s do launcher na frente de novo" % lw, r"appsd: dds FOREGROUND janela %s\b" % lw),
+                 ("quadro novo da janela %s" % lw, r"dds: janela %s mostrou um quadro" % lw)], at)
+    if pos is None or not install:
+        return sum(results)
+
+    # 5. o installd instala um pacote de verdade (instctl, como root no console)
+    path, app_id = install
+    at = guest.mark()
+    guest.send("instctl install %s; echo instctl-rc=$?" % path)
+    r = guest.wait(r"instctl-rc=(\d+)", at, timeout)
+    shown = " / ".join(guest.lines_since(at)[-4:])
+    if not r or r[1].group(1) != "0":
+        say(False, "instctl install " + path, "saida: " + (shown or "nenhuma"))
+        return sum(results)
+    m = None
+    for line in guest.lines_since(at):
+        m = re.search(r"instalado \(uid (\d+)", line) or m
+    if not m:
+        say(False, "instctl install " + path, "sem o uid na saida: " + shown)
+        return sum(results)
+    new_uid = int(m.group(1))
+    say(True, "instctl install %s (uid %d)" % (path, new_uid))
+
+    # 6. o app instalado abre, aparece e fecha
+    at = guest.mark()
+    guest.send("appctl open %d" % new_uid)
+    r = guest.wait(r"uid %d: (.*)" % new_uid, at, timeout)
+    if not r or "aberto" not in r[1].group(1):
+        say(False, "appctl open %d (app instalado)" % new_uid, "resposta: " + (r[1].group(1) if r else "nenhuma"))
+        return sum(results)
+    r = guest.wait(r"dds: janela (\d+) criada \(uid %d\)" % new_uid, at, timeout)
+    if not r:
+        say(False, "o app instalado abriu uma janela", "faltou: janela do uid %d criada" % new_uid)
+        return sum(results)
+    nw = r[1].group(1)
+    pos = group("o app instalado foi para a frente e mostrou um quadro",
+                [("janela %s na frente" % nw, r"appsd: dds FOREGROUND janela %s\b" % nw),
+                 ("quadro da janela %s" % nw, r"dds: janela %s mostrou um quadro" % nw)], at)
+    if pos is None:
+        return sum(results)
+    at = guest.mark()
+    guest.send("kill $(ps | grep ' %d ' | grep -v grep | cut -c1-5)" % new_uid)
+    guest.wait(r"dds: janela %s fechada" % nw, at, timeout)
+
+    # 7. remover: o installd apaga e o appsd passa a recusar
+    at = guest.mark()
+    guest.send("instctl remove %s; echo instctl-rc=$?" % app_id)
+    r = guest.wait(r"instctl-rc=(\d+)", at, timeout)
+    if not r or r[1].group(1) != "0":
+        say(False, "instctl remove " + app_id, "saida: " + (" / ".join(guest.lines_since(at)[-4:]) or "nenhuma"))
+        return sum(results)
+    at = guest.mark()
+    guest.send("appctl open %d" % new_uid)
+    r = guest.wait(r"uid %d: (.*)" % new_uid, at, timeout)
+    if not r or "nao instalado" not in r[1].group(1):
+        say(False, "depois de remover, appctl open %d recusa" % new_uid, "resposta: " + (r[1].group(1) if r else "nenhuma"))
+        return sum(results)
+    say(True, "instctl remove %s; o appsd recusa o uid %d" % (app_id, new_uid))
     return sum(results)
 
 
@@ -194,6 +259,8 @@ def main(argv):
     log = None
     app_uid, launcher_uid = 10010, 10001
     cmd = None
+    install = None
+    app_id = "br.foss.instalado"
     i = 1
     try:
         while i < len(argv):
@@ -209,6 +276,10 @@ def main(argv):
                 app_uid = int(argv[i + 1]); i += 2
             elif a == "--launcher":
                 launcher_uid = int(argv[i + 1]); i += 2
+            elif a == "--install":
+                install = argv[i + 1]; i += 2
+            elif a == "--id":
+                app_id = argv[i + 1]; i += 2
             elif a == "--cmd":
                 cmd = shlex.split(argv[i + 1]); i += 2
             elif a.startswith("-"):
@@ -227,14 +298,15 @@ def main(argv):
     log = log or os.path.join(os.environ.get("TMPDIR", "/tmp"), "selftest.log")
     g = Guest(cmd, log)
     try:
-        passed = run(g, app_uid, launcher_uid, timeout, sys.stdout)
-        ok = passed == STEPS
+        total = STEPS + (INSTALL_STEPS if install else 0)
+        passed = run(g, app_uid, launcher_uid, timeout, sys.stdout, (install, app_id) if install else None)
+        ok = passed == total
         if not ok:
             sys.stdout.write("\n--- fim do console (log completo em %s) ---\n" % log)
             with g.cv:
                 tail = g.lines[-30:]
             sys.stdout.write("\n".join(tail) + "\n")
-        sys.stdout.write("\nselftest: %d de %d etapas passaram em %.0f s\n" % (passed, STEPS, time.time() - g.t0))
+        sys.stdout.write("\nselftest: %d de %d etapas passaram em %.0f s\n" % (passed, total, time.time() - g.t0))
         return 0 if ok else 1
     finally:
         g.stop()

@@ -42,6 +42,21 @@ if [ -f $OS/output/appsd-build/appctl ]; then
 else
   echo "aviso: $OS/output/appsd-build/appctl nao existe (rode tools/build.sh)" >&2
 fi
+# installd (tools/build.sh, passo Installd) vai para /system/installd/installd e o instctl para /bin/instctl
+if [ -f $OS/output/installd-build/installd ]; then
+  mkdir -p $S/system/installd
+  install -m 0755 $OS/output/installd-build/installd $S/system/installd/installd
+else
+  echo "aviso: $OS/output/installd-build/installd nao existe (rode tools/build.sh); o init vai pular o installd" >&2
+fi
+if [ -f $OS/output/installd-build/instctl ]; then
+  mkdir -p $S/bin
+  install -m 0755 $OS/output/installd-build/instctl $S/bin/instctl
+else
+  echo "aviso: $OS/output/installd-build/instctl nao existe (rode tools/build.sh)" >&2
+fi
+# O installd escreve em /apps e em /data/system (o init entrega as pastas ao uid dele, own= em etc/services)
+mkdir -p $S/apps $S/data/system
 # O instalador de mentira (system/appsd/testapp): grava registro, manifesto e executavel como o
 # instalador de verdade deixaria. Serve ao launcher e ao app de teste, ate o installd existir.
 A=$OS/system/appsd/testapp
@@ -93,6 +108,27 @@ if [ "${WITH_DEMO_APPS:-0}" = "1" ]; then
     $T/testapp-install -n $nome $S $id $n $DEMO
     n=$((n+1))
   done
+fi
+# Pacote de TESTE do installd, so com WITH_INSTALL_TEST=1: empacota o demoapp como br.foss.instalado com uma
+# chave descartavel (output/installtest/key, nunca vai para o repositorio) e deixa em /test/demo.app.
+# O selftest (--install /test/demo.app) instala, abre, fecha e remove por ele. Precisa do demoapp compilado.
+if [ "${WITH_INSTALL_TEST:-0}" = "1" ]; then
+  if [ -f $OS/output/demoapp-build/demoapp ]; then
+    IT=$OS/output/installtest
+    mkdir -p $IT/src/bin
+    make -C $OS/sdk/app BUILD=$OS/output/app-host $OS/output/app-host/app >/dev/null
+    APPTOOL=$OS/output/app-host/app
+    printf 'format = 1\nid = "br.foss.instalado"\nname = "Instalado"\nversion = "1.0.0"\narchitecture = "aarch64"\ntype = "app"\napi_min = 1\napi_target = 1\ncategory = "tools"\nexecutable = "bin/app"\nlicense = "MIT"\n' > $IT/src/manifest
+    install -m 0755 $OS/output/demoapp-build/demoapp $IT/src/bin/app
+    chmod 0644 $IT/src/manifest
+    rm -f $IT/key $IT/demo.app
+    printf 'senha-so-do-teste\n' | $APPTOOL keygen $IT/key --senha-fd 0 >/dev/null
+    printf 'senha-so-do-teste\n' | $APPTOOL pack $IT/src $IT/key $IT/demo.app --senha-fd 0 --nivel 3 >/dev/null
+    mkdir -p $S/test
+    install -m 0644 $IT/demo.app $S/test/demo.app
+  else
+    echo "aviso: WITH_INSTALL_TEST=1 mas $OS/output/demoapp-build/demoapp nao existe; sem /test/demo.app" >&2
+  fi
 fi
 ln -sf /lib64/ld-linux-aarch64.so.1 $S/lib/ld-linux-aarch64.so.1
 # Os servicos que nao sao root (dds 1000, spawnd 1010...) precisam atravessar e ler o

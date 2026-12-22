@@ -74,7 +74,15 @@ int main() {
         const ServiceSpec* ap = services_find(t, "appsd");
         const ServiceSpec* sp = services_find(t, "spawnd");
         const ServiceSpec* sh = services_find(t, "shell");
-        check("etc-cinco-servicos", t.n == 5 && dds && ip && ap && sp && sh);
+        const ServiceSpec* in = services_find(t, "installd");
+        check("etc-seis-servicos", t.n == 6 && dds && ip && ap && sp && sh && in);
+        if (in) {
+            check("etc-installd", in->uid == 1003 && !in->root && in->argc == 4 && strcmp(in->argv[0], "/system/installd/installd") == 0 &&
+                                      strcmp(in->argv[1], "/") == 0 && strcmp(in->argv[2], "/dev/socket/installd") == 0 && strcmp(in->argv[3], "1004") == 0 &&
+                                      in->caps == ((uint64_t(1) << 6) | (uint64_t(1) << 7) | (uint64_t(1) << 0) | (uint64_t(1) << 1) | (uint64_t(1) << 3)) &&
+                                      in->nown == 3 && strcmp(in->own[0], "/data") == 0 && strcmp(in->own[1], "/data/system") == 0 && strcmp(in->own[2], "/apps") == 0 &&
+                                      !in->own_tree[0] && in->own_tree[1] && in->own_tree[2]);
+        }
         if (dds && ip && ap && sp && sh) {
             check("etc-dds", dds->uid == 1000 && !dds->root && dds->ndev == 1 && strcmp(dds->dev[0], "/dev/fb0") == 0 && strcmp(dds->argv[0], "/system/dds/dds") == 0 &&
                                    dds->argc == 5 && strcmp(dds->argv[1], "/dev/fb0") == 0 && strcmp(dds->argv[2], "/dev/socket/dds") == 0 &&
@@ -87,7 +95,7 @@ int main() {
                                     strcmp(sp->delegate, "fso") == 0 && sp->argc == 4 && strcmp(sp->argv[2], "/sys/fs/cgroup/fso") == 0 &&
                                     strcmp(sp->argv[3], "/dev/socket/spawnd") == 0);
             check("etc-shell", sh->root && strcmp(sh->tty, "/dev/ttyAMA0") == 0 && strcmp(sh->argv[0], "/bin/sh") == 0);
-            check("etc-shell-por-ultimo", &t.s[4] == sh);
+            check("etc-shell-por-ultimo", &t.s[5] == sh);
         }
     }
     if (system(("rm -rf " + dir).c_str()) != 0) {}

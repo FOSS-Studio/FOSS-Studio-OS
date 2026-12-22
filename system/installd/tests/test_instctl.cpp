@@ -67,7 +67,7 @@ static pid_t fake_server(int ls, int mode) {
         r.code = kInstOk;
         r.uid = req.type == kInstInstall ? 10042 : 0;
         r.updated = req.flags & 1 && req.type == kInstInstall ? 1 : 0;
-        snprintf(r.text, sizeof r.text, "tudo certo%s", req.flags ? " com flag" : "");
+        snprintf(r.text, sizeof r.text, "tudo certo%s (uid %u)", req.flags ? " com flag" : "", unsigned(r.uid));
     }
     uint8_t b[kInstMaxSize];
     size_t m = 0;

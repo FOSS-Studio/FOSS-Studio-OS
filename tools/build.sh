@@ -109,6 +109,19 @@ if [ "${BUILD_APPSD:-true}" = "true" ]; then
 fi
 
 # ══════════════════════════════════════════════════════════════════
+# INSTALLD E INSTCTL
+# ══════════════════════════════════════════════════════════════════
+# Gated behind BUILD_INSTALLD (default: on). O passo ROOTFS instala o installd em
+# /system/installd/installd (etc/services) e o instctl em /bin/instctl. Ver docs/installd.md.
+if [ "${BUILD_INSTALLD:-true}" = "true" ]; then
+    step "Installd"
+    info "Compiling installd and instctl (system/installd)..."
+    make -C $OS_DIR/system/installd $OUTPUT/installd-build/installd $OUTPUT/installd-build/instctl BUILD=$OUTPUT/installd-build \
+        CXX="aarch64-linux-gnu-g++ -static -s" CC="aarch64-linux-gnu-gcc -static -s" || err "installd: compilacao falhou"
+    ok "installd and instctl compiled"
+fi
+
+# ══════════════════════════════════════════════════════════════════
 # DDS NOVO (compositor em system/dds)
 # ══════════════════════════════════════════════════════════════════
 # Gated behind BUILD_DDSD (default: on). O passo ROOTFS instala o dds em /system/dds/dds, o app de
@@ -293,6 +306,16 @@ if [ "$BUILD_ROOTFS" = "true" ]; then
     if [ -f "$OUTPUT/appsd-build/appctl" ]; then
         info "  installing appctl..."
         sudo install -D -m 0755 $OUTPUT/appsd-build/appctl /tmp/rootfs_mount/bin/appctl
+    fi
+
+    # installd -> /system/installd/installd (uid 1003, etc/services) e instctl -> /bin/instctl
+    if [ -f "$OUTPUT/installd-build/installd" ]; then
+        info "  installing installd..."
+        sudo install -D -m 0755 $OUTPUT/installd-build/installd /tmp/rootfs_mount/system/installd/installd
+    fi
+    if [ -f "$OUTPUT/installd-build/instctl" ]; then
+        info "  installing instctl..."
+        sudo install -D -m 0755 $OUTPUT/installd-build/instctl /tmp/rootfs_mount/bin/instctl
     fi
 
     # libcppframework.a → /system/framework/ too, alongside framework.jar -

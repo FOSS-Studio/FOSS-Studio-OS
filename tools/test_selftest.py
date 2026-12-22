@@ -30,10 +30,14 @@ FAKE = textwrap.dedent('''
     out("[   13.2] dds: janela 1 viva")
     out("[   18.1] dds: janela 1 mostrou um quadro (quadros do dds: 2)")
     sys.stdout.write("/ # "); sys.stdout.flush()
+    installed = True
     for line in sys.stdin:
         line = line.strip()
         if line.startswith("appctl open"):
             uid = line.split()[2]
+            if uid == "10030" and not installed:
+                out("uid 10030: app nao instalado")
+                continue
             if mode == "recusa":
                 out("uid %s: app nao instalado" % uid)
                 continue
@@ -45,6 +49,17 @@ FAKE = textwrap.dedent('''
             out("[   20.1] appsd: dds BACKGROUND janela 1")
             out("[   20.1] appsd: dds FOREGROUND janela 2")
             out("[   21.0] dds: janela 2 mostrou um quadro (quadros do dds: 5)")
+        elif line.startswith("instctl install"):
+            if mode == "instctl_recusa":
+                out("instctl: recusado: o decodificador foi morto")
+                out("instctl-rc=1")
+                continue
+            out("br.foss.instalado 1.0.0 instalado (uid 10030)")
+            out("instctl-rc=0")
+        elif line.startswith("instctl remove"):
+            installed = False
+            out("br.foss.instalado removido")
+            out("instctl-rc=0")
         elif line.startswith("kill"):
             out("[   30.0] dds: janela 2 fechada")
             if mode == "nao_volta":
@@ -68,11 +83,11 @@ class T(unittest.TestCase):
         with open(cls.fake, "w") as f:
             f.write(FAKE)
 
-    def go(self, mode, timeout=2):
+    def go(self, mode, timeout=2, install=None):
         out = io.StringIO()
         g = selftest.Guest([sys.executable, "-u", self.fake, mode], os.path.join(self.d, "log"))
         try:
-            n = selftest.run(g, 10010, 10001, timeout, out)
+            n = selftest.run(g, 10010, 10001, timeout, out, install)
         finally:
             g.stop()
         return n, out.getvalue()
@@ -118,6 +133,23 @@ class T(unittest.TestCase):
         self.assertEqual(n, selftest.STEPS - 1, out)
         self.assertIn("faltou", out)
         self.assertIn("janela 1 do launcher na frente de novo", out)
+
+    def test_instalacao_passa(self):
+        n, out = self.go("ok", install=("/test/demo.app", "br.foss.instalado"))
+        self.assertEqual(n, selftest.STEPS + selftest.INSTALL_STEPS, out)
+        self.assertIn("instctl install /test/demo.app (uid 10030)", out)
+        self.assertNotIn("FALHOU", out)
+
+    def test_instctl_recusa_mostra_o_motivo(self):
+        n, out = self.go("instctl_recusa", install=("/test/demo.app", "br.foss.instalado"))
+        self.assertEqual(n, selftest.STEPS, out)
+        self.assertIn("o decodificador foi morto", out)
+        self.assertIn("FALHOU", out)
+
+    def test_cli_com_install(self):
+        r = self.cli("ok", "--install", "/test/demo.app")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("8 de 8 etapas passaram", r.stdout)
 
     def test_cli_sucesso_e_codigo_de_saida(self):
         r = self.cli("ok")
