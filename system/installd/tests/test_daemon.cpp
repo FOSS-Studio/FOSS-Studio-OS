@@ -160,7 +160,7 @@ int main() {
     cfg.worker.do_chown = root_user;
     cfg.worker.decoder_uid = root_user ? 1004 : 0;
     cfg.worker.decoder_gid = cfg.worker.decoder_uid;
-    if (FX_ASAN) { cfg.worker.seccomp = false; cfg.worker.decoder_as_limit = 0; }
+    if (FX_LAX_CHILD) { cfg.worker.seccomp = false; cfg.worker.decoder_as_limit = 0; }
     cfg.uid_fn = fake_uid;
     snprintf(g_uid_file, sizeof g_uid_file, "%s/peer-uid", fx.base);
     set_peer_uid(1000);

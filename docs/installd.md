@@ -111,9 +111,11 @@ calado, responde pela metade), prisão (caps, limites, fds, seccomp mata `open`,
 `execve`, `setuid`, `ptrace`...), worker (instalar, atualizar, downgrade, pacote adulterado,
 fd inválido, remover, filho fora do ar), laço (uid negado, `Busy`, mensagens ruins, cliente
 mudo, SIGTERM remove o socket) e `instctl`. Como root os testes também provam a troca para o
-uid 1004 e o `chown`; como usuário comum eles rodam sem essas partes. Sob ASan o filho roda sem
-seccomp e sem limite de memória (o runtime do sanitizer não cabe neles); o filtro e o limite são
-provados em `test_harden` sem sanitizer.
+uid 1004 e o `chown`; como usuário comum eles rodam sem essas partes. Sob ASan e no Android (bionic) o filho dos
+testes roda sem seccomp e sem limite de memória: o runtime do sanitizer e o alocador do bionic
+usam chamadas fora da lista (que é para a glibc estática da imagem) e o processo já passa de
+64 MiB. O filtro e o limite são provados em `test_harden` com chamadas diretas, sem libc.
+**[F]** no Termux: sem seccomp o worker instala; com seccomp o bionic é morto (confirmado).
 
 ## Em aberto
 

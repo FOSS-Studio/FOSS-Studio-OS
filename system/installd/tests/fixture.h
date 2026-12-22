@@ -32,6 +32,16 @@ extern "C" {
 #define FX_ASAN 0
 #endif
 
+// No Android (bionic) o alocador e o runtime usam chamadas que a lista do filtro nao tem (a lista e para
+// a libc da imagem, glibc estatica) e o processo ja passa de 64 MiB de enderecos. Entao, la, o filho dos
+// testes de worker/daemon roda sem seccomp e sem limite de memoria; as provas do filtro e do limite
+// (com chamadas diretas, sem libc) ficam em test_harden.
+#if defined(__ANDROID__)
+#define FX_LAX_CHILD 1
+#else
+#define FX_LAX_CHILD FX_ASAN
+#endif
+
 struct Fixture {
     char base[200];
     uint8_t sec[64], pub[32];

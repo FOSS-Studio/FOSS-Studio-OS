@@ -49,7 +49,7 @@ int main() {
     cfg.do_chown = root_user;
     cfg.decoder_uid = root_user ? 1004 : 0;
     cfg.decoder_gid = cfg.decoder_uid;
-    if (FX_ASAN) { cfg.seccomp = false; cfg.decoder_as_limit = 0; }
+    if (FX_LAX_CHILD) { cfg.seccomp = false; cfg.decoder_as_limit = 0; }
 
     InstMsg r = install(cfg, v1);
     if (r.code != kInstOk) printf("# primeira instalacao: code=%u lib=%u texto=[%s]\n", unsigned(r.code), unsigned(r.lib), r.text);
