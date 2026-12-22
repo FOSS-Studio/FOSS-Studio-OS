@@ -24,4 +24,4 @@ qemu-system-aarch64 \
   -display none \
   -serial mon:stdio \
   -qmp unix:$QMP,server,nowait \
-  -append "root=/dev/vda rw console=ttyAMA0 init=/init"
+  -append "root=/dev/vda rw console=ttyAMA0 printk.devkmsg=on init=/init"

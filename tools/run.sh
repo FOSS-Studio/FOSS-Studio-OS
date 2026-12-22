@@ -14,4 +14,4 @@ qemu-system-aarch64 \
   -device virtio-gpu-pci \
   -display gtk \
   -serial stdio \
-  -append "root=/dev/vda rw console=ttyAMA0 init=/init"
+  -append "root=/dev/vda rw console=ttyAMA0 printk.devkmsg=on init=/init"

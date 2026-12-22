@@ -13,4 +13,4 @@ qemu-system-aarch64 \
   -device virtio-blk-device,drive=hd0 \
   -device virtio-gpu-pci \
   -nographic \
-  -append "root=/dev/vda rw console=ttyAMA0 init=/init rdinit=/bin/init"
+  -append "root=/dev/vda rw console=ttyAMA0 printk.devkmsg=on init=/init rdinit=/bin/init"

@@ -63,7 +63,7 @@ def default_manifest():
         "kernel": "Image",
         "initrd": "ramdisk.img",
         "disk": "rootfs.img",
-        "cmdline": "root=/dev/vda rw console=ttyAMA0 init=/init",
+        "cmdline": "root=/dev/vda rw console=ttyAMA0 printk.devkmsg=on init=/init",
         "devices": ["virtio-gpu-pci", "virtio-keyboard-pci", "virtio-tablet-pci"],
     }
 

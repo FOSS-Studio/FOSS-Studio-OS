@@ -351,7 +351,7 @@ if [ "$BUILD_BOOTIMG" = "true" ]; then
     mkbootimg \
         --kernel $OUTPUT/Image \
         --ramdisk $OUTPUT/ramdisk.img \
-        --cmdline "root=/dev/vda rw console=ttyAMA0 init=/init" \
+        --cmdline "root=/dev/vda rw console=ttyAMA0 printk.devkmsg=on init=/init" \
         --os_version 1.0 \
         --os_patch_level 2026-03 \
         --output $OUTPUT/boot.img
