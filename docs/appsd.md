@@ -199,7 +199,7 @@ ele o `appsd` se comporta como antes (comandos de primeiro plano só no log). Co
 - `ddsclient.*`: conexão `SOCK_SEQPACKET` não bloqueante, no mesmo molde do `spawnclient`. O
   formato é o do DDS (`../dds/msg.cpp`, `Chan::Ctl`), compilado nos dois lados. Sem fila de
   saída: envio que falha, EOF, lixo, mensagem de direção errada ou descritor anexado fecham a
-  conexão e o laço reconecta a cada `reconnect_ms` (1 s).
+  conexão e o laço reconecta a cada `reconnect_ms` (1 s). (Corrigido no patch 0115: depois da primeira tentativa perdida o laço dormia sem timer e só reconectava quando chegava outro evento, o que no QEMU atrasou o launcher em ~30 s quando o `spawnd` subiu depois do `appsd`.)
 - Envio: um comando vai solto; dois ou mais vão entre `CTL_BEGIN` e `CTL_END` (a troca de apps
   cai num quadro só; o plano tem no máximo 16 comandos, como o DDS).
 - Recepção: `WINDOW_NEW`/`WINDOW_GONE` alimentam o plano; `UNRESPONSIVE` vai para o log

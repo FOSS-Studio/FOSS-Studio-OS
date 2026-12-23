@@ -54,14 +54,20 @@ public:
         while (!*stop) {
             int wait = cfg_.poll_ms;
             if (!spawn_.connected()) {
-                const int64_t due = last_try_ + cfg_.reconnect_ms - now_ms();
-                if (due <= 0) try_spawnd();
-                else if (wait < 0 || due < wait) wait = int(due);
+                int64_t due = last_try_ + cfg_.reconnect_ms - now_ms();
+                if (due <= 0) {
+                    try_spawnd();
+                    due = last_try_ + cfg_.reconnect_ms - now_ms();  // tentou de novo: a proxima e daqui a reconnect_ms
+                }
+                if (!spawn_.connected() && (wait < 0 || due < wait)) wait = int(due > 0 ? due : 0);
             }
             if (cfg_.dds_path && !dds_.connected()) {
-                const int64_t due = dds_last_try_ + cfg_.reconnect_ms - now_ms();
-                if (due <= 0) try_dds();
-                else if (wait < 0 || due < wait) wait = int(due);
+                int64_t due = dds_last_try_ + cfg_.reconnect_ms - now_ms();
+                if (due <= 0) {
+                    try_dds();
+                    due = dds_last_try_ + cfg_.reconnect_ms - now_ms();
+                }
+                if (!dds_.connected() && (wait < 0 || due < wait)) wait = int(due > 0 ? due : 0);
             }
             if (core_.wants_tick() && (wait < 0 || wait > 1000)) wait = 1000;  // launcher a abrir de novo
             struct epoll_event evs[4];

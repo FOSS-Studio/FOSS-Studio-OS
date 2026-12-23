@@ -261,7 +261,9 @@ static void test_flow() {
     close(comum);
     close(lau);
 
-    // 2. o spawnd aparece depois: o appsd conecta sozinho
+    // 2. o spawnd aparece depois: o appsd conecta sozinho. Espera varias tentativas falharem antes (50 ms cada):
+    // quem dorme sem timer depois da primeira tentativa perdida nunca mais conecta.
+    usleep(500000);
     check("spawnd-escuta", spawnd_listen());
     check("appsd-reconecta-sozinho", spawnd_accept(3000));
     SpMsg m;
@@ -507,9 +509,10 @@ static void test_dds() {
     (void)!pipe(lp);
     fcntl(lp[0], F_SETFL, O_NONBLOCK);
     check("dds-spawnd-escuta", spawnd_listen());
-    check("dds-escuta", dds_listen());
     const pid_t pid = start_daemon(lp[1], g_dds.c_str());
     check("dds-spawnd-conectou", spawnd_accept(3000));
+    usleep(500000);  // varias tentativas de DDS falham antes dele existir
+    check("dds-escuta", dds_listen());
     check("dds-conectou", dds_accept(3000));
     {   // o launcher abre sozinho e fica na frente (sem janelas: nenhum comando para o dds)
         SpMsg lm;
