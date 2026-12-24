@@ -8,6 +8,20 @@ Este índice lista ADRs formalmente aceitos. A existência de um arquivo em `PRO
 |---|---|---|---|---|---|
 | — | Nenhum ADR foi criado por este bootstrap. | — | — | — | — |
 
+## Decisões registradas fora da CTX
+
+Ainda não são ADRs; valem como estão marcadas `[D]` na fonte. Uma IA não as muda sem proposta aprovada.
+Transformá-las em ADR é escolha do proprietário.
+
+| Assunto | Fonte |
+|---|---|
+| Um sistema só: o emulador não tem variante do OS | `docs/emulador.md`, "Regra" |
+| Processos, uids fixos e DDS | `docs/estado-do-projeto.md`, seções 4 e 9; `docs/uids.md` |
+| Protocolo do DDS | `docs/protocolo-dds.md` |
+| Manifesto e formato `.app` | `docs/manifesto.md`, `docs/formato-app.md` |
+| Sem teto global de memória; pressão tratada pelo `appsd` | `docs/estado-do-projeto.md`, seção 9 |
+| Convenções de código (C++17 sem exceções, identificadores em inglês) | `docs/estado-do-projeto.md`, seção 6 |
+
 ## Regras
 
 - Usar IDs sequenciais `ADR-0001`, `ADR-0002`, etc.

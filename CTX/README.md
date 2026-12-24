@@ -1,7 +1,7 @@
 # CTX — FOSS-Studio OS
 
-**Status:** bootstrap / baseline ainda não auditado
-**Versão do protocolo:** 1.0
+**Status:** DRAFT; auditoria inicial parcial (ver `REVIEWS.md`)
+**Versão do protocolo:** 1.1
 **Escopo:** contexto compartilhado, especificações, decisões e continuidade de trabalho entre IAs conversacionais.
 
 ## Propósito
@@ -12,19 +12,26 @@ O fluxo deste projeto é **manual e sequencial**: o proprietário escolhe uma IA
 
 ## Regra de entrada
 
-Toda IA que receber uma tarefa deve abrir e ler explicitamente, nesta ordem:
+Comece por `CTX/SESSION.md`: é o único procedimento de entrada e de saída. Abra os arquivos; um link não carrega
+o conteúdo.
 
-1. `CTX/README.md` (este documento).
-2. `CTX/RULES.md`.
-3. `CTX/PROJECT.md`.
-4. `CTX/PATCH_PROTOCOL.md`.
-5. `CTX/WORK/CURRENT.md`.
-6. Somente os ADRs, especificações, arquivos de código, testes e documentos diretamente relacionados à tarefa.
-7. Se a tarefa estiver em andamento, todos os documentos da pasta correspondente em `CTX/WORK/ACTIVE/`.
+## Onde cada coisa mora
 
-**Não presumir que links Markdown carregam outros documentos no contexto da IA.** A IA deve abrir o conteúdo dos arquivos citados, não apenas ler seus nomes ou links.
+Cada informação tem um só lugar.
 
-O procedimento completo e os prompts de sessão estão em `CTX/PROMPTS/`.
+| Coisa | O que é | Onde | Quem muda o estado |
+|---|---|---|---|
+| Estado | o que existe e foi verificado | `STATE.md` | IA, com evidência |
+| Descoberta | algo observado | `STATE.md`; se for defeito, `REVIEWS.md` | IA |
+| Hipótese | precisa de prova | `RECOMMENDATIONS.md` | IA |
+| Recomendação | ação sugerida | `RECOMMENDATIONS.md` | IA sugere; proprietário aprova ou rejeita |
+| Proposta | mudança descrita formalmente | `PROPOSALS/` | proprietário |
+| Tarefa aprovada | trabalho autorizado, com prioridade | `WORK/INDEX.md` e `WORK/ACTIVE/` | só o proprietário aprova |
+| Decisão | escolha de arquitetura | `DECISIONS/` | só o proprietário |
+| Onde o trabalho parou | próxima ação | `WORK/CURRENT.md` | IA ao sair |
+| Revisões e defeitos | o que foi conferido | `REVIEWS.md` | IA e proprietário |
+
+Não existe arquivo de roadmap: o plano é `WORK/INDEX.md`, e as ideias são `RECOMMENDATIONS.md`.
 
 ## Como interpretar a CTX
 
@@ -43,26 +50,10 @@ O proprietário do projeto é a autoridade final para aprovar mudanças de escop
 
 Uma decisão aceita é preservada. Para alterá-la, crie uma nova proposta/ADR que identifique explicitamente a decisão substituída, explique a necessidade e aguarde aprovação.
 
-## Estrutura
+## Outros arquivos
 
-| Caminho | Finalidade |
-|---|---|
-| `RULES.md` | Regras obrigatórias para todas as IAs. |
-| `PROJECT.md` | Identidade, objetivos e limites conhecidos do projeto. |
-| `REPO-MAP.md` | Inventário verificável da estrutura do repositório. |
-| `PATCH_PROTOCOL.md` | Formato, base, checkpoints e aplicação das entregas. |
-| `DECISIONS/` | Registros de decisões arquiteturais (ADRs). |
-| `SPECS/` | Especificações aprovadas e índice de componentes. |
-| `WORK/` | Tarefas, design, checkpoints e passagem entre IAs. |
-| `PROPOSALS/` | Propostas ainda não aprovadas. |
-| `TEMPLATES/` | Modelos padronizados. |
-| `PROMPTS/` | Instruções para inicialização, continuação e revisão. |
-
-## Estado inicial desta CTX
-
-Esta primeira versão cria o protocolo e os modelos; **não declara que o repositório já foi completamente auditado**. O mapa e as especificações estão pendentes de verificação. Nenhuma decisão arquitetural nova é aprovada por este bootstrap.
-
-A primeira tarefa após integrar esta pasta deve ser a auditoria documental descrita em `CTX/PROMPTS/BOOTSTRAP.md`. Ela deve produzir uma baseline factual, sem modificar o código do sistema.
+`RULES.md` (obrigações), `PROJECT.md` (identidade e limites), `REPO-MAP.md` (onde está o quê),
+`PATCH_PROTOCOL.md` (entrega), `SPECS/` (especificações), `TEMPLATES/`, `PROMPTS/`, `CHANGELOG.md`.
 
 ## Regra de ouro
 

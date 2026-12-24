@@ -49,6 +49,10 @@ Erros, limitações, dúvidas e divergências.
 
 Uma instrução técnica objetiva que outra IA pode executar sem reinterpretar o objetivo.
 
+## Recomendação do projeto
+
+`R-nnn` sugerida para depois desta tarefa (não substitui a próxima ação).
+
 ## Restrições para continuação
 
 O que não deve ser redesenhado ou alterado sem aprovação.

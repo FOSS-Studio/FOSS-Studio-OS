@@ -8,6 +8,9 @@ As especificações são incrementais e vinculadas a componentes identificados n
 |---|---|---|---|---|---|
 | — | Nenhuma especificação de componente foi aprovada por este bootstrap. | — | — | — | — |
 
+Enquanto não houver especificação aprovada, os documentos de `docs/` citados em `STATE.md` são a melhor descrição
+de cada componente (não aprovada como especificação).
+
 ## Estados de uma especificação
 
 - `DRAFT`: em elaboração, ainda não aprovada.

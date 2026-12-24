@@ -1,5 +1,11 @@
 # Changelog da CTX
 
+## 1.1 — Continuidade estratégica (FSOS-001, rascunho)
+
+- Novos: `SESSION.md`, `STATE.md`, `RECOMMENDATIONS.md`, `REVIEWS.md`; tarefas FSOS-001 e FSOS-002.
+- Entrada e saída passam a ter um só procedimento; `README.md` diz onde cada coisa mora.
+- Regras novas 10 (revisão e recomendações) e 11 (como trabalhar com o proprietário).
+
 ## 1.0 — Bootstrap (rascunho para revisão do proprietário)
 
 - Criada a estrutura inicial para contexto compartilhado entre IAs conversacionais.

@@ -29,6 +29,14 @@ Abordagem aprovada e referência para o documento/versão.
 
 Último checkpoint aplicado, mudanças já presentes e próxima ação.
 
+## Revisão anterior
+
+Último commit coberto em `REVIEWS.md`, commits desde então e achados abertos que afetam esta tarefa.
+
+## Recomendações consultadas
+
+`R-nnn` relacionadas e se continuam válidas.
+
 ## Restrições
 
 Interfaces, dependências, invariantes e arquivos fora do escopo.

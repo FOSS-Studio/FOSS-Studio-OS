@@ -1,6 +1,6 @@
 # FOSS-Studio OS — Contexto do projeto
 
-**Status:** baseline factual pendente de auditoria
+**Status:** auditoria parcial (24/12)
 **Fonte primária:** https://github.com/FOSS-Studio/FOSS-Studio-OS
 
 ## Identidade confirmada
@@ -14,6 +14,14 @@
 A descrição técnica oficial do propósito, público-alvo, plataformas suportadas, arquitetura, requisitos de hardware, estratégia de distribuição e critérios de release deve ser consolidada após a auditoria inicial e aprovação do proprietário.
 
 Até essa aprovação, as IAs não devem inferir esses detalhes apenas pelo nome do repositório, nomes de diretórios, conversas isoladas ou convenções de outros sistemas operacionais.
+
+## Observado no repositório (`VERIFIED`, 24/12)
+
+- Sistema operacional próprio sobre Linux 6.6.21 para aarch64, com serviços em C++17 e interface própria (DDS), sem
+  Java.
+- Roda no QEMU; há app Android para rodá-lo num celular sem root (em andamento).
+- `docs/constituição.md` é o começo de uma declaração de propósito (soberania do usuário); está incompleta.
+- Hardware próprio (Moto G5, Radxa) aparece só como plano (`docs/estado-do-projeto.md`, `PLANNED`).
 
 ## Princípios operacionais deste contexto
 

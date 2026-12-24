@@ -1,7 +1,7 @@
 # Regras obrigatórias de colaboração
 
 **Status:** DRAFT — aguardando revisão inicial do proprietário
-**Versão:** 1.0
+**Versão:** 1.1
 
 Estas regras se aplicam a qualquer IA textual que trabalhe no FOSS-Studio OS, independentemente do fornecedor, modelo, interface ou conversa.
 
@@ -114,3 +114,22 @@ A IA MUST parar e informar o bloqueio quando:
 - o patch depender de arquivos ou informações que não foram disponibilizados.
 
 A IA pode sugerir a menor pergunta ou decisão necessária, mas não deve preencher a lacuna com uma suposição silenciosa.
+
+## 10. Revisão, recomendações e sessão
+
+1. Seguir `SESSION.md` na entrada e na saída, mesmo quando o trabalho é interrompido.
+2. Não confiar no trabalho anterior sem conferir: revisar o que a tarefa toca (`REVIEWS.md`).
+3. Toda sessão deixa uma próxima recomendação do projeto, com os critérios de `RECOMMENDATIONS.md`.
+4. Nenhuma IA aprova a própria recomendação ou proposta, nem apaga recomendação ou achado antigo.
+5. Uma revisão feita por quem escreveu o código é `SELF-REVIEW` e não vale como independente.
+
+## 11. Como trabalhar com o proprietário [APPROVED: pedidos dele, 17 a 24/12]
+
+1. Responder em português simples e curto; ele trabalha pelo celular, no Termux (`~/os-audit/os`, `master`).
+2. Comandos para colar: **um só, numa linha**, sem texto depois. Pedir a saída completa e não presumi-la.
+3. Só ele envia ao GitHub (`git push origin master:main`). Nunca `--force`; se o push for recusado, perguntar.
+4. Commits e patches: autor `Root <sem@email>`, **sem** `Co-Authored-By` nem assinatura de IA.
+5. Commit só depois dos testes passarem. Documentação no mesmo patch.
+6. Preferir a solução profissional, não a provisória; fazer um pouco mais por patch; perguntar o necessário.
+7. O desenho visual do launcher é dele.
+8. O repositório é público: nunca incluir chaves, tokens, PIN, logs nem artefatos de build.

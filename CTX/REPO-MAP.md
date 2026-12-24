@@ -1,29 +1,22 @@
 # Mapa do repositório
 
-**Status:** inventário preliminar; conteúdo interno ainda não auditado.
-**Repositório:** https://github.com/FOSS-Studio/FOSS-Studio-OS
-**Branch observada na página pública durante o bootstrap:** `main`
-**Commit exato da observação:** não capturado; deve ser identificado na primeira auditoria.
+**Status:** mapa de diretórios conferido em `04ffa1f497102f8aa4c1d43767a837019288f62a`; interfaces internas não auditadas.
 
-## Entradas observadas na raiz
+| Caminho | Responsabilidade |
+|---|---|
+| `system/` | serviços do OS (um diretório por serviço) |
+| `sdk/app/` | formato `.app`, assinatura, instalação |
+| `tools/` | build, QEMU, pacote `.osb`, `osbview`, testes de ponta a ponta |
+| `docs/` | documentos por componente |
+| `etc/` | `services` (o que o init sobe), `uids`, fontes |
+| `android/` | app do emulador (vem com os patches 0116/0117) |
+| `bin/, lib/, lib64/` | binários prontos que vão para a imagem (R-010) |
+| `ramdisk/` | conteúdo do ramdisk |
+| `dt/` | `UNKNOWN` |
+| `sdk/tools/, sdk/Root-IDE` | `UNKNOWN` |
+| `system/framework/, rootc/` | código anterior; uso atual `UNKNOWN` (H-003) |
 
-A página pública do repositório exibiu os seguintes diretórios e arquivo na raiz:
-
-| Caminho | Estado do inventário | Responsabilidade |
-|---|---|---|
-| `bin/` | `UNKNOWN` | Não atribuir função sem inspecionar os arquivos. |
-| `docs/` | `UNKNOWN` | Inspecionar a documentação existente. |
-| `dt/` | `UNKNOWN` | Não inferir se contém device trees ou outros dados apenas pelo nome. |
-| `etc/` | `UNKNOWN` | Inspecionar conteúdo e uso. |
-| `lib/` | `UNKNOWN` | Inspecionar conteúdo e dependências. |
-| `lib64/` | `UNKNOWN` | Inspecionar conteúdo e dependências. |
-| `ramdisk/` | `UNKNOWN` | Inspecionar conteúdo e processo de boot. |
-| `sdk/` | `UNKNOWN` | Inspecionar APIs, ferramentas e documentação. |
-| `system/` | `UNKNOWN` | Inspecionar estrutura e responsabilidades. |
-| `tools/` | `UNKNOWN` | Inspecionar ferramentas e scripts. |
-| `.gitignore` | `UNKNOWN` | Inspecionar regras de exclusão. |
-
-Esta tabela registra apenas nomes exibidos na raiz; **não é um mapa arquitetural**.
+O estado de cada componente está em `STATE.md`.
 
 ## Procedimento para completar o mapa
 

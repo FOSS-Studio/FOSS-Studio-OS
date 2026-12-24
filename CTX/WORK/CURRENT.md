@@ -1,15 +1,13 @@
 # Trabalho atual
 
-**Estado inicial:** nenhuma tarefa de implementação registrada por este bootstrap.
+Atualizado em 24/12, base `04ffa1f497102f8aa4c1d43767a837019288f62a`.
 
-Quando uma tarefa começar, atualizar este arquivo com:
+| Tarefa | Estado | Próxima ação da tarefa |
+|---|---|---|
+| FSOS-002 (app Android) | VALIDATION | o proprietário envia os patches 0116/0117 (`git pull --rebase origin main && git push origin master:main`), instala o APK e diz como as telas ficaram |
+| FSOS-001 (esta CTX) | VALIDATION | o proprietário aplica o patch, revisa e decide F-005 |
 
-- ID e título;
-- link/caminho para `REQUEST.md`;
-- branch de trabalho;
-- commit-base atual;
-- estado;
-- último checkpoint integrado;
-- próxima ação.
+**Próxima recomendação do projeto:** R-001 (QEMU dentro do APK), depois que as telas forem conferidas; antes de
+distribuir o APK com o QEMU, decidir R-002 (licença). Ainda **não aprovada**.
 
-O proprietário controla qual IA é chamada e quando. Não iniciar, delegar ou enfileirar tarefas automaticamente.
+Detalhes: `WORK/ACTIVE/FSOS-001/HANDOFF.md` e `WORK/ACTIVE/FSOS-002/HANDOFF.md`.

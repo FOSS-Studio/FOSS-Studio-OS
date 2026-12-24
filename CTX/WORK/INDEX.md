@@ -1,12 +1,14 @@
 # Índice de trabalho
 
-Cada tarefa relevante recebe um ID estável (`FSOS-001`, `FSOS-002`, ...), uma pasta própria e um conjunto de documentos. O proprietário escolhe manualmente a IA que trabalha na tarefa. Não existe fila automática.
+Cada tarefa relevante recebe um ID estável (`FSOS-001`, `FSOS-002`, ...), uma pasta própria e um conjunto de documentos. O proprietário escolhe manualmente a IA que trabalha na tarefa. Não existe fila automática. **Esta tabela é o plano
+aprovado**: só entra o que o proprietário autorizou, na ordem que ele decidir.
 
 Uma tarefa ativa não deve ser substituída por uma abordagem nova sem registrar a mudança e obter aprovação quando ela afetar o design, os requisitos ou a arquitetura.
 
 | ID | Título | Estado | Branch | Último checkpoint | Próxima ação |
 |---|---|---|---|---|---|
-| — | Nenhuma tarefa de implementação foi registrada pelo bootstrap. | — | — | — | — |
+| FSOS-001 | Continuidade estratégica na CTX | VALIDATION | `main` | 1 | proprietário revisar e aprovar |
+| FSOS-002 | App Android do emulador | VALIDATION | `master` local | patches 0116/0117 | enviar ao GitHub e testar o APK no celular |
 
 ## Estados de tarefa
 
