@@ -18,3 +18,6 @@ system/init/build/
 system/launcher/build/
 system/demoapp/build/
 system/launcher/b_*/
+
+# app do emulador
+android/build/

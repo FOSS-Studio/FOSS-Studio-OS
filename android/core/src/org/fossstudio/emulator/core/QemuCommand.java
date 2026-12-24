@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
+package org.fossstudio.emulator.core;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+/** A linha do QEMU, igual a de qemu_cmd em tools/osb.py no modo --shot --vnc (o teste compara as duas). */
+public final class QemuCommand {
+    public static List<String> overlay(String qemuImg, File systemDir, File stateDir) {
+        List<String> c = new ArrayList<>();
+        java.util.Collections.addAll(c, qemuImg, "create", "-q", "-f", "qcow2", "-b",
+                new File(systemDir, "rootfs.img").getPath(), "-F", "raw", new File(stateDir, "disk.qcow2").getPath());
+        return c;
+    }
+
+    /** ramMb, width e height: 0 mantem o do pacote. */
+    public static List<String> run(String qemu, Manifest m, File systemDir, File stateDir, int smp,
+            int ramMb, int width, int height, String qmpSocket, String vncSocket) {
+        int ram = ramMb != 0 ? ramMb : m.ramMb;
+        List<String> c = new ArrayList<>();
+        java.util.Collections.addAll(c, qemu, "-M", m.machine,
+                "-accel", "tcg,thread=multi,tb-size=" + (ram >= 2048 ? 512 : 256),
+                "-cpu", m.cpu, "-smp", Integer.toString(smp), "-m", Integer.toString(ram),
+                "-kernel", new File(systemDir, "Image").getPath(),
+                "-initrd", new File(systemDir, "ramdisk.img").getPath(),
+                "-drive", "file=" + new File(stateDir, "disk.qcow2").getPath() + ",format=qcow2,if=none,id=hd0",
+                "-device", "virtio-blk-device,drive=hd0");
+        for (String d : m.devices) {
+            if (width != 0 && d.equals("virtio-gpu-pci")) d += ",xres=" + width + ",yres=" + height;
+            java.util.Collections.addAll(c, "-device", d);
+        }
+        java.util.Collections.addAll(c, "-display", "none", "-serial", "mon:stdio",
+                "-qmp", "unix:" + qmpSocket + ",server,nowait", "-vnc", "unix:" + vncSocket, "-append", m.cmdline);
+        return c;
+    }
+}
