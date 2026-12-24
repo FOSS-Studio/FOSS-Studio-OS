@@ -84,6 +84,8 @@ osb.py device rm tab --yes                           # apaga a camada, nunca o p
 
 ## O app [P]
 
+Implementação e o que falta: `docs/apk.md`.
+
 Referência: LightTouch/Chestnut. As páginas dizem [F] que o app tem um assistente na primeira abertura,
 toque direto na tela, botões de Home, Energia, Volume e Parar, rede desligada por padrão, painel de
 desempenho do motor, armazenamento por aparelho com a base intocada e um processo por aparelho que escreve
@@ -95,7 +97,7 @@ Parar), assistente para escolher o pacote e o perfil, estados visíveis, painel 
 log do console com exportar, captura e gravação, rede desligada por padrão. Fora: loja de apps e bateria
 simulada.
 
-## Fluxo de desenvolvimento em um comando (20/12) [F, testado com repositório e proot de mentira; selftest ainda não rodou no QEMU real [?]]
+## Fluxo de desenvolvimento em um comando (20/12) [F, testado com repositório e proot de mentira; `dev.sh test` passou 8 de 8 no celular do Root [F]]
 
     tools/dev.sh build     # compila + rootfs com 12 apps de demonstração + empacota ~/foss.osb; "em dia" se nada mudou
     tools/dev.sh test      # build + selftest (QEMU sem tela)
@@ -110,9 +112,9 @@ simulada.
   app e ele mostra um quadro; (4) matar o app fecha a janela e o launcher volta. Imprime `PASSA`/`FALHOU` com o tempo
   de cada etapa; sai 0 se tudo passou, 1 se falhou (mostra o fim do console), 2 se o uso estiver errado.
   Log completo em `$TMPDIR/selftest.log`.
-- `--install /test/demo.app [--id ID]` (o `dev.sh test` passa): mais 3 etapas, pelo installd de verdade: `instctl install` (devolve o uid), o app instalado abre, aparece e fecha, `instctl remove` e o `appsd` passa a recusar o uid. O `/test/demo.app` é o demoapp empacotado e assinado no build com uma chave descartável (`WITH_INSTALL_TEST=1`, `tools/rootfs-noroot.sh`). **[?]** ainda não rodou no QEMU real: é a prova de que o seccomp do decodificador basta na imagem.
+- `--install /test/demo.app [--id ID]` (o `dev.sh test` passa): mais 3 etapas, pelo installd de verdade: `instctl install` (devolve o uid), o app instalado abre, aparece e fecha, `instctl remove` e o `appsd` passa a recusar o uid. O `/test/demo.app` é o demoapp empacotado e assinado no build com uma chave descartável (`WITH_INSTALL_TEST=1`, `tools/rootfs-noroot.sh`). **[F]** passou no celular do Root: o seccomp do decodificador basta na imagem.
 - `tools/guestrun.py [PACOTE] [--espera S] "cmd 1" "cmd 2"...`: sobe o pacote sem tela, espera o boot (30 s) e roda os comandos no shell do guest, mostrando a saída de cada um (`ps`, `ls -ln`, `dmesg`). Serve para olhar dentro do sistema quando o selftest falha.
-- A linha de comando do kernel leva `printk.devkmsg=on`. Sem isso o kernel limita o que o init e os servicos escrevem em `/dev/kmsg` (padrao `ratelimit`: cerca de 10 linhas por 5 s, contadas no mesmo descritor que os servicos herdam) e **descarta linhas** do log: com o installd na imagem sumiram `init: spawnd: iniciado`, `init: shell: iniciado` e as linhas do launcher, e o selftest/guestrun achavam que o sistema tinha travado. **[F]** o sintoma; **[?]** a causa e a mais provavel, confirmada so quando o selftest voltar a passar. Mesma opcao na imagem de boot do celular (`tools/build.sh`).
+- A linha de comando do kernel leva `printk.devkmsg=on`. Sem isso o kernel limita o que o init e os servicos escrevem em `/dev/kmsg` (padrao `ratelimit`: cerca de 10 linhas por 5 s, contadas no mesmo descritor que os servicos herdam) e **descarta linhas** do log: com o installd na imagem sumiram `init: spawnd: iniciado`, `init: shell: iniciado` e as linhas do launcher, e o selftest/guestrun achavam que o sistema tinha travado. **[F]** com a opcao o selftest voltou a passar. Mesma opcao na imagem de boot do celular (`tools/build.sh`).
 - Testes: `python3 -B tools/test_selftest.py` (convidado de mentira) e `bash tools/test_dev.sh`.
 
 ## Como rodar no Termux, passo a passo (20/12) [F]

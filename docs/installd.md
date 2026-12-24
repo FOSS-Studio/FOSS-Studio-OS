@@ -71,8 +71,8 @@ só permite `read, write, pread64, close, exit, exit_group, rt_sigreturn, brk, m
 mremap, mprotect, madvise`. Qualquer outra chamada mata o processo (`SECCOMP_RET_KILL_PROCESS`).
 Se o filho não conseguir se prender, ele sai com 111 e a instalação falha: **nunca** roda
 sem a prisão. Testado em x86_64 (filtro também montado para aarch64). **[F]**
-**[?]** Falta provar no QEMU aarch64 estático que a lista basta (selftest etapa 5): se faltar uma
-chamada, o sintoma é "o decodificador foi morto" no texto do erro.
+**[F]** A lista basta no binário aarch64 estático no QEMU (`dev.sh test`, 8 de 8, no celular do Root).
+Se faltar uma chamada depois de uma mudança, o sintoma é "o decodificador foi morto" no texto do erro.
 
 ## Instalar e atualizar
 
