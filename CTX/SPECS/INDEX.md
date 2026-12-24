@@ -1,0 +1,26 @@
+# Índice de especificações
+
+**Estado inicial:** componentes ainda não inventariados.
+
+As especificações são incrementais e vinculadas a componentes identificados no código. Não criar uma especificação por suposição baseada apenas no nome de uma pasta.
+
+| ID | Componente | Documento | Estado | Evidência principal | ADRs |
+|---|---|---|---|---|---|
+| — | Nenhuma especificação de componente foi aprovada por este bootstrap. | — | — | — | — |
+
+## Estados de uma especificação
+
+- `DRAFT`: em elaboração, ainda não aprovada.
+- `APPROVED`: comportamento e contratos aprovados pelo proprietário.
+- `PARTIALLY_IMPLEMENTED`: parte dos requisitos aprovados está implementada.
+- `IMPLEMENTED`: critérios de aceitação foram verificados; registrar evidências.
+- `SUPERSEDED`: substituída por outra especificação identificada.
+
+## Regras
+
+1. Uma especificação deve separar estado observado (`AS-IS`) de comportamento esperado (`TO-BE`).
+2. Cada requisito normativo recebe um ID estável.
+3. Requisitos devem ser testáveis e evitar termos vagos como “rápido”, “seguro” ou “robusto” sem critério mensurável.
+4. Registrar interfaces, dependências, invariantes e compatibilidade.
+5. Atualizar especificações por deltas `ADDED`, `MODIFIED` e `REMOVED`.
+6. Não marcar `IMPLEMENTED` apenas porque uma IA escreveu o código; exigir evidência de validação.
