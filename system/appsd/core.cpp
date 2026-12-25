@@ -123,6 +123,9 @@ void AppsCore::handle_open(ConnId c, uint32_t peer_uid, const BgMsg& m) {
         env_.send_client(c, reply);
         return;
     }
+    char l[64];  // a hora do console mede quanto leva ate o processo existir (R-009)
+    snprintf(l, sizeof l, "appsd: pedido de abrir o app %u", unsigned(m.uid));
+    env_.log(l);
     const int i = find(m.uid);
     if (i >= 0 && rec_[i].state == AppState::Running) {
         want_fg_ = 0;
@@ -210,6 +213,9 @@ void AppsCore::spawn_result(const SpMsg& m) {
     Rec& r = rec_[i];
     if (m.code == kSpOk || m.code == kSpRunning) {  // 4: o processo ja existia
         r.state = AppState::Running;
+        char l[64];
+        snprintf(l, sizeof l, "appsd: spawnd criou o app %u", unsigned(m.uid));
+        env_.log(l);
         const bool autoh = auto_home_ == m.uid;
         if (autoh) auto_home_ = 0;
         bool go = want_fg_ == m.uid;

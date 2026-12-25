@@ -1,6 +1,6 @@
 # Trabalho atual
 
-Atualizado em 25/12, base `70d0a3824235ced8abdb88cc22f7588a2efbb1a4`. Último patch entregue: **0129** (o próximo é 0130). Em 25/12 o proprietário
+Atualizado em 25/12, base `70d0a3824235ced8abdb88cc22f7588a2efbb1a4`. Último patch entregue: **0130** (o próximo é 0131). Em 25/12 o proprietário
 pediu a passagem do trabalho.
 
 ## Onde parou
@@ -12,7 +12,7 @@ novo; **ainda não disse** se importou e quantos quadros deu.
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
-| Lentidão da tela (F-020, R-009), pedida pelo proprietário em 25/12 | em andamento | com o 0129 (`foss.osb` e APK novos, aparelho novo): abrir e fechar o app, tocar no contador e copiar as linhas `dds:` do console |
+| Lentidão da tela (F-020, R-009), pedida pelo proprietário em 25/12 | em andamento | com o 0130 (`foss.osb` novo, aparelho novo): abrir e fechar o app e copiar as linhas `dds:` e `appsd:`. Se a cópia tiver centenas de falhas de página, escrever a proposta de DRM/KMS |
 | FSOS-002 (app Android) | VALIDATION | o proprietário diz se a aparência das telas bate com o desenho |
 | FSOS-001 (CTX) | VALIDATION | o proprietário revisa e aprova o desenho |
 

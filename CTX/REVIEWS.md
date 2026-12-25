@@ -100,6 +100,9 @@ completo (relato). NOT RUN: quadros/s em transição. Falta CROSS-REVIEW de `12d
 Testes: `make -C system/dds test`; `make -C android test`; app compilado contra o `android.jar` 34.
 NOT RUN: APK, aparelho, QEMU. Falta CROSS-REVIEW.
 
+### REV-010 — Falhas de página e tempos de abertura no registro (patch 0130) · SELF-REVIEW · 25/12 · APROVADO COM PENDÊNCIAS
+Testes: `make -C system/dds test`; `make -C system/appsd test`. NOT RUN: aparelho, QEMU. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004
@@ -245,3 +248,6 @@ Tela lenta no emulador: cerca de 5 quadros/s parado e 12 em transição
   0,99 → 0,46 ms por quadro em 480×1066, mesmos pixels); ganho no aparelho não medido.
 - 25/12: abrir um app leva cerca de 2 s e a tela aparece de cima para baixo, aos poucos (relato). Causa não
   medida; o patch 0129 registra os tempos.
+- 25/12, console do aparelho (relato, 0129, 480×1040): compor 25 a 31 ms; copiar ao fb 535 a 850 ms; 1º quadro
+  1930 e 1940 ms. Entre `BACKGROUND` do launcher e `FOREGROUND` do app, 1,9 s; quadro do app 3,2 s depois do
+  `BACKGROUND`. Causa da cópia lenta `INFERRED` (falhas de página do fbdev); o 0130 conta as falhas.

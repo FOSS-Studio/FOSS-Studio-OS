@@ -286,7 +286,7 @@ static __attribute__((noinline)) void window_log_test() {
         const char* q = b ? strstr(b, "janela 1 mostrou um quadro") : nullptr;
         const char* f = q ? strstr(q, "janela 1 fechada") : nullptr;
         check("log-janela: criada, viva, quadro e fechada, nessa ordem", f != nullptr);
-        check("log-janela: o quadro grande diz o tempo de compor e copiar", n > 0 && strstr(buf, ": compor ") && strstr(buf, " ms, copiar "));
+        check("log-janela: o quadro grande diz o tempo de compor e copiar", n > 0 && strstr(buf, ": compor ") && strstr(buf, " ms, copiar ") && strstr(buf, " falhas de pagina)"));
         check("log-janela: o fechamento diz o tempo desde o toque", f && strstr(f, "ms apos o toque"));
         close(lfd);
         unlink(lp.c_str());

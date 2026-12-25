@@ -7,12 +7,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <unistd.h>
 
 namespace {
 constexpr int kMaxIdleMs = 2000;  // [P] teto da espera: o sinal de parada nunca fica mais que isso sem ser visto
 
 CoreConfig core_cfg(const DdsConfig& c) { return CoreConfig{c.fb.w, c.fb.h, c.fb.refresh_mhz}; }
+
+long page_faults() {  // desta thread; escrever numa pagina protegida do fb conta aqui
+    struct rusage u;
+    return getrusage(RUSAGE_THREAD, &u) == 0 ? u.ru_minflt + u.ru_majflt : 0;
+}
 }  // namespace
 
 Ddsd::Ddsd(const DdsConfig& cfg)
@@ -114,7 +120,10 @@ bool Ddsd::start() {
 }
 
 void Ddsd::on_input(const Msg& m) {
-    if (m.type == kInTouch && uint32_t(m.v[kInTouchPhase]) == kTouchUp) touch_up_ns_ = clock_();
+    if (m.type == kInTouch && uint32_t(m.v[kInTouchPhase]) == kTouchUp) {
+        touch_up_ns_ = clock_();
+        log("dds: toque solto");  // o console tem a hora: e o comeco da medida (R-009)
+    }
     if (m.type == kInTouch)
         router_.on_touch(uint32_t(m.v[kInTouchId]), uint32_t(m.v[kInTouchPhase]), uint32_t(m.v[kInTouchX]), uint32_t(m.v[kInTouchY]),
                          uint64_t(m.v[kInTouchTime]));
@@ -139,16 +148,18 @@ int Ddsd::step(int max_wait_ms) {
         const uint64_t t0 = clock_();
         const uint32_t n = comp_.frame(now, back_, back_stride_, rects);
         const uint64_t t1 = clock_();
+        const long f0 = page_faults();
         fb_copy_rects(back_, back_stride_, cfg_.fb.mem, cfg_.fb.stride, rects, n, cfg_.fb.fmt);
+        const long faults = page_faults() - f0;
         const uint64_t t2 = clock_();
         uint64_t area = 0;
         for (uint32_t i = 0; i < n; i++)
             if (!rect_empty(rects[i])) area += uint64_t(rects[i].x1 - rects[i].x0) * uint64_t(rects[i].y1 - rects[i].y0);
         // so os quadros grandes (meia tela ou mais): os pequenos encheriam o console e pesariam na medida
         if (area * 2 >= uint64_t(cfg_.fb.w) * cfg_.fb.h) {
-            char l[120];
-            snprintf(l, sizeof l, "dds: quadro %llu: compor %llu ms, copiar %llu ms (%llu px)", (unsigned long long)comp_.frames(),
-                     (unsigned long long)((t1 - t0) / 1000000), (unsigned long long)((t2 - t1) / 1000000), (unsigned long long)area);
+            char l[160];
+            snprintf(l, sizeof l, "dds: quadro %llu: compor %llu ms, copiar %llu ms (%llu px, %ld falhas de pagina)", (unsigned long long)comp_.frames(),
+                     (unsigned long long)((t1 - t0) / 1000000), (unsigned long long)((t2 - t1) / 1000000), (unsigned long long)area, faults);
             log(l);
         }
         server_.run_actions();  // BUFFER_RELEASED e o que o nucleo gerou dentro do quadro
