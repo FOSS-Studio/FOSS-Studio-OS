@@ -6,7 +6,7 @@ Este é o único procedimento de entrada e saída. As obrigações estão em `RU
 
 ## Entrada (antes de implementar qualquer coisa)
 
-1. Ler `README.md`, `RULES.md` e este arquivo.
+1. Ler `README.md`, `RULES.md`, `ENVIRONMENT.md` e este arquivo.
 2. `git fetch && git log --oneline -15` e anotar o SHA completo de `main`. Sem acesso ao Git atual: parar.
 3. Ler `STATE.md` (o que existe) e `WORK/CURRENT.md` (onde o trabalho parou).
 4. Ler `REVIEWS.md`: até qual commit há revisão e quais achados seguem abertos.
@@ -32,6 +32,9 @@ Este é o único procedimento de entrada e saída. As obrigações estão em `RU
 
 As duas "próximas" são coisas diferentes: a primeira continua o trabalho aberto; a segunda sugere o que fazer
 depois e **não** interrompe nem substitui a primeira.
+
+Antes de gerar o patch, `git fetch` de novo. Escreva o estado como ele ficará **depois** de o patch ser aplicado,
+e não registre como pendente o que já foi publicado.
 
 Tudo isso vai no mesmo patch da mudança. O que só existe na conversa está perdido.
 

@@ -7,8 +7,8 @@ Uma tarefa ativa não deve ser substituída por uma abordagem nova sem registrar
 
 | ID | Título | Estado | Branch | Último checkpoint | Próxima ação |
 |---|---|---|---|---|---|
-| FSOS-001 | Continuidade estratégica na CTX | VALIDATION | `main` | 1 | proprietário revisar e aprovar |
-| FSOS-002 | App Android do emulador | VALIDATION | `master` local | patches 0116/0117 | enviar ao GitHub e testar o APK no celular |
+| FSOS-001 | Continuidade estratégica na CTX | VALIDATION | `main` | 2 | proprietário revisar e aprovar |
+| FSOS-002 | App Android do emulador | VALIDATION | `main` | `e329c76` | proprietário testar o APK no celular |
 
 ## Estados de tarefa
 

@@ -125,6 +125,8 @@ A IA pode sugerir a menor pergunta ou decisão necessária, mas não deve preenc
 
 ## 11. Como trabalhar com o proprietário [APPROVED: pedidos dele, 17 a 24/12]
 
+Comandos, testes e entrega: `ENVIRONMENT.md`.
+
 1. Responder em português simples e curto; ele trabalha pelo celular, no Termux (`~/os-audit/os`, `master`).
 2. Comandos para colar: **um só, numa linha**, sem texto depois. Pedir a saída completa e não presumi-la.
 3. Só ele envia ao GitHub (`git push origin master:main`). Nunca `--force`; se o push for recusado, perguntar.

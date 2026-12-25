@@ -1,6 +1,6 @@
 # Mapa do repositório
 
-**Status:** mapa de diretórios conferido em `04ffa1f497102f8aa4c1d43767a837019288f62a`; interfaces internas não auditadas.
+**Status:** mapa de diretórios conferido em `7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b`; interfaces internas não auditadas.
 
 | Caminho | Responsabilidade |
 |---|---|
@@ -9,7 +9,7 @@
 | `tools/` | build, QEMU, pacote `.osb`, `osbview`, testes de ponta a ponta |
 | `docs/` | documentos por componente |
 | `etc/` | `services` (o que o init sobe), `uids`, fontes |
-| `android/` | app do emulador (vem com os patches 0116/0117) |
+| `android/` | app do emulador (núcleo, telas, testes) |
 | `bin/, lib/, lib64/` | binários prontos que vão para a imagem (R-010) |
 | `ramdisk/` | conteúdo do ramdisk |
 | `dt/` | `UNKNOWN` |

@@ -1,6 +1,6 @@
 # Estado atual (AS-IS)
 
-O que existe de fato. Conferido em `04ffa1f497102f8aa4c1d43767a837019288f62a` (24/12). Detalhes de cada componente estão no documento citado; aqui
+O que existe de fato. Conferido em `7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b` (24/12). Detalhes de cada componente estão no documento citado; aqui
 não se repete. "Testado aqui" = suíte no computador (REV-001). "No QEMU" = relato do proprietário.
 
 | Componente | O que faz | Testado aqui | No QEMU | Falta / não provado | Documento |
@@ -16,7 +16,7 @@ não se repete. "Testado aqui" = suíte no computador (REV-001). "No QEMU" = rel
 | `sdk/app` | formato `.app`, assinatura, `keygen`, `pack`, `install` | sim | — | — | `docs/formato-app.md` |
 | `tools/osb.py`, `dev.sh`, `selftest.py` | pacote `.osb` e QEMU | sim | sim | — | `docs/emulador.md` |
 | `tools/osbview` | tela do QEMU por VNC | sim | tela sim, toque não provado | R-009 | `docs/emulador.md` |
-| app Android | emulador em APK | núcleo sim | não roda (sem QEMU) | **fora de `main`** neste commit; FSOS-002, R-001 | `docs/apk.md` (vem com os patches) |
+| `android/`, `tools/apk.sh` | app emulador em APK (`859f589`, `e329c76`) | núcleo sim | não roda (sem QEMU) | FSOS-002, R-001 | `docs/apk.md`, `SPECS/app-emulador-telas.md` |
 
 **Não existe no código:** `systemui`, `notifd`, `othinstalld`, `configuracoes`, teclado na tela, rede, áudio,
 `userdata.img`, verificador de PIN, licença.

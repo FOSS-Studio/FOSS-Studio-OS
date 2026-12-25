@@ -4,7 +4,7 @@ Você é a primeira IA responsável por estabelecer a baseline documental do FOS
 
 ## Leitura obrigatória
 
-Leia integralmente `CTX/README.md`, `CTX/RULES.md`, `CTX/PROJECT.md`, `CTX/REPO-MAP.md` e `CTX/PATCH_PROTOCOL.md`.
+Siga a entrada de `CTX/SESSION.md`.
 
 ## Missão
 

@@ -6,7 +6,7 @@ As especificações são incrementais e vinculadas a componentes identificados n
 
 | ID | Componente | Documento | Estado | Evidência principal | ADRs |
 |---|---|---|---|---|---|
-| — | Nenhuma especificação de componente foi aprovada por este bootstrap. | — | — | — | — |
+| FSOS-COMP-001 | Telas do app do emulador | `app-emulador-telas.md` | PARTIALLY_IMPLEMENTED | `android/app/` | — |
 
 Enquanto não houver especificação aprovada, os documentos de `docs/` citados em `STATE.md` são a melhor descrição
 de cada componente (não aprovada como especificação).

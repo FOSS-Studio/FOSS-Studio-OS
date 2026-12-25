@@ -1,5 +1,11 @@
 # Changelog da CTX
 
+## 1.2 — Correções depois da leitura a frio (FSOS-001, rascunho)
+
+- Novo `ENVIRONMENT.md` (testes e entrega) e `SPECS/app-emulador-telas.md` (desenho aprovado).
+- Estado do app atualizado; recomendações completas; achados com impacto e recomendação.
+- `PATCH_PROTOCOL.md` passa a descrever o fluxo real: `master` local para `main` (reversível pelo proprietário).
+
 ## 1.1 — Continuidade estratégica (FSOS-001, rascunho)
 
 - Novos: `SESSION.md`, `STATE.md`, `RECOMMENDATIONS.md`, `REVIEWS.md`; tarefas FSOS-001 e FSOS-002.

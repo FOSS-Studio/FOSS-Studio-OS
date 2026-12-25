@@ -9,7 +9,7 @@
 2. A IA consulta o repositório e confirma o commit-base atual.
 3. A IA lê a CTX e produz o Context Check.
 4. A IA implementa somente o escopo autorizado e gera um patch.
-5. O proprietário inspeciona e aplica o patch em uma branch de trabalho.
+5. O proprietário inspeciona e aplica o patch na `master` local.
 6. O proprietário executa as verificações pertinentes e publica o commit no GitHub.
 7. Só depois de o commit estar visível no repositório uma nova IA deve continuar a partir desse checkpoint.
 
@@ -68,33 +68,9 @@ Não usar aplicação forçada para ocultar divergências.
 
 ## 5. Aplicação pelo proprietário
 
-Aplicar em uma branch própria da tarefa, nunca diretamente em `main`. Para o primeiro bootstrap, atualizar `main`, confirmar que `CTX/` ainda não existe e então criar a branch de documentação. Exemplo:
-
-```bash
-git status --short
-git rev-parse HEAD
-git switch -c docs/ctx-bootstrap
-git am <arquivo>.patch
-```
-
-Para uma tarefa em andamento cuja branch já existe, fazer checkout da branch existente e confirmar o último commit antes de aplicar o novo patch. Nunca aplicar dois patches sobre a mesma base se o primeiro ainda não foi aplicado e publicado.
-
-Após a aplicação:
-
-```bash
-git show --check --stat HEAD
-git status --short
-```
-
-Executar os testes declarados e os testes relevantes do projeto. Inspecionar o diff completo antes de publicar:
-
-```bash
-git diff <BASE_COMMIT>..HEAD --check
-git diff <BASE_COMMIT>..HEAD --stat
-git diff <BASE_COMMIT>..HEAD
-```
-
-Depois da revisão e dos testes, publicar o checkpoint na branch remota. Não integrar em `main` até a aprovação final.
+O proprietário aplica na `master` local e envia para `main` (`git push origin master:main`), sem branch por
+tarefa. O comando e a numeração estão em `ENVIRONMENT.md`. Nunca usar `--force`; se o envio for recusado, parar e
+perguntar. Não gerar um patch que dependa de outro ainda não confirmado sem dizer a ordem.
 
 ## 6. Falha de aplicação
 

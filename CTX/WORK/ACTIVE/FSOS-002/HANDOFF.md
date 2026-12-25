@@ -5,9 +5,8 @@
 
 ## Estado confirmado
 
-Patches 0116 (núcleo e testes) e 0117 (telas, serviço, `tools/apk.sh`, `docs/apk.md`) aplicados no repositório
-local do proprietário, **não publicados** em `04ffa1f497102f8aa4c1d43767a837019288f62a`. Ele rodou `make -C android test` (49 e 36) e gerou o APK.
-Depois de publicados, conferir os SHAs no Git.
+Em `main`: `859f589` (núcleo e testes) e `e329c76` (telas, serviço, `tools/apk.sh`, `docs/apk.md`). O proprietário
+rodou `make -C android test` (49 e 36) e gerou o APK no celular. Desenho: `SPECS/app-emulador-telas.md`.
 
 ## Parcial / não iniciado
 
@@ -23,8 +22,7 @@ F-006, F-007.
 
 ## Próxima ação exata
 
-Proprietário instala `fossstudio.apk` e relata cada tela. Para montar: `ANDROID_JAR=$HOME/android-34.jar bash
-tools/apk.sh`.
+Proprietário instala `fossstudio.apk` e relata cada tela. Como montar: `ENVIRONMENT.md`.
 
 ## Recomendação do projeto
 

@@ -9,8 +9,13 @@ ninguém revisou, revise o que a tarefa toca.
 2. Comparar com o pedido, o escopo, decisões, especificações e interfaces.
 3. Procurar erro lógico, regressão, falha mal tratada, duplicação, mudança fora do escopo, risco de segurança,
    boot, memória, armazenamento e atualização. Proporcional ao impacto.
-4. Separar: revisão estática, testes executados por você, resultados relatados por outros, não executados.
-5. Registrar aqui. Sem achado, escrever "nenhum problema identificado no escopo revisado" e o que ficou de fora.
+4. Conferir se `STATE.md`, `WORK/` e `docs/` descrevem o código como ele está; divergência vira achado.
+5. Separar: revisão estática, testes executados por você, resultados relatados por outros, não executados.
+6. Registrar aqui, mesmo sem achado: tipo, commits, arquivos, especificações e decisões consultadas, testes (com
+   comandos), limites, resultado. Sem achado: "nenhum problema identificado no escopo revisado".
+7. Para cada achado: evidência, impacto, regra ou especificação violada (ou nenhuma), recomendação e se dá para
+   seguir. Severidade justificada pelo impacto.
+8. Correção que mude arquitetura, decisão ou escopo não é feita por conta própria: vira proposta.
 
 Defeito é falha verificável, risco, violação ou incompatibilidade. Preferência não é defeito: vira recomendação.
 
@@ -25,14 +30,14 @@ prioridade.
 | Parte | Coberta até | Como |
 |---|---|---|
 | Suítes de teste | `04ffa1f497102f8aa4c1d43767a837019288f62a` | AUTOMATED (REV-001) |
-| `CTX/` | `04ffa1f497102f8aa4c1d43767a837019288f62a` | CROSS-REVIEW (REV-002) |
+| `CTX/` | `7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b` | REV-002, REV-004 |
 | Código C++ e Python, linha a linha | **nunca** | sem revisão registrada |
-| `android/` (fora de `main`) | patches 0116 e 0117 | SELF-REVIEW (REV-003) |
+| `android/`, `tools/apk.sh` | `e329c76` | SELF-REVIEW (REV-003); falta CROSS-REVIEW do código |
 
 ## Registro
 
 ### REV-001 — Suítes no commit publicado · AUTOMATED · 24/12 · APROVADO COM PENDÊNCIAS
-Ambiente: Linux x86_64, compilador padrão do `make`. Sem clang, sem sanitizers, sem QEMU, sem aparelho.
+Commit inteiro, sem especificação de referência. Comandos em `ENVIRONMENT.md`. Ambiente: Linux x86_64, compilador padrão do `make`. Sem clang, sem sanitizers, sem QEMU, sem aparelho.
 
 | Suíte | Resultado |
 |---|---|
@@ -56,22 +61,86 @@ Relatado pelo proprietário, não repetido aqui: `tools/dev.sh test` 8 de 8 no Q
 ### REV-002 — A CTX inicial (`04ffa1f`) · CROSS-REVIEW · 24/12 · APROVADO COM PENDÊNCIAS
 Escopo: os 21 arquivos. Estrutura coerente; sem roadmap duplicado. Pendências: F-005, F-009.
 
-### REV-003 — App do emulador (patches 0116 e 0117) · SELF-REVIEW · 24/12 · APROVADO COM PENDÊNCIAS
-Revisão estática por quem escreveu; **não é independente**. Testes: 49 do núcleo e 36 cruzados com `osb.py`,
+### REV-003 — App do emulador (`859f589`, `e329c76`) · SELF-REVIEW · 24/12 · APROVADO COM PENDÊNCIAS
+Referência: telas aprovadas, `tools/osb.py`, `docs/emulador.md`. Revisão estática por quem escreveu; **não é independente**. Testes: 49 do núcleo e 36 cruzados com `osb.py`,
 executados aqui e no Termux do proprietário (relatado). O APK foi montado no celular dele (relatado). Nenhuma
 execução do app em aparelho. Corrigidos antes da entrega: aparelho preso em pausa, duas leituras da tela ao
 reconectar, ícone de notificação. Pendências: F-006, F-007. Falta uma CROSS-REVIEW.
 
+### REV-004 — CTX 1.1 (`7f0523e`) lida por instância sem a conversa · CROSS-REVIEW · 24/12 · APROVADO COM PENDÊNCIAS
+Instância do mesmo modelo, só com o repositório: independência limitada. Fez a entrada de sessão, conferiu
+afirmações no Git e rodou as suítes (contagens iguais às do REV-001; Android 49 e 36). Achou o estado do app
+desatualizado, falta de instruções de teste e entrega, e F-005, F-010. Não revisou código. Correções: FSOS-001,
+checkpoint 2, ainda sem releitura.
+
 ## Achados
 
-| ID | Sev. | Achado | Evidência | Pode seguir? | Estado |
-|---|---|---|---|---|---|
-| F-001 | MEDIUM | A imagem leva pastas que são só do repositório | `tools/rootfs-noroot.sh` | sim | ABERTO → R-004 |
-| F-002 | MEDIUM | Reação à pressão de memória decidida e ausente | busca em `system/` | sim | ABERTO → R-003 |
-| F-003 | MEDIUM | Documento de retomada antigo contradiz o código | `docs/estado-do-projeto.md`, seção 3 | sim | ABERTO → R-011 |
-| F-004 | LOW | `.o` e `.pyc` versionados | `git ls-files` | sim | ABERTO → R-010 |
-| F-005 | MEDIUM | CONFLICT: `PATCH_PROTOCOL.md` manda aplicar em branch; o proprietário aplica em `master` e envia para `main` | relato e logs dele | sim | ABERTO, decisão do proprietário |
-| F-006 | LOW | App: a capa "ligando" só some se o console disser `as init process`; cancelar durante o `qemu-img` deixa o estado "ligando" até ele acabar | `BootLog.java`, `Session.java` | sim | ABERTO, ver FSOS-002 |
-| F-007 | LOW | O `android.jar` usado no celular veio de repositório de terceiros, fixado por hash | log do proprietário | sim | ABERTO |
-| F-008 | INFO | Projeto público sem licença | cabeçalhos SPDX | não distribuir o APK com QEMU antes | ABERTO → R-002 |
-| F-009 | LOW | `PROJECT.md`, `REPO-MAP.md` e índices estavam vazios | os arquivos | sim | RESOLVIDO em parte na FSOS-001 |
+### F-001 · MEDIUM · ABERTO → R-004
+A imagem leva pastas que são só do repositório
+- Evidência: laço de `tools/rootfs-noroot.sh`
+- Impacto: imagem maior; pasta nova entra sozinha
+- Regra violada: nenhuma
+- Recomendação: lista explícita · Pode seguir: sim
+
+### F-002 · MEDIUM · ABERTO → R-003
+Reação à pressão de memória decidida e ausente
+- Evidência: busca por `proc/pressure` em `system/`
+- Impacto: aparelho pode travar sem memória
+- Regra violada: decisão de 01/12
+- Recomendação: implementar · Pode seguir: sim
+
+### F-003 · MEDIUM · ABERTO → R-011
+Documento de retomada antigo contradiz o código
+- Evidência: `docs/estado-do-projeto.md`, seção 3
+- Impacto: IA nova pode refazer o que existe
+- Regra violada: nenhuma
+- Recomendação: apontar para a CTX · Pode seguir: sim
+
+### F-004 · LOW · ABERTO → R-010
+`.o` e `.pyc` versionados
+- Evidência: `git ls-files`
+- Impacto: ruído nos diffs
+- Regra violada: nenhuma
+- Recomendação: tirar do Git · Pode seguir: sim
+
+### F-005 · MEDIUM · RESOLVIDO na FSOS-001, checkpoint 2
+O protocolo mandava usar branch; a prática é `master` para `main`
+- Evidência: logs do proprietário
+- Impacto: IA daria o comando errado
+- Regra violada: `PATCH_PROTOCOL.md` x prática
+- Recomendação: seguir a prática · Pode seguir: sim
+
+### F-006 · LOW · ABERTO → FSOS-002
+App: a capa "ligando" só some se o console disser `as init process`; cancelar durante o `qemu-img` deixa "ligando" até ele acabar
+- Evidência: `BootLog.java`, `Session.java`
+- Impacto: tela coberta ou toque ignorado por instantes
+- Regra violada: nenhuma
+- Recomendação: conferir no aparelho · Pode seguir: sim
+
+### F-007 · LOW · ABERTO → R-005
+`android.jar` de repositório de terceiros, fixado por hash
+- Evidência: `ENVIRONMENT.md`
+- Impacto: confiança na origem; não entra no APK
+- Regra violada: nenhuma
+- Recomendação: usar o do SDK oficial no CI · Pode seguir: sim
+
+### F-008 · INFO · ABERTO → R-002
+Projeto público sem licença
+- Evidência: cabeçalhos SPDX
+- Impacto: não pode ser usado legalmente; bloqueia distribuir com o QEMU
+- Regra violada: GPL v2 do QEMU, ao distribuir
+- Recomendação: escolher licença · Pode seguir: sim, sem distribuir
+
+### F-009 · LOW · RESOLVIDO em parte na FSOS-001
+`PROJECT.md`, `REPO-MAP.md` e índices estavam vazios
+- Evidência: os arquivos em `04ffa1f`
+- Impacto: IA começava do zero
+- Regra violada: `PROMPTS/BOOTSTRAP.md`
+- Recomendação: completar a auditoria · Pode seguir: sim
+
+### F-010 · LOW · ABERTO
+`docs/apk.md` diz que `apk.sh` só rodou com ferramentas de mentira; ele já gerou o APK no celular
+- Evidência: o arquivo e REV-003
+- Impacto: leitor é levado a erro
+- Regra violada: `RULES.md`: documentação acompanha o código
+- Recomendação: corrigir no próximo patch que mexer em `docs/` · Pode seguir: sim

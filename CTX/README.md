@@ -53,7 +53,7 @@ Uma decisão aceita é preservada. Para alterá-la, crie uma nova proposta/ADR q
 ## Outros arquivos
 
 `RULES.md` (obrigações), `PROJECT.md` (identidade e limites), `REPO-MAP.md` (onde está o quê),
-`PATCH_PROTOCOL.md` (entrega), `SPECS/` (especificações), `TEMPLATES/`, `PROMPTS/`, `CHANGELOG.md`.
+`PATCH_PROTOCOL.md` (formato do patch), `ENVIRONMENT.md` (testes e entrega), `SPECS/` (especificações), `TEMPLATES/`, `PROMPTS/`, `CHANGELOG.md`.
 
 ## Regra de ouro
 
