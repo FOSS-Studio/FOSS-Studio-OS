@@ -8,13 +8,19 @@
 Em `main`: `859f589` (núcleo e testes) e `e329c76` (telas, serviço, `tools/apk.sh`, `docs/apk.md`). O proprietário
 rodou `make -C android test` (49 e 36) e gerou o APK no celular. Desenho: `SPECS/app-emulador-telas.md`.
 
+## Primeira execução no celular (24/12, relato)
+
+O proprietário instalou o APK e recebeu "Este APK ainda não traz o QEMU". `INFERRED`: a importação do `.osb` e a
+criação do aparelho funcionaram, porque o erro só aparece depois delas. Não houve relato sobre a aparência das
+telas, outros botões, ajustes ou a tela de aparelhos.
+
 ## Parcial / não iniciado
 
-Sem QEMU no APK. App nunca executado em aparelho. O que ficou fora do desenho está em `docs/apk.md`.
+Sem QEMU no APK. O que ficou fora do desenho está em `docs/apk.md`.
 
 ## Testes
 
-REV-003. NOT RUN: app em aparelho, CI, CROSS-REVIEW.
+REV-003. NOT RUN: conferência tela a tela no aparelho, CI, CROSS-REVIEW.
 
 ## Problemas
 
@@ -22,7 +28,7 @@ F-006, F-007.
 
 ## Próxima ação exata
 
-Proprietário instala `fossstudio.apk` e relata cada tela. Como montar: `ENVIRONMENT.md`.
+Pedir ao proprietário o relato (ou prints) de cada tela e a resposta sobre o R-001. Como montar: `ENVIRONMENT.md`.
 
 ## Recomendação do projeto
 

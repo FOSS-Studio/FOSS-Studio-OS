@@ -140,7 +140,7 @@ Projeto público sem licença
 
 ### F-010 · LOW · ABERTO
 `docs/apk.md` diz que `apk.sh` só rodou com ferramentas de mentira; ele já gerou o APK no celular
-- Evidência: o arquivo e REV-003
+- Evidência: o arquivo e REV-003; desde 24/12 também diz "nunca rodou num celular", e já rodou (FSOS-002)
 - Impacto: leitor é levado a erro
 - Regra violada: `RULES.md`: documentação acompanha o código
 - Recomendação: corrigir no próximo patch que mexer em `docs/` · Pode seguir: sim

@@ -44,4 +44,4 @@ Título 28 sp; seção 17; linha 15 com subtítulo 13. Botão principal 52 dp, r
 
 As funções que faltam estão em `docs/apk.md`. Também diferem, sem aprovação específica: a tela 3 só importa
 arquivo; a tela 5 tem 3 etapas; a tela 6 não mostra miniatura nem versão; o desempenho mostra só quadros por
-segundo e tempo. Nunca executado em aparelho.
+segundo e tempo. Aparência ainda não conferida em aparelho.

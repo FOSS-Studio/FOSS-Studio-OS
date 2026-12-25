@@ -31,6 +31,10 @@ APK no celular (pacotes `openjdk-17 aapt aapt2 d8 apksigner zip`):
 O `android-34.jar` é o do repositório `Sable/android-platforms`, commit `1e98db1a`, sha256
 `6cea1df3efb77103ac3e2beb9bf4718964b0e0869ab16d39d29d5cbae1c147ad` (terceiros; F-007).
 
+## O pacote `.osb` no celular
+
+`tools/dev.sh build` gera `~/foss.osb`. O app só enxerga depois de `cp ~/foss.osb ~/storage/downloads/`.
+
 ## Entrega de um patch
 
 1. Gerar com `git format-patch`, autor `Root <sem@email>`, numerado em sequência (`0119-...patch`, depois `0120`).
