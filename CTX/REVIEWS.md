@@ -232,3 +232,5 @@ Tela lenta no emulador: cerca de 5 quadros/s parado e 12 em transição
 - Impacto: uso ruim
 - Regra violada: nenhuma
 - Recomendação: parado, `vt.global_cursor_default=0` (causa `INFERRED`); em transição, medir (R-009) · Pode seguir: sim
+- 25/12: parado caiu a 0 no aparelho (relato; causa confirmada). Transição: `draw_home` mais rápido (no computador,
+  0,99 → 0,46 ms por quadro em 480×1066, mesmos pixels); ganho no aparelho não medido.

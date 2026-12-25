@@ -1,6 +1,6 @@
 # Trabalho atual
 
-Atualizado em 24/12, base `f0395d5bd8a67ecf3098450eedcd8cce2a727683`. Último patch entregue: **0125** (o próximo é 0126).
+Atualizado em 24/12, base `f0395d5bd8a67ecf3098450eedcd8cce2a727683`. Último patch entregue: **0126** (o próximo é 0127).
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
