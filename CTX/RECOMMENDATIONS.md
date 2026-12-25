@@ -65,6 +65,7 @@ ABERTA · Área: governança · alta (bloqueia distribuir e aceitar contribuiç�
 - Alternativas: GPL, Apache 2.0, licença dupla (citada antes, sem decisão).
 - Pronto quando: `LICENSE` existe e os cabeçalhos apontam para ela.
 - Histórico: 24/12 — criada.
+  25/12 — o proprietário adiou a decisão; nada foi escolhido no repositório.
 
 ### R-003 — Reagir à pressão de memória no appsd
 ABERTA · Área: appsd, memória · média (decidido e não feito) · confiança alta na ausência · 7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b
@@ -156,6 +157,8 @@ ABERTA · Área: emulador, desempenho · média · confiança baixa sobre a caus
 - Pronto quando: há quadros por segundo e atraso do toque em `docs/numeros.md`, por tamanho de tela.
 - Alternativas: o painel "Mostrar desempenho" do app já dá os quadros.
 - Histórico: 24/12 — criada.
+  25/12 — números do proprietário antes das mudanças: 5 quadros/s parado, 12 em transição. Parado resolvido
+  (`09dd66c`); `70d0a38` acelera o `draw_home`, sem medida no aparelho. Próximos passos em `WORK/CURRENT.md`.
 
 ### R-010 — Binários e artefatos versionados
 ABERTA · Área: repositório · baixa · confiança alta · 7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b

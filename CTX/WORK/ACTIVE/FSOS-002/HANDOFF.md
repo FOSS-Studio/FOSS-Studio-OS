@@ -28,11 +28,12 @@ F-006, F-007.
 
 ## Próxima ação exata
 
-Pedir ao proprietário o relato (ou prints) de cada tela (o R-001 virou a FSOS-003). Achados da REV-005: F-011, F-014, F-018, F-019. Como montar: `ENVIRONMENT.md`.
+O proprietário dizer se a aparência das telas bate com o desenho. O app já liga o sistema (FSOS-003) e as
+correções da revisão foram testadas por ele em 25/12 (`12da217`).
 
 ## Recomendação do projeto
 
-R-001.
+R-009.
 
 ## Restrições
 

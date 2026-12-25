@@ -48,3 +48,11 @@ O `android-34.jar` é o do repositório `Sable/android-platforms`, commit `1e98d
    Com testes, eles entram antes do `git push`. Cada patch com o seu `ls -t ... | head -1`: o navegador pode deixar
    cópias repetidas e o `*` sozinho aplica a mesma duas vezes.
 4. Pedir a saída completa. Só o `To https://...` com `master -> main` mostra que foi publicado.
+
+## O que dá para conferir sem o celular
+
+- App: compilar contra o `android.jar` acima (baixa do GitHub) pega erro de Java; o APK monta com `aapt2`,
+  `zipalign` e `apksigner` do `apt`, e um `d8` de mentira em `BUILD_TOOLS`. Não prova que roda.
+- QEMU: `apt-get install qemu-system-arm qemu-utils` serve para testar a linha de comando e o `qemu-libs.sh`
+  (`PREFIX=/usr LIBDIR=/usr/lib/x86_64-linux-gnu`). Os pacotes do Termux e o kernel.org podem estar bloqueados.
+- Só o `.osb` mudou: o APK não precisa ser gerado de novo; importar o pacote e **criar um aparelho novo**.

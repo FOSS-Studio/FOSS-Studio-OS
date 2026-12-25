@@ -91,6 +91,11 @@ NOT RUN: Termux, aparelho. Falta CROSS-REVIEW.
 Testes: `make -C android test`; app compilado contra o `android.jar` 34 e APK montado com `d8` de mentira.
 NOT RUN: aparelho. Sem teste automático para telas e `Session`. Falta CROSS-REVIEW.
 
+### REV-008 — Cursor do fbcon e desenho do launcher (`09dd66c`, `70d0a38`) · SELF-REVIEW · 25/12 · APROVADO COM PENDÊNCIAS
+Testes: `test_osb.py`; `make -C system/launcher test`; 200 mil retângulos comparando o `fill_round_rect` novo com o
+antigo (0 diferenças) e o mesmo hash de 21 quadros do `draw_home`. No aparelho: tela parada a 0 quadros/s e build
+completo (relato). NOT RUN: quadros/s em transição. Falta CROSS-REVIEW de `12da217` a `70d0a38`.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004
