@@ -4,11 +4,14 @@ package org.fossstudio.emulator;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.StatFs;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
@@ -43,10 +46,29 @@ import java.util.TimeZone;
 public final class MainActivity extends Activity {
     private static final int PICK = 1;
     static final String EXTRA_SETTINGS = "settings";
+    /** activity-alias nao exportado: so o proprio app abre os ajustes de um aparelho. */
+    static final String SETTINGS_ENTRY = "org.fossstudio.emulator.DeviceSettings";
 
     private enum Screen { WELCOME, CHECK, IMPORT, NEW, DEVICES, SETTINGS }
 
     private static Importing importing; // sobrevive a recriacao da tela
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private String shownState = "";
+
+    /** Refaz a lista quando o estado do aparelho ligado muda. */
+    private final Runnable watch = new Runnable() {
+        @Override
+        public void run() {
+            if (screen == Screen.DEVICES && !shownState.equals(stateKey())) show(screen);
+            handler.postDelayed(this, 500);
+        }
+    };
+
+    private static String stateKey() {
+        Session s = Session.get();
+        return s.state() + " " + s.stopping() + " " + s.device();
+    }
 
     private Ui ui;
     private Store store;
@@ -58,7 +80,9 @@ public final class MainActivity extends Activity {
         super.onCreate(saved);
         ui = new Ui(this);
         store = new Store(this);
-        settingsDevice = getIntent().getStringExtra(EXTRA_SETTINGS);
+        ComponentName entry = getIntent().getComponent();
+        boolean own = entry != null && SETTINGS_ENTRY.equals(entry.getClassName());
+        settingsDevice = own ? getIntent().getStringExtra(EXTRA_SETTINGS) : null;
         if (settingsDevice != null) show(Screen.SETTINGS);
         else if (importing != null) show(Screen.IMPORT);
         else show(store.devices.list().isEmpty() ? Screen.WELCOME : Screen.DEVICES);
@@ -70,6 +94,13 @@ public final class MainActivity extends Activity {
         if (importing != null) importing.owner = this;
         // so as telas que mostram estado de fora; refazer a do aparelho novo apagaria o que foi digitado
         if (screen == Screen.DEVICES || screen == Screen.CHECK || screen == Screen.SETTINGS) show(screen);
+        handler.post(watch);
+    }
+
+    @Override
+    protected void onPause() {
+        handler.removeCallbacks(watch);
+        super.onPause();
     }
 
     @Override
@@ -360,19 +391,24 @@ public final class MainActivity extends Activity {
         for (Devices.Device d : list) {
             boolean mine = s.active() && d.name.equals(s.device());
             boolean paused = mine && s.state() == Session.State.PAUSED;
+            boolean closing = mine && s.stopping();
             LinearLayout card = ui.card();
             card.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16));
             View chip = !mine ? ui.chip("Desligado", Ui.MUTED, Ui.BG)
+                    : closing ? ui.chip("Desligando", Ui.WARN, Ui.WARN_BG)
                     : paused ? ui.chip("Pausado", Ui.WARN, Ui.WARN_BG) : ui.chip("Rodando", Ui.OK, Ui.OK_BG);
             String screenSize = d.width != 0 ? d.width + " × " + d.height + " · " : "";
             ui.add(card, ui.row(d.title, screenSize + gb(Files.size(d.dir)) + " no disco", chip, null), 0);
-            ui.add(card, ui.primary(mine ? "Continuar" : "Ligar", () -> {
+            if (!closing) ui.add(card, ui.primary(mine ? "Continuar" : "Ligar", () -> {
                 if (mine) startActivity(new Intent(this, RunActivity.class));
                 else start(d);
             }), 8);
+            // F-011: apagar sem precisar ligar o aparelho
+            if (!mine) ui.add(card, ui.button("Apagar", Ui.DANGER, Ui.DANGER_BG, 0, () -> confirmDelete(d.name, d.title)), 8);
             ui.add(body, card, 16);
         }
         if (!list.isEmpty()) ui.add(body, ui.muted("Um liga por vez. Cada um guarda os próprios dados."), 16);
+        shownState = stateKey();
         LinearLayout foot = ui.column();
         ui.add(foot, ui.secondary("Novo aparelho", () -> show(store.current() == null ? Screen.IMPORT : Screen.NEW)), 0);
         return ui.page(body, foot);
@@ -403,7 +439,7 @@ public final class MainActivity extends Activity {
                 + "deve oferecer o código-fonte dele.")), 0);
         ui.add(body, b, 12);
         LinearLayout foot = ui.column();
-        if (settingsDevice != null) ui.add(foot, ui.button("Apagar este aparelho", Ui.DANGER, Ui.DANGER_BG, 0, this::confirmDelete), 0);
+        if (settingsDevice != null) ui.add(foot, ui.button("Apagar este aparelho", Ui.DANGER, Ui.DANGER_BG, 0, () -> confirmDelete(settingsDevice, null)), 0);
         return ui.page(body, foot);
     }
 
@@ -414,19 +450,25 @@ public final class MainActivity extends Activity {
         a.startActivity(Intent.createChooser(i, "Compartilhar registro"));
     }
 
-    private void confirmDelete() {
-        new AlertDialog.Builder(this).setTitle("Apagar este aparelho?").setMessage("Tudo o que ele guardou é perdido.")
+    /** title null = o aparelho dos ajustes abertos agora. */
+    private void confirmDelete(String name, String title) {
+        new AlertDialog.Builder(this).setTitle(title == null ? "Apagar este aparelho?" : "Apagar \"" + title + "\"?")
+                .setMessage("Tudo o que ele guardou é perdido.")
                 .setNegativeButton("Cancelar", null).setPositiveButton("Apagar", (d, w) -> {
                     Session s = Session.get();
-                    if (s.active() && settingsDevice.equals(s.device())) {
+                    if (s.active() && name.equals(s.device())) {
                         message("O aparelho está ligado", "Desligue antes de apagar.");
                         return;
                     }
                     try {
-                        store.devices.remove(settingsDevice);
+                        store.devices.remove(name);
                         store.collect();
                     } catch (IOException | BadData e) {
                         message("Não apaguei", e.getMessage());
+                        return;
+                    }
+                    if (title != null) {
+                        show(store.devices.list().isEmpty() ? Screen.WELCOME : Screen.DEVICES);
                         return;
                     }
                     startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK));

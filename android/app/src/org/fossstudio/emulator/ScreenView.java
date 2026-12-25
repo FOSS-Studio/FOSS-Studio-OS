@@ -24,6 +24,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
 /** A tela do aparelho: le o VNC do QEMU numa thread e manda toque e teclado noutra. */
 final class ScreenView extends View implements Rfb.Sink {
@@ -139,13 +140,17 @@ final class ScreenView extends View implements Rfb.Sink {
     private void send(Message m) {
         final Rfb r = rfb;
         if (r == null || sender.isShutdown()) return;
-        sender.execute(() -> {
-            try {
-                m.to(r);
-            } catch (IOException e) {
-                // a thread de leitura percebe e reconecta
-            }
-        });
+        try {
+            sender.execute(() -> {
+                try {
+                    m.to(r);
+                } catch (IOException e) {
+                    // a thread de leitura percebe e reconecta
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            // a tela fechou entre o teste e o envio
+        }
     }
 
     @Override

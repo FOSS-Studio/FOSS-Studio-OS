@@ -79,7 +79,8 @@ public final class RunActivity extends Activity {
         header.addView(names, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         header.addView(ui.button("Ajustes", Ui.TEXT, Ui.SURFACE, Ui.LINE, () -> {
             if (s.device() != null)
-                startActivity(new Intent(this, MainActivity.class).putExtra(MainActivity.EXTRA_SETTINGS, s.device()));
+                startActivity(new Intent().setClassName(this, MainActivity.SETTINGS_ENTRY)
+                        .putExtra(MainActivity.EXTRA_SETTINGS, s.device()));
         }));
         root.addView(header);
 

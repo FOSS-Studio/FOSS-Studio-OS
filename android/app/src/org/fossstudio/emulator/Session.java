@@ -21,6 +21,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** O unico QEMU do app (um aparelho por vez). Vive no processo; o EmulatorService o mantem em primeiro plano. */
 final class Session {
@@ -30,6 +32,9 @@ final class Session {
 
     static Session get() { return ONE; }
 
+    /** Os comandos do QMP saem na ordem em que foram pedidos. */
+    private final ExecutorService commands = Executors.newSingleThreadExecutor();
+
     private State state = State.OFF;
     private String device, title, error = "";
     private BootLog log = new BootLog();
@@ -37,10 +42,12 @@ final class Session {
     private Qmp qmp;
     private File vnc;
     private long startedAt;
-    private boolean stopping, autoPaused;
+    private boolean stopping, autoPaused, away;
     private LocalSocket qmpSocket;
 
     synchronized State state() { return state; }
+    /** Desligar foi pedido e o QEMU ainda nao saiu. */
+    synchronized boolean stopping() { return stopping && active(); }
     synchronized String device() { return device; }
     synchronized String title() { return title; }
     synchronized String error() { return error; }
@@ -61,6 +68,7 @@ final class Session {
         state = State.STARTING;
         stopping = false;
         autoPaused = false;
+        away = false;
         device = d.name;
         title = d.title;
         error = "";
@@ -117,9 +125,9 @@ final class Session {
                 else fail(log.panicked() ? "O núcleo do sistema parou." : "O emulador saiu (código " + code + ").");
             }
         } catch (IOException | BadData e) {
-            synchronized (this) { fail(e.getMessage()); }
+            synchronized (this) { abort(e.getMessage()); }
         } catch (InterruptedException e) {
-            synchronized (this) { fail("interrompido"); }
+            synchronized (this) { abort("interrompido"); }
         }
     }
 
@@ -144,6 +152,13 @@ final class Session {
             // ja fechado
         }
         qmpSocket = null;
+    }
+
+    /** Erro no meio do caminho: nao deixa QEMU nem canal sobrando. */
+    private void abort(String why) {
+        if (process != null) process.destroy();
+        closeQmp();
+        fail(why);
     }
 
     private void fail(String why) {
@@ -199,7 +214,10 @@ final class Session {
                     if (process != p) return;
                     qmp = q;
                     qmpSocket = s;
-                    if (state == State.STARTING) state = State.RUNNING;
+                    if (state == State.STARTING) {
+                        state = State.RUNNING;
+                        if (away) leaveForeground(); // a pessoa saiu durante o boot
+                    }
                 }
                 return;
             } catch (IOException | BadData e) {
@@ -220,7 +238,7 @@ final class Session {
             q = qmp;
             state = to;
         }
-        new Thread(() -> {
+        commands.execute(() -> {
             try {
                 q.execute(what);
             } catch (IOException | BadData e) {
@@ -228,7 +246,7 @@ final class Session {
                     if (qmp == q && state == to) state = from;
                 }
             }
-        }, "qmp-" + what).start();
+        });
     }
 
     synchronized void pause() {
@@ -243,12 +261,14 @@ final class Session {
 
     /** Pausa porque a tela saiu da frente; enterForeground() desfaz so esta. */
     synchronized void leaveForeground() {
+        away = true;
         if (state != State.RUNNING || qmp == null) return;
         command("stop", State.RUNNING, State.PAUSED);
         autoPaused = true;
     }
 
     synchronized void enterForeground() {
+        away = false;
         if (autoPaused) resume();
     }
 

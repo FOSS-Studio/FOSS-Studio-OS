@@ -87,6 +87,10 @@ Testes: Android 49+1 e 39, `test_osb.py` 30, `test_qemu_libs.sh`; o script com o
 (o resultado respondeu por QMP); app compilado contra o `android.jar` 34; APK montado com `d8` de mentira.
 NOT RUN: Termux, aparelho. Falta CROSS-REVIEW.
 
+### REV-007 — Correções do app (F-011, F-014 a F-019) · SELF-REVIEW · 25/12 · APROVADO COM PENDÊNCIAS
+Testes: `make -C android test`; app compilado contra o `android.jar` 34 e APK montado com `d8` de mentira.
+NOT RUN: aparelho. Sem teste automático para telas e `Session`. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004
@@ -159,7 +163,7 @@ Projeto público sem licença
 - Regra violada: `RULES.md`: documentação acompanha o código
 - Recomendação: corrigir no próximo patch que mexer em `docs/` · Pode seguir: sim
 
-### F-011 · MEDIUM · ABERTO → FSOS-002
+### F-011 · MEDIUM · CORRIGIDO, sem prova no aparelho
 App: não há como apagar um aparelho pela lista
 - Evidência: `MainActivity.devices()` abre os ajustes sem aparelho; o botão de apagar só existe quando se vem da `RunActivity`, e a tela de erro não tem esse caminho (leitura)
 - Impacto: sem QEMU no APK, ou com um aparelho que não liga, só limpando os dados do app
@@ -180,42 +184,42 @@ Falta `-L` para os dados do QEMU
 - Regra violada: nenhuma
 - Recomendação: levar o arquivo no APK e passar `-L` · Pode seguir: sim
 
-### F-014 · LOW · ABERTO → FSOS-002
+### F-014 · LOW · CORRIGIDO, sem prova no aparelho
 Depois de 'Desligar' a lista ainda mostra 'Rodando'
 - Evidência: `Session.stop` é assíncrono e a lista não se atualiza sozinha (leitura)
 - Impacto: tocar de novo não faz o esperado
 - Regra violada: nenhuma
 - Recomendação: estado 'Desligando' e atualizar a lista · Pode seguir: sim
 
-### F-015 · LOW · ABERTO → FSOS-003
+### F-015 · LOW · CORRIGIDO, sem prova no aparelho
 Pausar e continuar rápidos podem chegar fora de ordem
 - Evidência: `Session.command` cria uma thread por comando (leitura; não reproduzido)
 - Impacto: a tela pode dizer 'Rodando' com o QEMU parado
 - Regra violada: nenhuma
 - Recomendação: uma fila única para o QMP · Pode seguir: sim
 
-### F-016 · LOW · ABERTO → FSOS-003
+### F-016 · LOW · CORRIGIDO, sem prova no aparelho
 Sair durante o boot não pausa
 - Evidência: `leaveForeground` só age em RUNNING; `connectQmp` depois põe RUNNING (leitura)
 - Impacto: roda em segundo plano com a opção desligada
 - Regra violada: nenhuma
 - Recomendação: lembrar que saiu e pausar ao conectar · Pode seguir: sim
 
-### F-017 · LOW · ABERTO → FSOS-003
+### F-017 · LOW · CORRIGIDO, sem prova no aparelho
 Erro em `launch` não encerra o QEMU já criado
 - Evidência: o `catch` chama só `fail`, sem `destroy` nem `closeQmp` (leitura)
 - Impacto: processo e socket sobrando até o próximo boot
 - Regra violada: nenhuma
 - Recomendação: encerrar no `catch` · Pode seguir: sim
 
-### F-018 · LOW · ABERTO → FSOS-002
+### F-018 · LOW · CORRIGIDO, sem prova no aparelho
 `MainActivity` exportada aceita o extra `settings` de outro app
 - Evidência: manifesto e `onCreate` (leitura)
 - Impacto: outro app abre a tela de apagar; ainda exige o toque e a confirmação
 - Regra violada: nenhuma
 - Recomendação: ignorar o extra vindo de fora · Pode seguir: sim
 
-### F-019 · LOW · ABERTO → FSOS-002
+### F-019 · LOW · CORRIGIDO, sem prova no aparelho
 Corrida ao fechar a tela pode derrubar o app
 - Evidência: `ScreenView.send` testa `isShutdown` e depois chama `execute`; `destroy` roda em outra thread (leitura; não reproduzido)
 - Impacto: `RejectedExecutionException` na thread do VNC
