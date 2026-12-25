@@ -32,7 +32,7 @@ prioridade.
 | Suítes de teste | `04ffa1f497102f8aa4c1d43767a837019288f62a` | AUTOMATED (REV-001) |
 | `CTX/` | `7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b` | REV-002, REV-004 |
 | Código C++ e Python, linha a linha | **nunca** | sem revisão registrada |
-| `android/`, `tools/apk.sh` | `e329c76` | SELF-REVIEW (REV-003); falta CROSS-REVIEW do código |
+| `android/`, `tools/apk.sh` | `e329c76` | SELF-REVIEW (REV-003); CROSS-REVIEW (REV-005) |
 
 ## Registro
 
@@ -72,6 +72,15 @@ Instância do mesmo modelo, só com o repositório: independência limitada. Fez
 afirmações no Git e rodou as suítes (contagens iguais às do REV-001; Android 49 e 36). Achou o estado do app
 desatualizado, falta de instruções de teste e entrega, e F-005, F-010. Não revisou código. Correções: FSOS-001,
 checkpoint 2, ainda sem releitura.
+
+### REV-005 — Código do app e `tools/apk.sh` (`e329c76`, base `8341df6`) · CROSS-REVIEW · 24/12 · APROVADO COM PENDÊNCIAS
+Pedido do proprietário antes de começar o R-001. Instância sem a conversa que escreveu o código (independência limitada
+se for o mesmo modelo). Lidos: `android/core/src`, `android/app/src`, o manifesto, `android/Makefile`, `tools/apk.sh`,
+`tools/osb.py`, `docs/apk.md`. Testes executados: `make -C android test` (49 e 36); linha de rede e arquivos de dados
+conferidos com QEMU 8.2.2 no computador (`query` por QMP e `strace`). NOT RUN: aparelho, compilação contra o
+`android.jar`, APK; `android/core/test` e `res/` não foram revisados linha a linha. Sem problema identificado no escopo
+revisado: extração do `.osb`, validação do manifesto, argumentos do QEMU vindos do pacote, limites do cliente RFB.
+Pendências: F-011 a F-019. Nenhuma impede começar o R-001.
 
 ## Achados
 
@@ -144,3 +153,66 @@ Projeto público sem licença
 - Impacto: leitor é levado a erro
 - Regra violada: `RULES.md`: documentação acompanha o código
 - Recomendação: corrigir no próximo patch que mexer em `docs/` · Pode seguir: sim
+
+### F-011 · MEDIUM · ABERTO → FSOS-002
+App: não há como apagar um aparelho pela lista
+- Evidência: `MainActivity.devices()` abre os ajustes sem aparelho; o botão de apagar só existe quando se vem da `RunActivity`, e a tela de erro não tem esse caminho (leitura)
+- Impacto: sem QEMU no APK, ou com um aparelho que não liga, só limpando os dados do app
+- Regra violada: tela 9 da spec
+- Recomendação: ação de apagar no cartão da lista · Pode seguir: sim
+
+### F-012 · MEDIUM · ABERTO → FSOS-003
+A linha do QEMU não desliga a rede
+- Evidência: `QemuCommand.run` e `qemu_cmd` sem `-nic none`; QEMU 8.2.2 cria `virtio-net-pci` com rede `user` por padrão e abre `efi-virtio.rom`
+- Impacto: contraria o texto 'o sistema roda sem rede'; exige um arquivo a mais no APK
+- Regra violada: nenhuma
+- Recomendação: `-nic none` nos dois, com o teste cruzado · Pode seguir: sim
+
+### F-013 · MEDIUM · ABERTO → FSOS-003
+Falta `-L` para os dados do QEMU
+- Evidência: com `-vnc` o QEMU abre `keymaps/en-us` (`strace`); `QemuCommand` não passa `-L`
+- Impacto: o QEMU embutido pode não subir a tela
+- Regra violada: nenhuma
+- Recomendação: levar o arquivo no APK e passar `-L` · Pode seguir: sim
+
+### F-014 · LOW · ABERTO → FSOS-002
+Depois de 'Desligar' a lista ainda mostra 'Rodando'
+- Evidência: `Session.stop` é assíncrono e a lista não se atualiza sozinha (leitura)
+- Impacto: tocar de novo não faz o esperado
+- Regra violada: nenhuma
+- Recomendação: estado 'Desligando' e atualizar a lista · Pode seguir: sim
+
+### F-015 · LOW · ABERTO → FSOS-003
+Pausar e continuar rápidos podem chegar fora de ordem
+- Evidência: `Session.command` cria uma thread por comando (leitura; não reproduzido)
+- Impacto: a tela pode dizer 'Rodando' com o QEMU parado
+- Regra violada: nenhuma
+- Recomendação: uma fila única para o QMP · Pode seguir: sim
+
+### F-016 · LOW · ABERTO → FSOS-003
+Sair durante o boot não pausa
+- Evidência: `leaveForeground` só age em RUNNING; `connectQmp` depois põe RUNNING (leitura)
+- Impacto: roda em segundo plano com a opção desligada
+- Regra violada: nenhuma
+- Recomendação: lembrar que saiu e pausar ao conectar · Pode seguir: sim
+
+### F-017 · LOW · ABERTO → FSOS-003
+Erro em `launch` não encerra o QEMU já criado
+- Evidência: o `catch` chama só `fail`, sem `destroy` nem `closeQmp` (leitura)
+- Impacto: processo e socket sobrando até o próximo boot
+- Regra violada: nenhuma
+- Recomendação: encerrar no `catch` · Pode seguir: sim
+
+### F-018 · LOW · ABERTO → FSOS-002
+`MainActivity` exportada aceita o extra `settings` de outro app
+- Evidência: manifesto e `onCreate` (leitura)
+- Impacto: outro app abre a tela de apagar; ainda exige o toque e a confirmação
+- Regra violada: nenhuma
+- Recomendação: ignorar o extra vindo de fora · Pode seguir: sim
+
+### F-019 · LOW · ABERTO → FSOS-002
+Corrida ao fechar a tela pode derrubar o app
+- Evidência: `ScreenView.send` testa `isShutdown` e depois chama `execute`; `destroy` roda em outra thread (leitura; não reproduzido)
+- Impacto: `RejectedExecutionException` na thread do VNC
+- Regra violada: nenhuma
+- Recomendação: tratar a exceção · Pode seguir: sim

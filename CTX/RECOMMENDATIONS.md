@@ -39,7 +39,7 @@ Depende de / Conflita com / Substitui: ...
 
 | ID | Título | Estado | Prioridade sugerida | Depende de |
 |---|---|---|---|---|
-| R-001 | QEMU dentro do APK | ABERTA | alta | FSOS-002 validada no celular |
+| R-001 | QEMU dentro do APK | APROVADA (FSOS-003) | alta | FSOS-002 validada no celular |
 | R-002 | Escolher a licença do projeto | ABERTA | alta | decisão do proprietário |
 | R-003 | Reagir à pressão de memória no appsd | ABERTA | média | — |
 | R-004 | Lista explícita do que entra na imagem | ABERTA | média | — |
@@ -55,7 +55,7 @@ Depende de / Conflita com / Substitui: ...
 ## Abertas
 
 ### R-001 — QEMU dentro do APK
-ABERTA · Área: emulador · alta (sem isso o app não liga nada; é o marco M4) · confiança média · 7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b
+APROVADA (FSOS-003) · Área: emulador · alta (sem isso o app não liga nada; é o marco M4) · confiança média · 7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b
 - Problema: o app abre e importa o `.osb`, mas não há QEMU no APK.
 - Evidência: `docs/apk.md`, `android/`; `docs/emulador.md`, "O que falta resolver".
 - Por que: é o que transforma o app em emulador.
@@ -67,6 +67,7 @@ ABERTA · Área: emulador · alta (sem isso o app não liga nada; é o marco M4)
   Termux (mais rápido, depende das versões deles). Não testadas.
 - Pronto quando: num celular sem Termux, "Criar e ligar" mostra o launcher.
 - Histórico: 24/12 — criada.
+  24/12 — aprovada pelo proprietário; ver FSOS-003 e F-012, F-013.
 
 ### R-002 — Escolher a licença do projeto
 ABERTA · Área: governança · alta (bloqueia distribuir e aceitar contribuição) · confiança alta · 7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b

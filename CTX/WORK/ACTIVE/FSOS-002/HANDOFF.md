@@ -28,7 +28,7 @@ F-006, F-007.
 
 ## Próxima ação exata
 
-Pedir ao proprietário o relato (ou prints) de cada tela e a resposta sobre o R-001. Como montar: `ENVIRONMENT.md`.
+Pedir ao proprietário o relato (ou prints) de cada tela (o R-001 virou a FSOS-003). Achados da REV-005: F-011, F-014, F-018, F-019. Como montar: `ENVIRONMENT.md`.
 
 ## Recomendação do projeto
 
