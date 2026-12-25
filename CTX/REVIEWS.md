@@ -96,6 +96,10 @@ Testes: `test_osb.py`; `make -C system/launcher test`; 200 mil retângulos compa
 antigo (0 diferenças) e o mesmo hash de 21 quadros do `draw_home`. No aparelho: tela parada a 0 quadros/s e build
 completo (relato). NOT RUN: quadros/s em transição. Falta CROSS-REVIEW de `12da217` a `70d0a38`.
 
+### REV-009 — Tempos no registro do DDS e console pelo contador (patch 0129) · SELF-REVIEW · 25/12 · APROVADO COM PENDÊNCIAS
+Testes: `make -C system/dds test`; `make -C android test`; app compilado contra o `android.jar` 34.
+NOT RUN: APK, aparelho, QEMU. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004
@@ -239,3 +243,5 @@ Tela lenta no emulador: cerca de 5 quadros/s parado e 12 em transição
 - Recomendação: parado, `vt.global_cursor_default=0` (causa `INFERRED`); em transição, medir (R-009) · Pode seguir: sim
 - 25/12: parado caiu a 0 no aparelho (relato; causa confirmada). Transição: `draw_home` mais rápido (no computador,
   0,99 → 0,46 ms por quadro em 480×1066, mesmos pixels); ganho no aparelho não medido.
+- 25/12: abrir um app leva cerca de 2 s e a tela aparece de cima para baixo, aos poucos (relato). Causa não
+  medida; o patch 0129 registra os tempos.

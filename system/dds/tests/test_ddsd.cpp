@@ -275,6 +275,7 @@ static __attribute__((noinline)) void window_log_test() {
         fill(c, 0, 8, 6, 0xFF204080u);
         send_msg(c.fd, mk(kMsgCommit, {int64_t(c.win), int64_t(c.gen), 0, 0, 0, 8, 6, 0}));
         run(d, 3);
+        d.on_input(mk(kInTouch, {0, kTouchUp, 1, 1, 0}));
         close_client(&c);
         run(d, 3);
         char buf[800] = {0};
@@ -285,6 +286,8 @@ static __attribute__((noinline)) void window_log_test() {
         const char* q = b ? strstr(b, "janela 1 mostrou um quadro") : nullptr;
         const char* f = q ? strstr(q, "janela 1 fechada") : nullptr;
         check("log-janela: criada, viva, quadro e fechada, nessa ordem", f != nullptr);
+        check("log-janela: o quadro grande diz o tempo de compor e copiar", n > 0 && strstr(buf, ": compor ") && strstr(buf, " ms, copiar "));
+        check("log-janela: o fechamento diz o tempo desde o toque", f && strstr(f, "ms apos o toque"));
         close(lfd);
         unlink(lp.c_str());
     }

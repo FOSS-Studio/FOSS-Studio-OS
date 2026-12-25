@@ -104,6 +104,7 @@ public final class RunActivity extends Activity {
         perf = ui.text("", 12, 0xffffffff, false);
         perf.setBackground(ui.shape(0x99000000, 8, 0));
         perf.setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4));
+        perf.setOnClickListener(v -> console());  // diagnostico: o console sem sair do sistema (R-009)
         stageArea.addView(perf, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
         root.addView(stageArea, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 

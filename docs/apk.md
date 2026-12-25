@@ -61,3 +61,7 @@ Não provado [?]: bibliotecas abertas em tempo de execução (`dlopen`), caminho
 aparelhos com páginas de 16 KB.
 
 **Não distribuir este APK ainda:** o QEMU é GPL v2 (oferecer o código-fonte junto) e o projeto não tem licença.
+
+## Console com o sistema rodando
+
+Com **Mostrar desempenho** ligado, tocar no contador de quadros abre o console (diagnóstico, R-009).

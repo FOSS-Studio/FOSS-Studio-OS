@@ -100,6 +100,10 @@ dds <fb> <socket> <ctl_socket> [<arquivo_de_uids>]      # ex.: dds /dev/fb0 /dev
   `janela N viva|recolhendo|recolhida` (muda de estado), `janela N mostrou um quadro (quadros do dds: K)` (quando o
   quadro exibido passa de nenhum para algum, inclusive depois de buffers novos) e `janela N fechada`. É o jeito de
   saber, pelo console, se o DDS recebeu e mostrou o quadro de um app. Até 32 janelas acompanhadas. Com `log_fd < 0` não há trabalho.
+- **Tempos (R-009):** as linhas de janela criada, quadro mostrado e fechada terminam em `, N ms apos o toque`
+  (desde o último dedo que levantou, até 30 s). Todo quadro de meia tela ou mais gera
+  `dds: quadro K: compor A ms, copiar B ms (P px)`. A cópia ao fb não inclui o envio pelo kernel ao virtio-gpu
+  nem o VNC, que acontecem depois.
 - **Turno (`Ddsd::step`):** espera no `epoll` até o menor entre o pedido do compositor
   (`wait_ms`) e 2 s (teto para o sinal de parada, [P]); atende os sockets; se há quadro na hora,
   `frame` + cópia convertida das áreas sujas + `run_actions`. Sem commit, animação ou área suja o

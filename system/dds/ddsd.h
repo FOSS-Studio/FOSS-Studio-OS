@@ -54,6 +54,7 @@ public:
 private:
     void log(const char* msg);
     void watch_windows();  // uma linha de log por fato: janela criada, estado, quadro mostrado, fechada
+    const char* since_touch(char* out, size_t cap);  // ", N ms apos o toque", ou vazio se nao ha toque recente
 
     struct Seen {
         uint32_t id;
@@ -72,6 +73,7 @@ private:
     Compositor comp_;
     Server server_;
     InputRouter router_;
+    uint64_t touch_up_ns_;  // quando o ultimo dedo levantou (0 = nunca), para medir o atraso (R-009)
     uint8_t* back_;
     uint32_t back_stride_;
 };

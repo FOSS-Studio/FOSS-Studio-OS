@@ -17,7 +17,7 @@ CoreConfig core_cfg(const DdsConfig& c) { return CoreConfig{c.fb.w, c.fb.h, c.fb
 
 Ddsd::Ddsd(const DdsConfig& cfg)
     : nseen_(0), cfg_(cfg), clock_(cfg.clock ? cfg.clock : monotonic_ns), mem_(), core_(core_cfg(cfg), &mem_), scene_(cfg.fb.w, cfg.fb.h),
-      comp_(core_, mem_, scene_, clock_), server_(core_, &comp_), router_(core_, scene_, &server_), back_(nullptr), back_stride_((cfg.fb.w * 4 + 63) / 64 * 64) {
+      comp_(core_, mem_, scene_, clock_), server_(core_, &comp_), router_(core_, scene_, &server_), touch_up_ns_(0), back_(nullptr), back_stride_((cfg.fb.w * 4 + 63) / 64 * 64) {
     server_.set_clock(clock_);
     if (cfg.uid_fn) server_.set_uid_fn(cfg.uid_fn, cfg.uid_ctx);
     server_.set_input_handler(this);
@@ -35,11 +35,20 @@ void Ddsd::log(const char* msg) {
     if (n > 0 && write(cfg_.log_fd, line, size_t(n)) < 0) return;
 }
 
+const char* Ddsd::since_touch(char* out, size_t cap) {
+    constexpr uint64_t kRecentNs = 30000000000ull;  // [P] depois disso o fato ja nao e efeito do toque
+    const uint64_t now = clock_();
+    out[0] = 0;
+    if (touch_up_ns_ && now >= touch_up_ns_ && now - touch_up_ns_ <= kRecentNs)
+        snprintf(out, cap, ", %llu ms apos o toque", (unsigned long long)((now - touch_up_ns_) / 1000000));
+    return out;
+}
+
 void Ddsd::watch_windows() {
     if (cfg_.log_fd < 0) return;
     uint32_t ids[kSeen], uids[kSeen];
     const uint32_t n = core_.list_windows(ids, uids, kSeen);
-    char l[120];
+    char l[160], t[48];
     for (uint32_t k = 0; k < n; k++) {
         Seen* s = nullptr;
         for (uint32_t j = 0; j < nseen_; j++)
@@ -48,7 +57,7 @@ void Ddsd::watch_windows() {
             if (nseen_ >= kSeen) continue;
             s = &seen_[nseen_++];
             *s = Seen{ids[k], -1, false};
-            snprintf(l, sizeof l, "dds: janela %u criada (uid %u)", unsigned(ids[k]), unsigned(uids[k]));
+            snprintf(l, sizeof l, "dds: janela %u criada (uid %u)%s", unsigned(ids[k]), unsigned(uids[k]), since_touch(t, sizeof t));
             log(l);
         }
         const int st = core_.wstate_of(ids[k]);
@@ -61,7 +70,8 @@ void Ddsd::watch_windows() {
         if (shown != s->shown) {
             s->shown = shown;
             if (shown) {
-                snprintf(l, sizeof l, "dds: janela %u mostrou um quadro (quadros do dds: %llu)", unsigned(ids[k]), (unsigned long long)comp_.frames());
+                snprintf(l, sizeof l, "dds: janela %u mostrou um quadro (quadros do dds: %llu)%s", unsigned(ids[k]), (unsigned long long)comp_.frames(),
+                         since_touch(t, sizeof t));
                 log(l);
             }
         }
@@ -70,7 +80,7 @@ void Ddsd::watch_windows() {
         bool alive = false;
         for (uint32_t k = 0; k < n; k++) alive = alive || ids[k] == seen_[j].id;
         if (alive) { j++; continue; }
-        snprintf(l, sizeof l, "dds: janela %u fechada", unsigned(seen_[j].id));
+        snprintf(l, sizeof l, "dds: janela %u fechada%s", unsigned(seen_[j].id), since_touch(t, sizeof t));
         log(l);
         seen_[j] = seen_[--nseen_];
     }
@@ -104,6 +114,7 @@ bool Ddsd::start() {
 }
 
 void Ddsd::on_input(const Msg& m) {
+    if (m.type == kInTouch && uint32_t(m.v[kInTouchPhase]) == kTouchUp) touch_up_ns_ = clock_();
     if (m.type == kInTouch)
         router_.on_touch(uint32_t(m.v[kInTouchId]), uint32_t(m.v[kInTouchPhase]), uint32_t(m.v[kInTouchX]), uint32_t(m.v[kInTouchY]),
                          uint64_t(m.v[kInTouchTime]));
@@ -125,8 +136,21 @@ int Ddsd::step(int max_wait_ms) {
     }
     if (comp_.due(now)) {
         Rect rects[kDamageMax];
+        const uint64_t t0 = clock_();
         const uint32_t n = comp_.frame(now, back_, back_stride_, rects);
+        const uint64_t t1 = clock_();
         fb_copy_rects(back_, back_stride_, cfg_.fb.mem, cfg_.fb.stride, rects, n, cfg_.fb.fmt);
+        const uint64_t t2 = clock_();
+        uint64_t area = 0;
+        for (uint32_t i = 0; i < n; i++)
+            if (!rect_empty(rects[i])) area += uint64_t(rects[i].x1 - rects[i].x0) * uint64_t(rects[i].y1 - rects[i].y0);
+        // so os quadros grandes (meia tela ou mais): os pequenos encheriam o console e pesariam na medida
+        if (area * 2 >= uint64_t(cfg_.fb.w) * cfg_.fb.h) {
+            char l[120];
+            snprintf(l, sizeof l, "dds: quadro %llu: compor %llu ms, copiar %llu ms (%llu px)", (unsigned long long)comp_.frames(),
+                     (unsigned long long)((t1 - t0) / 1000000), (unsigned long long)((t2 - t1) / 1000000), (unsigned long long)area);
+            log(l);
+        }
         server_.run_actions();  // BUFFER_RELEASED e o que o nucleo gerou dentro do quadro
     }
     watch_windows();
