@@ -152,7 +152,7 @@ Projeto público sem licença
 - Regra violada: `PROMPTS/BOOTSTRAP.md`
 - Recomendação: completar a auditoria · Pode seguir: sim
 
-### F-010 · LOW · ABERTO
+### F-010 · LOW · RESOLVIDO na FSOS-003 (`docs/apk.md` atualizado)
 `docs/apk.md` diz que `apk.sh` só rodou com ferramentas de mentira; ele já gerou o APK no celular
 - Evidência: o arquivo e REV-003; desde 24/12 também diz "nunca rodou num celular", e já rodou (FSOS-002)
 - Impacto: leitor é levado a erro
@@ -173,7 +173,7 @@ A linha do QEMU não desliga a rede
 - Regra violada: nenhuma
 - Recomendação: `-nic none` nos dois, com o teste cruzado · Pode seguir: sim
 
-### F-013 · MEDIUM · CORRIGIDO no código, sem prova no aparelho → FSOS-003
+### F-013 · MEDIUM · RESOLVIDO na FSOS-003 (tela e toque no aparelho, relato de 24/12)
 Falta `-L` para os dados do QEMU
 - Evidência: com `-vnc` o QEMU abre `keymaps/en-us` (`strace`); `QemuCommand` não passa `-L`
 - Impacto: o QEMU embutido pode não subir a tela

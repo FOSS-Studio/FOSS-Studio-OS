@@ -1,6 +1,6 @@
 # FSOS-003 — QEMU dentro do APK
 
-- **Status:** IN_PROGRESS
+- **Status:** DONE
 - **Created:** 2026-12-24
 - **Requested by:** proprietário ("aprovo o R-001"), com revisão do app antes (REV-005)
 - **Base commit:** `8341df6`

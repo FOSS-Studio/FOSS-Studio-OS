@@ -16,7 +16,7 @@ não se repete. "Testado aqui" = suíte no computador (REV-001). "No QEMU" = rel
 | `sdk/app` | formato `.app`, assinatura, `keygen`, `pack`, `install` | sim | — | — | `docs/formato-app.md` |
 | `tools/osb.py`, `dev.sh`, `selftest.py` | pacote `.osb` e QEMU | sim | sim | — | `docs/emulador.md` |
 | `tools/osbview` | tela do QEMU por VNC | sim | tela sim, toque não provado | R-009 | `docs/emulador.md` |
-| `android/`, `tools/apk.sh` | app emulador em APK (`859f589`, `e329c76`) | núcleo sim | não roda (sem QEMU); no celular, chegou ao erro esperado | FSOS-002, R-001 | `docs/apk.md`, `SPECS/app-emulador-telas.md` |
+| `android/`, `tools/apk.sh`, `qemu-libs.sh` | app emulador com o QEMU dentro do APK | sim (núcleo e script) | liga até o launcher no celular, com toque (relato, `f0395d5`) | FSOS-002, F-011, R-002 | `docs/apk.md`, `SPECS/app-emulador-telas.md` |
 
 **Não existe no código:** `systemui`, `notifd`, `othinstalld`, `configuracoes`, teclado na tela, rede, áudio,
 `userdata.img`, verificador de PIN, licença.

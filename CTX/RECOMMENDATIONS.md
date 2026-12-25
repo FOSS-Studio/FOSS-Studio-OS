@@ -39,7 +39,7 @@ Depende de / Conflita com / Substitui: ...
 
 | ID | Título | Estado | Prioridade sugerida | Depende de |
 |---|---|---|---|---|
-| R-001 | QEMU dentro do APK | APROVADA (FSOS-003) | alta | FSOS-002 validada no celular |
+| R-001 | QEMU dentro do APK | FEITA (`f0395d5`) | alta | FSOS-002 validada no celular |
 | R-002 | Escolher a licença do projeto | ABERTA | alta | decisão do proprietário |
 | R-003 | Reagir à pressão de memória no appsd | ABERTA | média | — |
 | R-004 | Lista explícita do que entra na imagem | ABERTA | média | — |
@@ -53,21 +53,6 @@ Depende de / Conflita com / Substitui: ...
 | R-012 | Remover app: encerrar o processo e proteger o sistema | ABERTA | média | — |
 
 ## Abertas
-
-### R-001 — QEMU dentro do APK
-APROVADA (FSOS-003) · Área: emulador · alta (sem isso o app não liga nada; é o marco M4) · confiança média · 7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b
-- Problema: o app abre e importa o `.osb`, mas não há QEMU no APK.
-- Evidência: `docs/apk.md`, `android/`; `docs/emulador.md`, "O que falta resolver".
-- Por que: é o que transforma o app em emulador.
-- Benefício: instalar e usar sem Termux.
-- Riscos: cerca de 50 bibliotecas com `RPATH` e nomes a consertar; tamanho do APK; morte do processo filho pelo
-  Android 12+; GPL v2 obriga a oferecer o fonte (ver R-002).
-- Pré-requisitos: telas conferidas no celular (FSOS-002).
-- Alternativas: compilar o QEMU com o NDK no CI (controle total, mais trabalho) ou reempacotar os pacotes do
-  Termux (mais rápido, depende das versões deles). Não testadas.
-- Pronto quando: num celular sem Termux, "Criar e ligar" mostra o launcher.
-- Histórico: 24/12 — criada.
-  24/12 — aprovada pelo proprietário; ver FSOS-003 e F-012, F-013.
 
 ### R-002 — Escolher a licença do projeto
 ABERTA · Área: governança · alta (bloqueia distribuir e aceitar contribuição) · confiança alta · 7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b
@@ -214,10 +199,24 @@ ABERTA · Área: installd, appsd · média · confiança alta · 7f0523ed7e2f7a0
 
 | ID | Hipótese | Como confirmar | Estado |
 |---|---|---|---|
-| H-001 | O QEMU em TCG com memória executável funciona dentro de um app comum | R-001 num celular | ABERTA |
+| H-001 | O QEMU em TCG com memória executável funciona dentro de um app comum | R-001 num celular | CONFIRMADA (24/12, relato) |
 | H-002 | Gerar o `rootfs.img` limpo antes de empacotar poupa cerca de 3,5 s de recuperação do ext4 | medir com `tools/selftest.py` | ABERTA |
 | H-003 | A `system/framework/cpp` e a `system/rootc` não são usadas pelo sistema novo | ver `tools/build.sh` e o que o launcher liga | ABERTA |
 
 ## Encerradas
 
-Nenhuma ainda.
+### R-001 — QEMU dentro do APK
+FEITA (`f0395d5`, FSOS-003) · Área: emulador · alta (sem isso o app não liga nada; é o marco M4) · confiança média · 7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b
+- Problema: o app abre e importa o `.osb`, mas não há QEMU no APK.
+- Evidência: `docs/apk.md`, `android/`; `docs/emulador.md`, "O que falta resolver".
+- Por que: é o que transforma o app em emulador.
+- Benefício: instalar e usar sem Termux.
+- Riscos: cerca de 50 bibliotecas com `RPATH` e nomes a consertar; tamanho do APK; morte do processo filho pelo
+  Android 12+; GPL v2 obriga a oferecer o fonte (ver R-002).
+- Pré-requisitos: telas conferidas no celular (FSOS-002).
+- Alternativas: compilar o QEMU com o NDK no CI (controle total, mais trabalho) ou reempacotar os pacotes do
+  Termux (mais rápido, depende das versões deles). Não testadas.
+- Pronto quando: num celular sem Termux, "Criar e ligar" mostra o launcher.
+- Histórico: 24/12 — criada.
+  24/12 — aprovada pelo proprietário; ver FSOS-003 e F-012, F-013.
+  24/12 — feita: relato do proprietário, 24/12, `f0395d5`: boot até o launcher em uns 16 s, toque funcionando.

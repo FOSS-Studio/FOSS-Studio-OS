@@ -8,9 +8,9 @@ Marcas: [F] verificado, [P] proposta, [D] decidido, [?] não conferido.
 |---|---|
 | Núcleo (`android/core`): `.osb`, aparelhos, linha do QEMU, RFB, QMP | [F] testado no computador, comparado com o `tools/osb.py` |
 | Telas e serviço (`android/app`) | [F] rodou no celular até o erro "ainda não traz o QEMU"; o resto das telas [?] |
-| `tools/apk.sh` | [F] gerou o APK no celular; com `QEMU_DIR` só testado no computador, com `d8` de mentira |
-| `tools/qemu-libs.sh` | [F] testado no computador (programas de mentira e o QEMU 8.2.2); [?] com os pacotes do Termux |
-| QEMU dentro do APK rodando | [?] não provado em aparelho |
+| `tools/apk.sh` | [F] gerou no celular o APK com o QEMU |
+| `tools/qemu-libs.sh` | [F] testado no computador e com os pacotes do Termux (71 arquivos, 74 MB) |
+| QEMU dentro do APK rodando | [F] relato do proprietário, 24/12, `f0395d5`: boot até o launcher em uns 16 s, toque funcionando |
 
 ## Como é montado [P]
 

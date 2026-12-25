@@ -9,7 +9,7 @@ Uma tarefa ativa não deve ser substituída por uma abordagem nova sem registrar
 |---|---|---|---|---|---|
 | FSOS-001 | Continuidade estratégica na CTX | VALIDATION | `main` | 2 | proprietário revisar e aprovar |
 | FSOS-002 | App Android do emulador | VALIDATION | `main` | `e329c76` | proprietário testar o APK no celular |
-| FSOS-003 | QEMU dentro do APK | IN_PROGRESS | `main` | — | testar no celular o APK com o QEMU |
+| FSOS-003 | QEMU dentro do APK | ARCHIVED | `main` | `f0395d5` | — |
 
 ## Estados de tarefa
 
