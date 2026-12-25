@@ -1,10 +1,10 @@
 # FOSS Studio OS — estado do projeto e guia para continuar
 
-Atualizado em 01/12/2026 (versões anteriores: 08/11, 19/11, 27/11 e 30/11), no fim de uma conversa longa entre o Root (dono do projeto) e o Claude. A fatia 3b do DDS foi feita em 30/11 por uma segunda sessão (ver o roteiro e `docs/protocolo-dds.md` 0.7); o resto do texto ainda descreve 27/11. Em 01/12 foram decididos a cota de memória, o desenho do `appsd` e os tipos de `background` (seção 9, `docs/appsd.md` e `docs/numeros.md`).
+Atualizado em 01/12/2026 (versões anteriores: 08/11, 19/11, 27/11 e 30/11), no fim de uma conversa longa entre o Root (dono do projeto) e a IA. A fatia 3b do DDS foi feita em 30/11 por uma segunda sessão (ver o roteiro e `docs/protocolo-dds.md` 0.7); o resto do texto ainda descreve 27/11. Em 01/12 foram decididos a cota de memória, o desenho do `appsd` e os tipos de `background` (seção 9, `docs/appsd.md` e `docs/numeros.md`).
 Este é o documento de devolução do handoff de 08/11: diz de onde parou e mostra o trabalho feito.
 Serve para outra IA ou pessoa assumir sem a conversa original.
 
-Marcas: **[D]** decidido pelo Root · **[P]** proposta minha, sem confirmação clara · **[?]** não conferido (memória do Claude ou pesquisa sem teste) · **[F]** feito e visto funcionando.
+Marcas: **[D]** decidido pelo Root · **[P]** proposta minha, sem confirmação clara · **[?]** não conferido (memória da IA ou pesquisa sem teste) · **[F]** feito e visto funcionando.
 
 Documentos que acompanham: `docs/uids.md` (0.1), `docs/manifesto.md` (0.2), `docs/formato-app.md` (0.3), `docs/protocolo-dds.md` (0.7), `docs/appsd.md` (0.1), `docs/numeros.md` (0.1), `docs/constituição.md` (só o começo).
 
@@ -100,7 +100,7 @@ Ver `docs/manifesto.md`, `docs/formato-app.md`. Pontos-chave **[D]**: manifesto 
 - Mapa uid→faixa de empilhamento e `/etc/dds-bands`. A lista de uids de sistema está decidida em `etc/uids` e `docs/uids.md` (30/11).
 - Taxa real de atualização do fbdev (aparelho e QEMU); vsync real depende do driver **[?]**.
 - Cursor: quem desenha.
-- Tudo sobre como Android e iOS fazem veio de memória do Claude **[?]**; exceção conferida em 30/11: o watchdog e o snapshot do iOS (documentação da Apple, páginas "Addressing watchdog terminations" e "Preparing your UI to run in the background"). Conferidos em 01/12 nas páginas oficiais: prazos de ANR, `lmkd`, ordem de encerramento e ciclo de vida de processos do Android, tipos de foreground service, modos de segundo plano do iOS, `beginBackgroundTask` e transferências em segundo plano (lista e fontes em `docs/numeros.md`).
+- Tudo sobre como Android e iOS fazem veio de memória da IA **[?]**; exceção conferida em 30/11: o watchdog e o snapshot do iOS (documentação da Apple, páginas "Addressing watchdog terminations" e "Preparing your UI to run in the background"). Conferidos em 01/12 nas páginas oficiais: prazos de ANR, `lmkd`, ordem de encerramento e ciclo de vida de processos do Android, tipos de foreground service, modos de segundo plano do iOS, `beginBackgroundTask` e transferências em segundo plano (lista e fontes em `docs/numeros.md`).
 - Detecção de app em primeiro plano travado, pela entrada (`inputd`); prazo para o `CTL_END`.
 
 ## 9. Decisões de 01/12/2026

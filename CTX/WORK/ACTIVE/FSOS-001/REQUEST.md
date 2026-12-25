@@ -40,7 +40,7 @@ ADDED: `SESSION.md`, `STATE.md`, `RECOMMENDATIONS.md`, `REVIEWS.md`, regras 10 e
 > Entenda estas condições como requisitos obrigatórios:
 >
 > - Utilizamos IAs conversacionais tradicionais, não agentes autônomos.
-> - Exemplos incluem ChatGPT, Claude, DeepSeek e outros modelos.
+> - [nomes de modelos removidos a pedido do proprietário, 25/12]
 > - Cada IA acessa o mesmo repositório GitHub.
 > - Somente uma IA trabalha por vez.
 > - Eu escolho manualmente qual IA utilizar, sem sequência predeterminada.
