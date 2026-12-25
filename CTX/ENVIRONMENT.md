@@ -19,6 +19,7 @@ Comandos para repetir o que a CTX afirma e para entregar ao proprietário. As ob
 | `tools/osbview` | `make -C tools/osbview test` |
 | Ferramentas | `python3 -B tools/test_osb.py`; `python3 -B tools/test_selftest.py`; `bash tools/test_dev.sh` |
 | Núcleo do app Android | `make -C android test` |
+| Pasta do QEMU para o APK | `bash tools/test_qemu_libs.sh` (precisa de `patchelf`) |
 | Sistema no QEMU | `tools/dev.sh test` |
 
 Leia o resultado: `rc=0` e nenhuma linha `FALHOU`. `BUILD=` é relativo; apague as pastas `b_*` depois. No Termux

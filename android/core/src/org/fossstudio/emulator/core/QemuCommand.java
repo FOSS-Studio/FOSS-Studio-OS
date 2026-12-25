@@ -14,9 +14,9 @@ public final class QemuCommand {
         return c;
     }
 
-    /** ramMb, width e height: 0 mantem o do pacote. */
+    /** ramMb, width e height: 0 mantem o do pacote. dataDir: pasta com keymaps/ (-L); null usa a do QEMU. */
     public static List<String> run(String qemu, Manifest m, File systemDir, File stateDir, int smp,
-            int ramMb, int width, int height, String qmpSocket, String vncSocket) {
+            int ramMb, int width, int height, String qmpSocket, String vncSocket, File dataDir) {
         int ram = ramMb != 0 ? ramMb : m.ramMb;
         List<String> c = new ArrayList<>();
         java.util.Collections.addAll(c, qemu, "-M", m.machine,
@@ -30,8 +30,10 @@ public final class QemuCommand {
             if (width != 0 && d.equals("virtio-gpu-pci")) d += ",xres=" + width + ",yres=" + height;
             java.util.Collections.addAll(c, "-device", d);
         }
+        java.util.Collections.addAll(c, "-nic", "none"); // sem isto o QEMU cria uma placa de rede
         java.util.Collections.addAll(c, "-display", "none", "-serial", "mon:stdio",
                 "-qmp", "unix:" + qmpSocket + ",server,nowait", "-vnc", "unix:" + vncSocket, "-append", m.cmdline);
+        if (dataDir != null) java.util.Collections.addAll(c, "-L", dataDir.getPath());
         return c;
     }
 }

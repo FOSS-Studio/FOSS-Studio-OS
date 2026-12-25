@@ -3,8 +3,8 @@
 #
 # Termux:  pkg install openjdk-17 aapt2 aapt apksigner d8 zip
 #          tools/apk.sh
-# Variaveis: ANDROID_JAR (obrigatoria se nao for achada), BUILD_TOOLS (pasta do SDK), QEMU_LIBS (pasta com
-# os .so do QEMU para arm64), KEYSTORE e KEYSTORE_PASS.
+# Variaveis: ANDROID_JAR (obrigatoria se nao for achada), BUILD_TOOLS (pasta do SDK), QEMU_DIR (a pasta que
+# o tools/qemu-libs.sh gera), KEYSTORE e KEYSTORE_PASS.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="$ROOT/android/app"
@@ -28,11 +28,18 @@ fi
 rm -rf "${OUT:?}"
 mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/stubs" "$OUT/dex" "$OUT/lib/arm64-v8a"
 
+ASSETS=()
+if [ -n "${QEMU_DIR:-}" ]; then
+    [ -f "$QEMU_DIR/lib/libqemu_system_aarch64.so" ] && [ -d "$QEMU_DIR/assets" ] ||
+        { echo "apk: $QEMU_DIR nao e a pasta do tools/qemu-libs.sh" >&2; exit 1; }
+    ASSETS=(-A "$QEMU_DIR/assets")
+fi
+
 VERSION="$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 1)"
 "$AAPT2" compile --dir "$APP/res" -o "$OUT/res.zip"
 "$AAPT2" link -o "$OUT/base.apk" -I "$ANDROID_JAR" --manifest "$APP/AndroidManifest.xml" \
     --min-sdk-version 29 --target-sdk-version 34 --version-code "$VERSION" --version-name "0.$VERSION" \
-    --java "$OUT/gen" "$OUT/res.zip"
+    --java "$OUT/gen" ${ASSETS[@]+"${ASSETS[@]}"} "$OUT/res.zip"
 
 javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$ANDROID_JAR" -d "$OUT/stubs" \
     "$ROOT/android/stubs/java/lang/invoke/LambdaMetafactory.java"
@@ -45,11 +52,11 @@ find "$OUT/classes" -name '*.class' > "$OUT/classes.txt"
 
 cp "$OUT/base.apk" "$OUT/unsigned.apk"
 (cd "$OUT/dex" && zip -q "$OUT/unsigned.apk" classes.dex)
-if [ -n "${QEMU_LIBS:-}" ]; then
-    cp "$QEMU_LIBS"/*.so "$OUT/lib/arm64-v8a/"
+if [ -n "${QEMU_DIR:-}" ]; then
+    cp "$QEMU_DIR"/lib/*.so "$OUT/lib/arm64-v8a/"
     (cd "$OUT" && zip -qr unsigned.apk lib)
 else
-    echo "apk: aviso: sem QEMU_LIBS o APK abre mas nao liga o sistema" >&2
+    echo "apk: aviso: sem QEMU_DIR o APK abre mas nao liga o sistema" >&2
 fi
 "$ZIPALIGN" -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
 

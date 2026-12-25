@@ -145,6 +145,18 @@ public final class CoreTest {
         rejects(() -> new Rfb(new ByteArrayInputStream("HTTP/1.1 200\n".getBytes()), out, sink).handshake(), "rfb nao e rfb");
     }
 
+    static void qemuLine() throws Exception {
+        Manifest m = Manifest.parse("{\"format\": 1, \"arch\": \"aarch64\", \"name\": \"a\", \"machine\": \"virt\", \"cpu\": \"c\","
+                + " \"ram_mb\": 512, \"kernel\": \"Image\", \"initrd\": \"ramdisk.img\", \"disk\": \"rootfs.img\", \"cmdline\": \"x\","
+                + " \"devices\": [\"virtio-gpu-pci\"], \"files\": {\"Image\": \"" + "0".repeat(64) + "\", \"ramdisk.img\": \""
+                + "0".repeat(64) + "\", \"rootfs.img\": \"" + "0".repeat(64) + "\"}}");
+        File d = new File("d");
+        java.util.List<String> with = QemuCommand.run("q", m, d, d, 1, 0, 0, 0, "a", "b", new File("/dados"));
+        java.util.List<String> without = QemuCommand.run("q", m, d, d, 1, 0, 0, 0, "a", "b", null);
+        int at = with.indexOf("-L");
+        check(at > 0 && with.get(at + 1).equals("/dados") && !without.contains("-L"), "qemu -L so com pasta de dados");
+    }
+
     public static void main(String[] args) throws Exception {
         File tmp = java.nio.file.Files.createTempDirectory("core").toFile().getCanonicalFile();
         try {
@@ -154,6 +166,7 @@ public final class CoreTest {
             small();
             qmp();
             rfb();
+            qemuLine();
         } finally {
             org.fossstudio.emulator.core.Files.delete(tmp);
         }

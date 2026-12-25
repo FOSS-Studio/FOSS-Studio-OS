@@ -82,6 +82,11 @@ conferidos com QEMU 8.2.2 no computador (`query` por QMP e `strace`). NOT RUN: a
 revisado: extração do `.osb`, validação do manifesto, argumentos do QEMU vindos do pacote, limites do cliente RFB.
 Pendências: F-011 a F-019. Nenhuma impede começar o R-001.
 
+### REV-006 — `tools/qemu-libs.sh`, `-nic none`, `-L` · SELF-REVIEW · 24/12 · APROVADO COM PENDÊNCIAS
+Testes: Android 49+1 e 39, `test_osb.py` 30, `test_qemu_libs.sh`; o script com o QEMU 8.2.2 do computador
+(o resultado respondeu por QMP); app compilado contra o `android.jar` 34; APK montado com `d8` de mentira.
+NOT RUN: Termux, aparelho. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004
@@ -161,14 +166,14 @@ App: não há como apagar um aparelho pela lista
 - Regra violada: tela 9 da spec
 - Recomendação: ação de apagar no cartão da lista · Pode seguir: sim
 
-### F-012 · MEDIUM · ABERTO → FSOS-003
+### F-012 · MEDIUM · RESOLVIDO na FSOS-003 (`-nic none`; conferido no computador)
 A linha do QEMU não desliga a rede
 - Evidência: `QemuCommand.run` e `qemu_cmd` sem `-nic none`; QEMU 8.2.2 cria `virtio-net-pci` com rede `user` por padrão e abre `efi-virtio.rom`
 - Impacto: contraria o texto 'o sistema roda sem rede'; exige um arquivo a mais no APK
 - Regra violada: nenhuma
 - Recomendação: `-nic none` nos dois, com o teste cruzado · Pode seguir: sim
 
-### F-013 · MEDIUM · ABERTO → FSOS-003
+### F-013 · MEDIUM · CORRIGIDO no código, sem prova no aparelho → FSOS-003
 Falta `-L` para os dados do QEMU
 - Evidência: com `-vnc` o QEMU abre `keymaps/en-us` (`strace`); `QemuCommand` não passa `-L`
 - Impacto: o QEMU embutido pode não subir a tela

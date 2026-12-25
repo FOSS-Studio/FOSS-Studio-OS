@@ -15,7 +15,7 @@ public final class Cli {
                 Devices.Device d = new Devices(new File(a[2])).load(a[3]);
                 for (String s : QemuCommand.overlay("qemu-img", p.dir, d.dir)) System.out.println(s);
                 for (String s : QemuCommand.run("qemu-system-aarch64", p.manifest, p.dir, d.dir, 1,
-                        d.ramMb, d.width, d.height, a[4], a[5])) System.out.println(s);
+                        d.ramMb, d.width, d.height, a[4], a[5], null)) System.out.println(s);
             } else {
                 new Devices(new File(a[1])).create(a[2], a[3], Integer.parseInt(a[4]), Integer.parseInt(a[5]),
                         Integer.parseInt(a[6]), "2026-12-24T00:00:00Z");

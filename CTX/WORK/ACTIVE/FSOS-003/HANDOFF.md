@@ -5,20 +5,19 @@
 
 ## Estado confirmado
 
-Nada implementado. Revisão prévia feita (REV-005).
+`tools/qemu-libs.sh` monta a pasta do QEMU; `apk.sh` a recebe em `QEMU_DIR`; o app passa `-L` e `-nic none`.
 
 ## Testes
 
-NOT RUN: tudo o que é desta tarefa.
+REV-006. NOT RUN: tudo no Termux e no aparelho.
 
 ## Problemas
 
-F-012, F-013, F-015 a F-017. Antes de fechar o desenho, conferir se os aparelhos de 16 KB de página exigem
-bibliotecas alinhadas a 16 KB (`UNKNOWN`).
+F-013 sem prova no aparelho; F-015 a F-017 abertos. `UNKNOWN`: `dlopen`, caminhos fixos do Termux, páginas de 16 KB.
 
 ## Próxima ação exata
 
-Montar a pasta `QEMU_LIBS` a partir dos pacotes do Termux (bibliotecas, nomes `lib*.so`, `keymaps/en-us`).
+Pedir ao proprietário a saída do `qemu-libs.sh` e o que o app mostra em "Ligar" (se falhar, "Compartilhar registro").
 
 ## Recomendação do projeto
 

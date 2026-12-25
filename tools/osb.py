@@ -199,6 +199,7 @@ def qemu_cmd(m, folder, state, smp, tune, shot, qmp, vnc=None):
           "-drive", drive, "-device", "virtio-blk-device,drive=hd0"]
     for d in m["devices"]:
         c += ["-device", d]
+    c += ["-nic", "none"]  # sem isto o QEMU cria uma placa de rede por conta propria
     if shot or vnc:
         c += ["-display", "none", "-serial", "mon:stdio"]
         if shot:

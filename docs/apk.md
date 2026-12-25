@@ -7,9 +7,10 @@ Marcas: [F] verificado, [P] proposta, [D] decidido, [?] não conferido.
 | Parte | Estado |
 |---|---|
 | Núcleo (`android/core`): `.osb`, aparelhos, linha do QEMU, RFB, QMP | [F] testado no computador, comparado com o `tools/osb.py` |
-| Telas e serviço (`android/app`) | [F] compila contra o `android.jar` 34; **[?] nunca rodou num celular** |
-| `tools/apk.sh` | [?] rodado só com `aapt2`, `d8`, `zipalign` e `apksigner` de mentira |
-| QEMU dentro do APK | não feito: sem ele o app abre, importa e cria o aparelho, mas não liga |
+| Telas e serviço (`android/app`) | [F] rodou no celular até o erro "ainda não traz o QEMU"; o resto das telas [?] |
+| `tools/apk.sh` | [F] gerou o APK no celular; com `QEMU_DIR` só testado no computador, com `d8` de mentira |
+| `tools/qemu-libs.sh` | [F] testado no computador (programas de mentira e o QEMU 8.2.2); [?] com os pacotes do Termux |
+| QEMU dentro do APK rodando | [?] não provado em aparelho |
 
 ## Como é montado [P]
 
@@ -45,10 +46,18 @@ Cada item depende de algo que o sistema ainda não tem; nenhum botão finge func
 - Desligar é como faltar energia: não há desligamento pedido de fora.
 - Baixar o sistema: só importar um arquivo `.osb`.
 
-## Falta: o QEMU
+## O QEMU no APK
 
-`tools/apk.sh` aceita `QEMU_LIBS=pasta`, com `libqemu_system_aarch64.so`, `libqemu_img.so` e as bibliotecas
-deles, compilados para a libc do Android. Ainda não há o passo que prepara essa pasta [?]. Pontos a
-resolver nele: nomes `lib*.so` (inclusive das dependências, com o `DT_NEEDED` corrigido), `RPATH` fixo, o
-arquivo de teclado `keymaps/en-us` que o VNC do QEMU carrega (opção `-L`), e a GPL v2 do QEMU (oferecer o
-código-fonte junto com o APK).
+    pkg install qemu-system-aarch64-headless qemu-utils patchelf
+    bash tools/qemu-libs.sh                                  # gera android/build/qemu
+    QEMU_DIR=android/build/qemu bash tools/apk.sh
+
+O `qemu-libs.sh` copia o `qemu-system-aarch64`, o `qemu-img` e as bibliotecas que eles pedem, renomeia tudo para
+`lib*.so` (o Android só instala esses nomes), corrige as referências com o `patchelf`, tira o `RPATH` e leva o
+teclado `keymaps/en-us`, que o app copia para os arquivos dele e passa em `-L`. `ORIGEM.txt` anota pacote, versão
+e hash de cada arquivo.
+
+Não provado [?]: bibliotecas abertas em tempo de execução (`dlopen`), caminhos do Termux fixos dentro do QEMU,
+aparelhos com páginas de 16 KB.
+
+**Não distribuir este APK ainda:** o QEMU é GPL v2 (oferecer o código-fonte junto) e o projeto não tem licença.

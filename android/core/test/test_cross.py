@@ -115,6 +115,7 @@ with tempfile.TemporaryDirectory() as d:
         r = java("cmd", py_dir, devices, name, qmp, vnc)
         got = r.stdout.splitlines()
         check(got == want, "mesma linha do QEMU: %s\n  osb.py %s\n  java   %s %s" % (name, want, got, r.stderr))
+        check("-nic" in got and got[got.index("-nic") + 1] == "none", "sem rede: " + name)
 
 print("cross: %d passaram, %d falharam" % (OK, BAD))
 sys.exit(1 if BAD else 0)

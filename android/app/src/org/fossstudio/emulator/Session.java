@@ -15,8 +15,10 @@ import org.fossstudio.emulator.core.QemuCommand;
 import org.fossstudio.emulator.core.Qmp;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -94,7 +96,7 @@ final class Session {
                 if (!part.renameTo(disk)) throw new IOException("não criei o disco do aparelho");
             }
             List<String> cmd = QemuCommand.run(qemu(c).getPath(), sys.manifest, sys.dir, d.dir, 1,
-                    d.ramMb, d.width, d.height, qmpSock.getPath(), vncSock.getPath());
+                    d.ramMb, d.width, d.height, qmpSock.getPath(), vncSock.getPath(), qemuData(c));
             Process p = spawn(c, cmd);
             synchronized (this) {
                 if (stopping) {
@@ -119,6 +121,18 @@ final class Session {
         } catch (InterruptedException e) {
             synchronized (this) { fail("interrompido"); }
         }
+    }
+
+    /** O QEMU le os dados dele de arquivos comuns: copia o teclado dos assets do APK. */
+    private static File qemuData(Context c) throws IOException {
+        File root = new File(c.getFilesDir(), "qemu"), dir = new File(root, "keymaps");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("não criei " + dir);
+        try (InputStream in = c.getAssets().open("qemu/keymaps/en-us");
+                OutputStream out = new FileOutputStream(new File(dir, "en-us"))) {
+            byte[] buf = new byte[4096];
+            for (int n; (n = in.read(buf)) >= 0;) out.write(buf, 0, n);
+        }
+        return root;
     }
 
     private void closeQmp() {
