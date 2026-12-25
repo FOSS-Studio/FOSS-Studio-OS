@@ -163,7 +163,7 @@ Projeto público sem licença
 - Regra violada: `RULES.md`: documentação acompanha o código
 - Recomendação: corrigir no próximo patch que mexer em `docs/` · Pode seguir: sim
 
-### F-011 · MEDIUM · CORRIGIDO, sem prova no aparelho
+### F-011 · MEDIUM · RESOLVIDO (`12da217`; proprietário testou em 25/12)
 App: não há como apagar um aparelho pela lista
 - Evidência: `MainActivity.devices()` abre os ajustes sem aparelho; o botão de apagar só existe quando se vem da `RunActivity`, e a tela de erro não tem esse caminho (leitura)
 - Impacto: sem QEMU no APK, ou com um aparelho que não liga, só limpando os dados do app
@@ -184,44 +184,51 @@ Falta `-L` para os dados do QEMU
 - Regra violada: nenhuma
 - Recomendação: levar o arquivo no APK e passar `-L` · Pode seguir: sim
 
-### F-014 · LOW · CORRIGIDO, sem prova no aparelho
+### F-014 · LOW · RESOLVIDO (`12da217`; proprietário testou em 25/12)
 Depois de 'Desligar' a lista ainda mostra 'Rodando'
 - Evidência: `Session.stop` é assíncrono e a lista não se atualiza sozinha (leitura)
 - Impacto: tocar de novo não faz o esperado
 - Regra violada: nenhuma
 - Recomendação: estado 'Desligando' e atualizar a lista · Pode seguir: sim
 
-### F-015 · LOW · CORRIGIDO, sem prova no aparelho
+### F-015 · LOW · RESOLVIDO (`12da217`; proprietário testou em 25/12)
 Pausar e continuar rápidos podem chegar fora de ordem
 - Evidência: `Session.command` cria uma thread por comando (leitura; não reproduzido)
 - Impacto: a tela pode dizer 'Rodando' com o QEMU parado
 - Regra violada: nenhuma
 - Recomendação: uma fila única para o QMP · Pode seguir: sim
 
-### F-016 · LOW · CORRIGIDO, sem prova no aparelho
+### F-016 · LOW · RESOLVIDO (`12da217`; proprietário testou em 25/12)
 Sair durante o boot não pausa
 - Evidência: `leaveForeground` só age em RUNNING; `connectQmp` depois põe RUNNING (leitura)
 - Impacto: roda em segundo plano com a opção desligada
 - Regra violada: nenhuma
 - Recomendação: lembrar que saiu e pausar ao conectar · Pode seguir: sim
 
-### F-017 · LOW · CORRIGIDO, sem prova no aparelho
+### F-017 · LOW · RESOLVIDO (`12da217`; proprietário testou em 25/12)
 Erro em `launch` não encerra o QEMU já criado
 - Evidência: o `catch` chama só `fail`, sem `destroy` nem `closeQmp` (leitura)
 - Impacto: processo e socket sobrando até o próximo boot
 - Regra violada: nenhuma
 - Recomendação: encerrar no `catch` · Pode seguir: sim
 
-### F-018 · LOW · CORRIGIDO, sem prova no aparelho
+### F-018 · LOW · RESOLVIDO (`12da217`; proprietário testou em 25/12)
 `MainActivity` exportada aceita o extra `settings` de outro app
 - Evidência: manifesto e `onCreate` (leitura)
 - Impacto: outro app abre a tela de apagar; ainda exige o toque e a confirmação
 - Regra violada: nenhuma
 - Recomendação: ignorar o extra vindo de fora · Pode seguir: sim
 
-### F-019 · LOW · CORRIGIDO, sem prova no aparelho
+### F-019 · LOW · RESOLVIDO (`12da217`; proprietário testou em 25/12)
 Corrida ao fechar a tela pode derrubar o app
 - Evidência: `ScreenView.send` testa `isShutdown` e depois chama `execute`; `destroy` roda em outra thread (leitura; não reproduzido)
 - Impacto: `RejectedExecutionException` na thread do VNC
 - Regra violada: nenhuma
 - Recomendação: tratar a exceção · Pode seguir: sim
+
+### F-020 · MEDIUM · ABERTO
+Tela lenta no emulador: cerca de 5 quadros/s parado e 12 em transição
+- Evidência: relato do proprietário, 25/12; `CONFIG_FRAMEBUFFER_CONSOLE=y` e nada tira o fb0 do modo texto
+- Impacto: uso ruim
+- Regra violada: nenhuma
+- Recomendação: parado, `vt.global_cursor_default=0` (causa `INFERRED`); em transição, medir (R-009) · Pode seguir: sim

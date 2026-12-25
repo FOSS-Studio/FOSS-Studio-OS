@@ -72,7 +72,7 @@ class T(unittest.TestCase):
         for want in ("qemu-system-aarch64 -M virt", "-accel tcg,thread=multi,tb-size=512", "-cpu cortex-a57",
                      "-smp 2", "-m 2048", "-device virtio-blk-device,drive=hd0", "-device virtio-gpu-pci",
                      "-device virtio-keyboard-pci", "-device virtio-tablet-pci", "-nic none", "snapshot=on", "-nographic",
-                     "'root=/dev/vda rw console=ttyAMA0 printk.devkmsg=on init=/init'"):
+                     "'root=/dev/vda rw console=ttyAMA0 printk.devkmsg=on vt.global_cursor_default=0 init=/init'"):
             self.assertIn(want, line)
         self.assertNotIn("qemu-img", cp.stdout)
 
