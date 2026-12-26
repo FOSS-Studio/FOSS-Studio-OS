@@ -84,8 +84,8 @@ int main() {
                                       !in->own_tree[0] && in->own_tree[1] && in->own_tree[2]);
         }
         if (dds && ip && ap && sp && sh) {
-            check("etc-dds", dds->uid == 1000 && !dds->root && dds->ndev == 1 && strcmp(dds->dev[0], "/dev/fb0") == 0 && strcmp(dds->argv[0], "/system/dds/dds") == 0 &&
-                                   dds->argc == 5 && strcmp(dds->argv[1], "/dev/fb0") == 0 && strcmp(dds->argv[2], "/dev/socket/dds") == 0 &&
+            check("etc-dds", dds->uid == 1000 && !dds->root && dds->ndev == 2 && strcmp(dds->dev[0], "/dev/fb0") == 0 && strcmp(dds->dev[1], "/dev/dri/card0") == 0 && strcmp(dds->argv[0], "/system/dds/dds") == 0 &&
+                                   dds->argc == 5 && strcmp(dds->argv[1], "/dev/dri/card0,/dev/fb0") == 0 && strcmp(dds->argv[2], "/dev/socket/dds") == 0 &&
                                    strcmp(dds->argv[3], "/dev/socket/dds-ctl") == 0 && strcmp(dds->argv[4], "/dev/socket/dds-input") == 0);
             check("etc-inputd", ip && ip->uid == 1001 && !ip->root && ip->caps == 0 && ip->ndev == 4 && strcmp(ip->dev[0], "/dev/input/event0") == 0 &&
                                     strcmp(ip->dev[3], "/dev/input/event3") == 0 && strcmp(ip->argv[0], "/system/inputd/inputd") == 0 && ip->argc == 3 &&

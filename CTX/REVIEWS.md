@@ -103,6 +103,11 @@ NOT RUN: APK, aparelho, QEMU. Falta CROSS-REVIEW.
 ### REV-010 — Falhas de página e tempos de abertura no registro (patch 0130) · SELF-REVIEW · 25/12 · APROVADO COM PENDÊNCIAS
 Testes: `make -C system/dds test`; `make -C system/appsd test`. NOT RUN: aparelho, QEMU. Falta CROSS-REVIEW.
 
+### REV-011 — Saída DRM/KMS (patch 0131) · SELF-REVIEW · 26/12 · APROVADO COM PENDÊNCIAS
+Testes: `make -C system/dds test`; `make -C system/init test`; `dds` compilado para aarch64. QEMU x86_64, kernel
+6.8, virtio-gpu, uid 1000: DRM com 0 falhas e cópia de 1 a 2 ms; fbdev com 488 falhas e 7 a 13 ms; imagem
+conferida na tela. NOT RUN: kernel 6.6.21 aarch64, imagem completa, aparelho. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004
@@ -251,3 +256,5 @@ Tela lenta no emulador: cerca de 5 quadros/s parado e 12 em transição
 - 25/12, console do aparelho (relato, 0129, 480×1040): compor 25 a 31 ms; copiar ao fb 535 a 850 ms; 1º quadro
   1930 e 1940 ms. Entre `BACKGROUND` do launcher e `FOREGROUND` do app, 1,9 s; quadro do app 3,2 s depois do
   `BACKGROUND`. Causa da cópia lenta `INFERRED` (falhas de página do fbdev); o 0130 conta as falhas.
+- 25/12, 0130 no aparelho (relato): 494 a 513 falhas de página por quadro cheio; copiar 291 a 1194 ms. O 0131
+  troca a saída para DRM (ADR-0001); ganho no aparelho não medido.

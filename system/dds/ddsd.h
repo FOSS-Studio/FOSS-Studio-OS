@@ -21,6 +21,8 @@ struct DdsConfig {
     uint32_t appsd_uid = kDefaultAppsdUid;
     uint32_t inputd_uid = kDefaultInputdUid;
     FbInfo fb{};                                         // tela ja aberta (mem, formato, tamanho)
+    bool (*flush)(void*, const Rect*, uint32_t) = nullptr;  // saida que precisa de aviso (DRM); nullptr = fbdev
+    void* flush_ctx = nullptr;
     UidFn uid_fn = nullptr;                              // so para testes; nullptr = SO_PEERCRED
     void* uid_ctx = nullptr;
     ClockFn clock = nullptr;                             // so para testes; nullptr = monotonic_ns
@@ -74,6 +76,7 @@ private:
     Server server_;
     InputRouter router_;
     uint64_t touch_up_ns_;  // quando o ultimo dedo levantou (0 = nunca), para medir o atraso (R-009)
+    bool flush_failed_ = false;  // para registrar a falha do flush uma vez so
     uint8_t* back_;
     uint32_t back_stride_;
 };
@@ -87,5 +90,6 @@ bool dds_resolve_appsd_uid(const char* uids_path, uint32_t* uid);
 // Uid de um servico pelo nome na tabela (ex.: "inputd"). false se o arquivo nao abre, tem erro ou nao tem a linha.
 bool dds_resolve_uid(const char* uids_path, const char* name, uint32_t* uid);
 
-// Abre o fb, sobe e atende ate *stop ficar diferente de zero. 0 = parada normal; 1 = nao subiu.
+// fb_path aceita uma lista separada por virgula, em ordem de preferencia (ex.: /dev/dri/card0,/dev/fb0):
+// o que estiver em /dev/dri/ usa o DRM, o resto o fbdev. Abre a tela, sobe e atende ate *stop ficar diferente de zero. 0 = parada normal; 1 = nao subiu.
 int dds_run(const char* fb_path, const DdsConfig& cfg, const char* uids_path, const volatile sig_atomic_t* stop);

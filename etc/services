@@ -5,7 +5,7 @@
 
 # Tela: o DDS (compositor, docs/compositor.md). dev= entrega o fb ao uid dele (1000).
 # Argumentos: fb, socket dos apps, canal de controle do appsd, canal de entrada do inputd.
-dds dev=/dev/fb0 -- /system/dds/dds /dev/fb0 /dev/socket/dds /dev/socket/dds-ctl /dev/socket/dds-input
+dds dev=/dev/fb0,/dev/dri/card0 -- /system/dds/dds /dev/dri/card0,/dev/fb0 /dev/socket/dds /dev/socket/dds-ctl /dev/socket/dds-input
 
 # Entrada: o inputd (docs/inputd.md) le o evdev e manda toque e teclado ao DDS. Argumentos: pasta dos
 # dispositivos e canal de entrada do DDS. dev= entrega ao uid dele (1001) os quatro primeiros nos

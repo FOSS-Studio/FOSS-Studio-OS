@@ -7,7 +7,7 @@ não se repete. "Testado aqui" = suíte no computador (REV-001). "No QEMU" = rel
 |---|---|---|---|---|---|
 | `tools/build.sh`, `rootfs-noroot.sh` | kernel 6.6.21 aarch64, ramdisk, rootfs | parcial (`test_dev.sh`) | sim | R-004 | `docs/emulador.md` |
 | `system/init` | sobe e supervisiona os serviços de `etc/services` | sim | sim | desligamento (R-006) | `docs/init.md` |
-| `system/dds` | compositor e janelas, fbdev | sim | sim | ver o doc | `docs/protocolo-dds.md`, `compositor.md` |
+| `system/dds` | compositor e janelas, DRM/KMS com fbdev de reserva | sim | sim | ver o doc | `docs/protocolo-dds.md`, `compositor.md` |
 | `system/inputd` | toque e teclado para o DDS | sim | parcial | toque pelo VNC (R-009) | `docs/inputd.md` |
 | `system/appsd` | abre apps, primeiro plano | sim | sim | pressão de memória (R-003) | `docs/appsd.md` |
 | `system/spawnd` | cria processos com uid, cgroup, Landlock, seccomp | sim | sim | ver o doc | `docs/appsd.md` |

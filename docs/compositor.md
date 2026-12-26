@@ -92,7 +92,13 @@ handle continua `fd + 1`, então o `Server` segue entregando o fd ao app. Os sel
 dds <fb> <socket> <ctl_socket> [<arquivo_de_uids>]      # ex.: dds /dev/fb0 /dev/socket/dds /dev/socket/dds-ctl
 ```
 
-- **Subida:** abre o fb (`Fbdev`), confere o formato, cria `MmapAllocator`, `Core` (tela e taxa do fb),
+- **Saída DRM (R-009):** `<fb>` aceita uma lista em ordem de preferência; o `etc/services` passa
+  `/dev/dri/card0,/dev/fb0`. No DRM (`drmout.*`) há um buffer "dumb" mapeado como memória comum e `DIRTYFB`
+  com as áreas sujas. Sem o deferred IO do fbdev, não há uma falha de página por página a cada quadro. Se
+  qualquer passo falhar, usa o fbdev. Um buffer só: no virtio-gpu a tela só muda no `DIRTYFB`; em hardware
+  que lê o buffer direto pode haver rasgo, como no fbdev. A linha do quadro diz `enviar C ms`.
+  Testado no QEMU x86_64 com virtio-gpu (kernel 6.8), uid 1000.
+- **Subida:** abre a tela, confere o formato, cria `MmapAllocator`, `Core` (tela e taxa do fb),
   `Scene`, `Compositor` e `Server`, escuta nos dois sockets e marca a tela inteira suja: o primeiro
   quadro pinta tudo de preto. O uid do appsd vem de `etc/uids` (linha `appsd`); sem a linha o log
   avisa e vale 1002. Log em stderr: `dds: tela 1024x768 32bpp (r16:8 g8:8 b0:8) 60000 mHz`.

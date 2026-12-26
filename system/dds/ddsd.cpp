@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 #include "ddsd.h"
 
+#include "drmout.h"
 #include "uidtab.h"
 
 #include <errno.h>
@@ -152,14 +153,19 @@ int Ddsd::step(int max_wait_ms) {
         fb_copy_rects(back_, back_stride_, cfg_.fb.mem, cfg_.fb.stride, rects, n, cfg_.fb.fmt);
         const long faults = page_faults() - f0;
         const uint64_t t2 = clock_();
+        if (cfg_.flush && !cfg_.flush(cfg_.flush_ctx, rects, n) && !flush_failed_) {
+            flush_failed_ = true;
+            log("dds: o DRM recusou o quadro (DIRTYFB)");
+        }
+        const uint64_t t3 = clock_();
         uint64_t area = 0;
         for (uint32_t i = 0; i < n; i++)
             if (!rect_empty(rects[i])) area += uint64_t(rects[i].x1 - rects[i].x0) * uint64_t(rects[i].y1 - rects[i].y0);
         // so os quadros grandes (meia tela ou mais): os pequenos encheriam o console e pesariam na medida
         if (area * 2 >= uint64_t(cfg_.fb.w) * cfg_.fb.h) {
             char l[160];
-            snprintf(l, sizeof l, "dds: quadro %llu: compor %llu ms, copiar %llu ms (%llu px, %ld falhas de pagina)", (unsigned long long)comp_.frames(),
-                     (unsigned long long)((t1 - t0) / 1000000), (unsigned long long)((t2 - t1) / 1000000), (unsigned long long)area, faults);
+            snprintf(l, sizeof l, "dds: quadro %llu: compor %llu ms, copiar %llu ms, enviar %llu ms (%llu px, %ld falhas de pagina)", (unsigned long long)comp_.frames(),
+                     (unsigned long long)((t1 - t0) / 1000000), (unsigned long long)((t2 - t1) / 1000000), (unsigned long long)((t3 - t2) / 1000000), (unsigned long long)area, faults);
             log(l);
         }
         server_.run_actions();  // BUFFER_RELEASED e o que o nucleo gerou dentro do quadro
@@ -192,13 +198,28 @@ bool dds_resolve_appsd_uid(const char* uids_path, uint32_t* uid) { return dds_re
 int dds_run(const char* fb_path, const DdsConfig& base, const char* uids_path, const volatile sig_atomic_t* stop) {
     DdsConfig cfg = base;
     Fbdev fb;
-    char msg[160];
-    if (!fb.open_dev(fb_path)) {
-        snprintf(msg, sizeof msg, "dds: nao abri %s: %s", fb_path, strerror(errno));
+    Drmdev drm;
+    char msg[200];
+    const char* used = nullptr;
+    char list[160];
+    snprintf(list, sizeof list, "%s", fb_path);
+    char* save = nullptr;
+    for (char* p = strtok_r(list, ",", &save); p && !used; p = strtok_r(nullptr, ",", &save)) {
+        const bool is_drm = strncmp(p, "/dev/dri/", 9) == 0;
+        if (is_drm ? drm.open_dev(p) : fb.open_dev(p)) {
+            used = p;
+            cfg.fb = is_drm ? drm.info() : fb.info();
+            if (is_drm) {
+                cfg.flush = [](void* d, const Rect* r, uint32_t n) { return static_cast<Drmdev*>(d)->flush(r, n); };
+                cfg.flush_ctx = &drm;
+            }
+            snprintf(msg, sizeof msg, "dds: saida %s (%s)", is_drm ? "DRM" : "fbdev", p);
+        } else {
+            snprintf(msg, sizeof msg, "dds: nao abri %s: %s", p, strerror(errno));
+        }
         if (cfg.log_fd >= 0 && write(cfg.log_fd, msg, strlen(msg)) > 0 && write(cfg.log_fd, "\n", 1) < 0) return 1;
-        return 1;
     }
-    cfg.fb = fb.info();
+    if (!used) return 1;
     if (!dds_resolve_appsd_uid(uids_path, &cfg.appsd_uid)) {
         cfg.appsd_uid = kDefaultAppsdUid;
         if (cfg.log_fd >= 0 && write(cfg.log_fd, "dds: sem 'appsd' em etc/uids, usando 1002\n", 41) < 0) return 1;

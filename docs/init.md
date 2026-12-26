@@ -108,7 +108,7 @@ Os serviços de hoje:
 
 | Serviço | uid | Programa | Observação |
 |---|---|---|---|
-| `dds` | 1000 | `/system/dds/dds /dev/fb0 /dev/socket/dds /dev/socket/dds-ctl /dev/socket/dds-input` | `dev=/dev/fb0`. O compositor (docs/compositor.md). Provado no QEMU em 15/12: abriu o fb 1280x800 BGRA e mostrou o `ddsdemo`. Se a tela não subir, rode `dds root -- /system/dds/dds ...` para separar problema de permissão |
+| `dds` | 1000 | `/system/dds/dds /dev/dri/card0,/dev/fb0 /dev/socket/dds /dev/socket/dds-ctl /dev/socket/dds-input` | `dev=/dev/fb0,/dev/dri/card0` (a saída é o DRM, com o fbdev de reserva). O compositor (docs/compositor.md). Provado no QEMU em 15/12: abriu o fb 1280x800 BGRA e mostrou o `ddsdemo`. Se a tela não subir, rode `dds root -- /system/dds/dds ...` para separar problema de permissão |
 | `inputd` | 1001 | `/system/inputd/inputd /dev/input /dev/socket/dds-input` | `dev=/dev/input/event0,...,event3`. A entrada (docs/inputd.md). Pasta dos dispositivos e canal de entrada do DDS |
 | `appsd` | 1002 | `/system/appsd/appsd / /dev/socket/appsd /dev/socket/spawnd` | raiz do registro, socket dos apps, socket do `spawnd` e o `dds-ctl` do DDS (opcional no programa, presente no `etc/services`). Sobe sem o `spawnd` ou sem o DDS e reconecta sozinho |
 | `installd` | 1003 | `/system/installd/installd / /dev/socket/installd 1004` | raiz, socket e uid do filho decodificador. `caps=setuid,setgid,chown,dac_override,fowner` e `own=/data,/data/system/*,/apps/*` (docs/installd.md) |

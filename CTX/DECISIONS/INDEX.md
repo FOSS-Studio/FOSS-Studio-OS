@@ -6,7 +6,7 @@ Este índice lista ADRs formalmente aceitos. A existência de um arquivo em `PRO
 
 | ID | Título | Estado | Data | Substitui | Caminhos afetados |
 |---|---|---|---|---|---|
-| — | Nenhum ADR foi criado por este bootstrap. | — | — | — | — |
+| ADR-0001 | Saída de tela do DDS pelo DRM/KMS, fbdev de reserva | ACCEPTED | 25/12 | — | `system/dds`, `etc/services` |
 
 ## Decisões registradas fora da CTX
 
