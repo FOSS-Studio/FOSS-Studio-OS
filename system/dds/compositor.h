@@ -32,6 +32,8 @@ public:
     uint32_t frame(uint64_t now_ns, uint8_t* back, uint32_t stride, Rect out[kDamageMax]);
 
     uint64_t frames() const { return frames_; }
+    void set_renderer(SceneRenderer* r) { gpu_ = r; }  // nullptr = CPU
+    bool on_gpu() const { return gpu_ != nullptr; }
 
 private:
     struct Info {
@@ -52,6 +54,7 @@ private:
     Scene& scene_;
     ClockFn clock_;
     Info infos_[kMaxWindows];
+    SceneRenderer* gpu_ = nullptr;
     uint32_t ncommits_;
     uint64_t last_frame_ns_, frames_;
     bool ever_;

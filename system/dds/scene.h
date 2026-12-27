@@ -51,8 +51,32 @@ enum class Curve : uint8_t { Linear = 0, EaseInOut = 1 };
 enum SceneProp : uint32_t { kPropPosition = 1, kPropOpacity = 2, kPropScale = 3 };
 enum SceneFlag : uint32_t { kLayerOpaque = 1, kLayerSecure = 2 };  // os mesmos bits do CREATE_WINDOW
 
+class Scene;
+
+// Quem compoe a cena no lugar da CPU (a GPU, glcomp.cpp). Devolve os retangulos que mudaram; 0 com
+// failed() verdadeiro quer dizer que a CPU tem de assumir.
+struct SceneRenderer {
+    virtual uint32_t render(Scene& scene, Rect out[kDamageMax]) = 0;
+    virtual bool failed() const = 0;
+};
+
+// Uma camada visivel, para quem compoe fora da Scene.
+struct DrawItem {
+    uint32_t id;
+    const uint8_t* px;
+    uint32_t stride, w, h;
+    Rect on_screen;  // ja com a escala
+    uint32_t opacity;
+    bool opaque;
+    Rect changed;    // area do buffer que mudou desde a ultima draw_list (coordenadas do buffer)
+};
+
 class Scene {
 public:
+    // Camadas visiveis de tras para a frente em out (ate kSceneLayers); zera o "changed" delas.
+    uint32_t draw_list(DrawItem* out);
+    // Entrega e zera as areas sujas da tela.
+    uint32_t take_damage(Rect out[kDamageMax]);
     Scene(uint32_t w, uint32_t h);
 
     uint32_t width() const { return w_; }
@@ -128,6 +152,7 @@ private:
         int32_t x, y;
         uint32_t opacity, scale;
         Anim anim[kAnimProps];
+        Rect changed;  // do buffer, ainda nao lido por draw_list
     };
     int find(uint32_t id) const;
     Rect bounds(const Layer& l) const;

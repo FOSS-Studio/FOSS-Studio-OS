@@ -23,6 +23,8 @@ struct DdsConfig {
     FbInfo fb{};                                         // tela ja aberta (mem, formato, tamanho)
     bool (*flush)(void*, const Rect*, uint32_t) = nullptr;  // saida que precisa de aviso (DRM); nullptr = fbdev
     void* flush_ctx = nullptr;
+    SceneRenderer* gpu = nullptr;  // compoe na GPU e ja mostra o quadro; nullptr = CPU
+    void (*gpu_lost)(void*) = nullptr;  // volta a mostrar o buffer da CPU (recebe flush_ctx)
     UidFn uid_fn = nullptr;                              // so para testes; nullptr = SO_PEERCRED
     void* uid_ctx = nullptr;
     ClockFn clock = nullptr;                             // so para testes; nullptr = monotonic_ns

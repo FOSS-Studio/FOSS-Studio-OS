@@ -20,6 +20,11 @@ $(BUILD)/dds: main.cpp $(LIB_OBJ)
 > mkdir -p $(dir $@)
 > $(CXX) $(CXXFLAGS) $(filter %.cpp %.o,$^) -o $@
 
+# dds com o compositor na GPU: precisa do Mesa (tools/gl-bundle.sh); fora do "all"
+$(BUILD)/dds-gl: main.cpp glcomp.cpp $(LIB_OBJ:$(BUILD)/%.o=%.cpp)
+> mkdir -p $(dir $@)
+> $(CXX) $(filter-out -fno-rtti,$(CXXFLAGS)) -fno-rtti -DDDS_GL $(filter %.cpp,$^) -o $@ -lgbm -lEGL -lGLESv2
+
 test: $(TESTS)
 > for t in $(TESTS); do ./$$t || exit 1; done
 

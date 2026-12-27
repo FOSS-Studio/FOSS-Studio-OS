@@ -2,6 +2,9 @@
 #include "ddsd.h"
 
 #include "drmout.h"
+#ifdef DDS_GL
+#include "glcomp.h"
+#endif
 #include "uidtab.h"
 
 #include <errno.h>
@@ -25,6 +28,7 @@ long page_faults() {  // desta thread; escrever numa pagina protegida do fb cont
 Ddsd::Ddsd(const DdsConfig& cfg)
     : nseen_(0), cfg_(cfg), clock_(cfg.clock ? cfg.clock : monotonic_ns), mem_(), core_(core_cfg(cfg), &mem_), scene_(cfg.fb.w, cfg.fb.h),
       comp_(core_, mem_, scene_, clock_), server_(core_, &comp_), router_(core_, scene_, &server_), touch_up_ns_(0), back_(nullptr), back_stride_((cfg.fb.w * 4 + 63) / 64 * 64) {
+    comp_.set_renderer(cfg_.gpu);
     server_.set_clock(clock_);
     if (cfg.uid_fn) server_.set_uid_fn(cfg.uid_fn, cfg.uid_ctx);
     server_.set_input_handler(this);
@@ -147,13 +151,19 @@ int Ddsd::step(int max_wait_ms) {
     if (comp_.due(now)) {
         Rect rects[kDamageMax];
         const uint64_t t0 = clock_();
+        const bool was_gpu = comp_.on_gpu();
         const uint32_t n = comp_.frame(now, back_, back_stride_, rects);
         const uint64_t t1 = clock_();
         const long f0 = page_faults();
-        fb_copy_rects(back_, back_stride_, cfg_.fb.mem, cfg_.fb.stride, rects, n, cfg_.fb.fmt);
+        if (was_gpu && !comp_.on_gpu()) {
+            log("dds: o GL falhou; compondo na CPU");
+            if (cfg_.gpu_lost) cfg_.gpu_lost(cfg_.flush_ctx);
+        }
+        const bool gpu = comp_.on_gpu();  // na GPU o quadro ja esta na tela: nada a copiar nem enviar
+        if (!gpu) fb_copy_rects(back_, back_stride_, cfg_.fb.mem, cfg_.fb.stride, rects, n, cfg_.fb.fmt);
         const long faults = page_faults() - f0;
         const uint64_t t2 = clock_();
-        if (cfg_.flush && !cfg_.flush(cfg_.flush_ctx, rects, n) && !flush_failed_) {
+        if (!gpu && cfg_.flush && !cfg_.flush(cfg_.flush_ctx, rects, n) && !flush_failed_) {
             flush_failed_ = true;
             log("dds: o DRM recusou o quadro (DIRTYFB)");
         }
@@ -229,6 +239,20 @@ int dds_run(const char* fb_path, const DdsConfig& base, const char* uids_path, c
         static const char kNoInputd[] = "dds: sem 'inputd' em etc/uids, usando 1001\n";
         if (cfg.log_fd >= 0 && write(cfg.log_fd, kNoInputd, sizeof kNoInputd - 1) < 0) return 1;
     }
+#ifdef DDS_GL
+    static GlComp gl;
+    if (cfg.flush) {  // so com o DRM aberto
+        if (gl.open(drm)) {
+            cfg.gpu = &gl;
+            cfg.gpu_lost = [](void* d) { static_cast<Drmdev*>(d)->restore(); };
+            snprintf(msg, sizeof msg, "dds: compondo na GPU: %s", gl.name());
+        } else {
+            snprintf(msg, sizeof msg, "dds: sem GL (%s); compondo na CPU", gl.why());
+            drm.restore();
+        }
+        if (cfg.log_fd >= 0 && write(cfg.log_fd, msg, strlen(msg)) > 0 && write(cfg.log_fd, "\n", 1) < 0) return 1;
+    }
+#endif
     Ddsd d(cfg);
     if (!d.start()) return 1;
     const FbFormat& f = cfg.fb.fmt;

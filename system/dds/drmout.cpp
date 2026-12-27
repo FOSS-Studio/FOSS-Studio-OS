@@ -123,19 +123,41 @@ bool Drmdev::setup() {
         info_.refresh_mhz = (mhz < 20000 || mhz > 240000) ? 60000 : uint32_t(mhz);
         memset(info_.mem, 0, info_.size);
 
-        drm_mode_crtc set;
-        memset(&set, 0, sizeof set);
-        set.crtc_id = crtc;
-        set.fb_id = fb_id_;
-        uint32_t conn = conns[k];
-        set.set_connectors_ptr = ptr(&conn);
-        set.count_connectors = 1;
-        set.mode = *m;
-        set.mode_valid = 1;
-        return xioctl(fd_, DRM_IOCTL_MODE_SETCRTC, &set) == 0;
+        crtc_ = crtc;
+        conn_ = conns[k];
+        static_assert(sizeof(drm_mode_modeinfo) == sizeof(mode_), "tamanho do modo");
+        memcpy(mode_, m, sizeof mode_);
+        return show(fb_id_);
     }
     errno = ENODEV;
     return false;
+}
+
+bool Drmdev::add_fb(uint32_t handle, uint32_t pitch, uint32_t* fb_id) {
+    drm_mode_fb_cmd f;
+    memset(&f, 0, sizeof f);
+    f.width = info_.w;
+    f.height = info_.h;
+    f.pitch = pitch;
+    f.bpp = 32;
+    f.depth = 24;
+    f.handle = handle;
+    if (xioctl(fd_, DRM_IOCTL_MODE_ADDFB, &f) != 0) return false;
+    *fb_id = f.fb_id;
+    return true;
+}
+
+bool Drmdev::show(uint32_t fb_id) {
+    drm_mode_crtc set;
+    memset(&set, 0, sizeof set);
+    set.crtc_id = crtc_;
+    set.fb_id = fb_id;
+    uint32_t conn = conn_;
+    set.set_connectors_ptr = ptr(&conn);
+    set.count_connectors = 1;
+    memcpy(&set.mode, mode_, sizeof mode_);
+    set.mode_valid = 1;
+    return xioctl(fd_, DRM_IOCTL_MODE_SETCRTC, &set) == 0;
 }
 
 bool Drmdev::flush(const Rect* r, uint32_t n) {

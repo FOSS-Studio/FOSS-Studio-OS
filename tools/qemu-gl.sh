@@ -223,6 +223,8 @@ c = [os.environ["Q"]] + c[1:]
 c = [x.replace("virtio-gpu-pci", "virtio-gpu-gl-pci") for x in c]
 i = c.index("-append")
 c[i + 1] += " ignore_loglevel"
+if os.environ.get("GL", "1") == "1":
+    c[i + 1] += " fsos.gl=1"  # dds compondo na GPU; GL=0 compara com a CPU
 c.remove("-nographic")
 # a imagem e lida por VNC, como o app faz (com GL ligado o "screendump" do QEMU responde "no surface")
 vnc = os.path.join(os.environ["CACHE"], "vnc")
@@ -298,13 +300,16 @@ except subprocess.TimeoutExpired:
     # o terminal do sistema esta na serial: roda o teste de GL do sistema (ADR-0002, etapa 2), se existir
     p.stdin.write(b"\n/system/gl/run\n")
     p.stdin.flush()
+    time.sleep(12)
+    p.stdin.write(b"dmesg -n 7; appctl open 10010\n")  # abre um app: quadros para comparar GPU e CPU
+    p.stdin.flush()
     try:
         print("rc=%d" % p.wait(timeout=60), flush=True)
     except subprocess.TimeoutExpired:
         p.kill()
         print("encerrado pelo limite de 2 min", flush=True)
 PY
-    grep -a -i -E 'qemu-system|egl|virgl|features:|drm|gltest|system/gl|dds: (saida|tela|quadro|nao)|Traceback|Error|^rc=|^tela: |encerrado' "$D/test.log" | head -40
+    grep -a -i -E 'qemu-system|egl|virgl|features:|drm|gltest|system/gl|dds: (saida|tela|quadro|nao|compondo|sem GL|o GL)|Traceback|Error|^rc=|^tela: |encerrado' "$D/test.log" | head -40
 }
 
 case "${1:-}" in

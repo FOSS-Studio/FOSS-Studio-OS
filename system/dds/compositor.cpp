@@ -139,5 +139,11 @@ uint32_t Compositor::frame(uint64_t now_ns, uint8_t* back, uint32_t stride, Rect
         }
     }
     scene_.advance(now_ns);
+    if (gpu_) {
+        const uint32_t n = gpu_->render(scene_, out);
+        if (!gpu_->failed()) return n;
+        gpu_ = nullptr;  // a GPU falhou: a CPU assume, com a tela inteira
+        scene_.damage_all();
+    }
     return scene_.compose(back, stride, out);
 }

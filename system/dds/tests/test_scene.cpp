@@ -90,7 +90,25 @@ static uint32_t random_px(bool opaque) {
     return mk(rnd(a + 1), rnd(a + 1), rnd(a + 1), a);  // pre-multiplicado valido
 }
 
+static void test_draw_list() {
+    static uint8_t px[64 * 64 * 4];
+    static DrawItem items[kSceneLayers];
+    Rect out[kDamageMax];
+    Scene s(64, 64);
+    s.create(1, 1, 1, kLayerOpaque);
+    s.set_buffer(1, px, 64 * 4, 64, 64);
+    const uint32_t n = s.draw_list(items);
+    check("lista-gl: a camada com buffer novo vem inteira", n == 1 && items[0].changed.x1 == 64 && items[0].changed.y1 == 64);
+    s.damage_layer(1, 2, 3, 4, 5);
+    s.draw_list(items);
+    check("lista-gl: depois, so a area do commit", items[0].changed.x0 == 2 && items[0].changed.y0 == 3 && items[0].changed.x1 == 6 && items[0].changed.y1 == 8);
+    s.draw_list(items);
+    check("lista-gl: sem commit, nada mudou", rect_empty(items[0].changed));
+    check("lista-gl: as areas sujas saem uma vez", s.take_damage(out) > 0 && !s.has_damage());
+}
+
 int main() {
+    test_draw_list();
     // dano
     {
         Damage d;

@@ -19,10 +19,17 @@ public:
     const FbInfo& info() const { return info_; }
     // Manda ao video as areas que mudaram. Driver sem DIRTYFB le o buffer direto: nada a fazer.
     bool flush(const Rect* r, uint32_t n);
+    // Para quem desenha em buffers proprios (GPU): o mesmo card, CRTC e modo.
+    int fd() const { return fd_; }
+    bool add_fb(uint32_t handle, uint32_t pitch, uint32_t* fb_id);
+    bool show(uint32_t fb_id);       // poe esse fb na tela
+    bool restore() { return show(fb_id_); }  // volta ao buffer da CPU
 
 private:
     bool setup();
     int fd_ = -1;
     uint32_t handle_ = 0, fb_id_ = 0;
     FbInfo info_{};
+    uint32_t crtc_ = 0, conn_ = 0;
+    uint8_t mode_[68] = {};  // drm_mode_modeinfo, sem puxar <drm/...> para o header
 };

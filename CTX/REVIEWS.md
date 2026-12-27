@@ -153,6 +153,12 @@ O `screendump` do 0139 não funciona com GL (`no surface`, limite do QEMU). Aqui
 `egl-headless` (Mesa, GL ES) e o `dds`: com o ajuste do 0139 a imagem lida por VNC sai certa, cores certas. Sem o
 ajuste não foi testado; a causa da tela preta segue `INFERRED`. NOT RUN: Mali, APK.
 
+### REV-021 — DDS compondo na GPU, etapa 3 (patch 0141) · SELF-REVIEW · 27/12 · APROVADO COM PENDÊNCIAS
+Item 1 confirmado pelo proprietário em 27/12 (APK com GPU; do pedido do app ao quadro, 0,7 a 0,9 s no registro).
+Aqui: `make -C system/dds test`; sistema inteiro em x86_64 com `virtio-gpu-gl`: launcher e app compostos pela GPU
+(Mesa em software) iguais pixel a pixel aos da CPU. NOT RUN: Mali, animação, transparência entre janelas, app com
+escala, falha do GL no meio. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004

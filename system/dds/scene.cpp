@@ -203,6 +203,7 @@ bool Scene::set_buffer(uint32_t id, const uint8_t* px, uint32_t stride, uint32_t
     l.w = px ? w : 0;
     l.h = px ? h : 0;
     dirty_layer(l);  // o que passa a haver (a camada inteira: o buffer pode ter mudado de lugar)
+    l.changed = Rect{0, 0, int32_t(l.w), int32_t(l.h)};
     return true;
 }
 
@@ -220,7 +221,9 @@ bool Scene::swap_buffer(uint32_t id, const uint8_t* px, uint32_t stride, uint32_
 bool Scene::damage_layer(uint32_t id, int32_t x, int32_t y, uint32_t w, uint32_t h) {
     const int i = find(id);
     if (i < 0) return false;
-    const Layer& l = layers_[i];
+    Layer& l = layers_[i];
+    const Rect part = rect_and(Rect{x, y, int32_t(int64_t(x) + w), int32_t(int64_t(y) + h)}, Rect{0, 0, int32_t(l.w), int32_t(l.h)});
+    if (!rect_empty(part)) l.changed = rect_empty(l.changed) ? part : rect_or(l.changed, part);  // mesmo escondida
     if (!l.visible || !l.px || l.opacity == 0) return true;
     const Rect b = bounds(l);
     if (l.scale != kScaleOne) {  // com escala a area do buffer nao mapeia 1 para 1: a camada toda
@@ -386,6 +389,25 @@ bool Scene::pos_of(uint32_t id, int32_t* x, int32_t* y) const {
 }
 
 // ---- composicao
+
+uint32_t Scene::draw_list(DrawItem* out) {
+    if (!order_ok_) resort();
+    uint32_t n = 0;
+    for (uint32_t k = 0; k < n_; k++) {
+        Layer& l = layers_[order_[k]];
+        if (!l.visible || !l.px || l.opacity == 0) continue;
+        out[n++] = DrawItem{l.id, l.px, l.stride, l.w, l.h, bounds(l), l.opacity, l.opaque, l.changed};
+        l.changed = Rect{0, 0, 0, 0};
+    }
+    return n;
+}
+
+uint32_t Scene::take_damage(Rect out[kDamageMax]) {
+    const uint32_t n = dmg_.count();
+    for (uint32_t i = 0; i < n; i++) out[i] = dmg_.at(i);
+    dmg_.clear();
+    return n;
+}
 
 uint32_t Scene::compose(uint8_t* dst, uint32_t stride, Rect out[kDamageMax]) {
     drawn_ = 0;
