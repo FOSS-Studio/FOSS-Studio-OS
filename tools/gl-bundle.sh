@@ -6,9 +6,14 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
-if command -v proot-distro >/dev/null 2>&1; then
+# Dentro do proot o PATH ainda tem o do Termux (com o proot-distro): quem diz onde estamos e o /etc/debian_version.
+if [ ! -f /etc/debian_version ] && command -v proot-distro >/dev/null 2>&1; then
     exec proot-distro login debian --bind "$ROOT:/home/devzin/os" -- bash /home/devzin/os/tools/gl-bundle.sh
 fi
+[ -f /etc/debian_version ] || { echo "FALHOU: precisa do Debian (proot-distro) ou de um Debian/Ubuntu" >&2; exit 1; }
+# so as ferramentas do Debian; o TMPDIR do Termux nao existe aqui dentro
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+unset TMPDIR LD_PRELOAD PREFIX
 
 apt-get update -qq
 apt-get install -y gcc libc6-dev libgbm-dev libegl-dev libgles-dev libegl-mesa0 libgles2 libgl1-mesa-dri

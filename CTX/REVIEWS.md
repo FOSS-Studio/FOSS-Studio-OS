@@ -134,6 +134,10 @@ carrega `libGLES_mali.so` e nenhum `swrast`. Aqui (x86_64, sem GPU): `tools/gl-b
 QEMU; `/system/gl/run` com `llvmpipe`, OpenGL ES 3.2, 462 ms por quadro, pixel certo. NOT RUN: `gl-bundle.sh` no
 Debian arm64 do proot, virgl com convidado, Mali.
 
+### REV-017 — `gl-bundle.sh` entrava de novo no proot (patch 0137) · SELF-REVIEW · 27/12 · APROVADO COM PENDÊNCIAS
+No Termux (relato), o 0136 falhou com `proot-distro` dentro do proot. Aqui: com um `proot-distro` de mentira no
+PATH, o script não o chama em Debian/Ubuntu e gera `output/gl`. NOT RUN: no proot do aparelho.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004
