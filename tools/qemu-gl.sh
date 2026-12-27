@@ -78,14 +78,19 @@ build() {
     clang -I. -c setjmp.S -o setjmp.o
     ar crs libandroid-setjmp.a setjmp.o
     say "configurando"
-    mkdir -p "$SRC/build"; cd "$SRC/build"
-    ../configure --target-list=aarch64-softmmu --without-default-features --disable-werror --disable-stack-protector \
+    rm -rf "${SRC:?}/build"; mkdir -p "$SRC/build"; cd "$SRC/build"
+    # --cross-prefix= (vazio): compilando "nativo" no Termux o meson ve o sistema como "android" e desliga o
+    # codigo de Linux (CONFIG_LINUX); como cruzado, o configure escreve system=linux, igual ao pacote do Termux.
+    ../configure --cross-prefix= --host-cc=clang --target-list=aarch64-softmmu --without-default-features --disable-werror --disable-stack-protector \
         --cc=clang --cxx=clang++ --enable-opengl --enable-virglrenderer --enable-pixman --enable-vnc --enable-fdt=system \
         --enable-coroutine-pool --extra-ldflags="-L$D/setjmp -l:libandroid-setjmp.a -landroid-shmem -llog" \
         > "$D/configure.log" 2>&1 || { tail -20 "$D/configure.log"; fail "configure (log em $D/configure.log)"; }
+    grep -q '#define CONFIG_LINUX' config-host.h || fail "o configure nao reconheceu o sistema como Linux (log em $D/configure.log)"
     grep -q '#define CONFIG_GBM' config-host.h || fail "sem o gbm (arquivos de desenvolvimento do Mesa); mande a saida de: pkg list-all | grep -i -E 'mesa|gbm'"
     say "compilando com $JOBS tarefas"
-    ninja -j "$JOBS" qemu-system-aarch64 > "$D/build.log" 2>&1 || { grep -m5 -B3 'error' "$D/build.log"; fail "compilacao (log em $D/build.log)"; }
+    ninja -k 0 -j "$JOBS" qemu-system-aarch64 > "$D/build.log" 2>&1 || {
+        grep -E '^FAILED|: (fatal )?error:|undefined symbol' "$D/build.log" | cut -c1-200 | head -30
+        fail "compilacao (log em $D/build.log)"; }
     say "pronto: $SRC/build/qemu-system-aarch64"
 }
 

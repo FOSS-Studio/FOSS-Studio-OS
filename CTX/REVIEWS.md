@@ -114,6 +114,11 @@ No celular (relato): GL ES 3.2 na Mali-G57 sem root (programa de teste); o QEMU 
 caminhos de EGL; etapa de patches do script executada sobre o código do git. `make -C system/dds test`.
 NOT RUN: compilação no Termux, virgl com convidado, Mali. Falta CROSS-REVIEW.
 
+### REV-013 — Compilar o QEMU no Termux como Linux (patch 0133) · SELF-REVIEW · 26/12 · APROVADO COM PENDÊNCIAS
+No Termux (relato), o 0132 parou em `util/oslib-posix.c` (`SYS_gettid`): o meson viu o sistema como `android`
+(`INFERRED` pela falta do include sob `CONFIG_LINUX`). Aqui: `configure --cross-prefix=` gera `CONFIG_LINUX`.
+NOT RUN: compilação no Termux. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004
