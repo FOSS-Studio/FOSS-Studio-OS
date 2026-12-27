@@ -76,6 +76,19 @@ fix_termux() {
         [ -f "$D/include/$f" ] || curl -fsSL -o "$D/include/$f" "https://raw.githubusercontent.com/KhronosGroup/EGL-Registry/$KHR_REV/api/$f"
         echo "$sum  $D/include/$f" | sha256sum -c - >/dev/null || fail "cabecalho $f nao confere; apague $D/include"
     done
+    # gbm.h: a biblioteca pode estar instalada sem o cabecalho (mesa-zink). Tira so o arquivo do pacote de
+    # desenvolvimento, sem instalar: instalar poderia trocar o Mesa do Termux.
+    if [ ! -f "$PREFIX/include/gbm.h" ] && [ ! -f "$D/include/gbm.h" ]; then
+        local p h
+        for p in mesa-zink-dev mesa-dev; do
+            rm -rf "$D/deb"; mkdir -p "$D/deb/x" "$D/include"
+            (cd "$D/deb" && apt-get download "$p" && dpkg-deb -x ./*.deb x) >/dev/null 2>&1 || continue
+            h=$(find "$D/deb/x" -name gbm.h | head -1)
+            [ -n "$h" ] && { cp "$h" "$D/include/gbm.h"; say "gbm.h tirado de $p"; break; }
+        done
+        rm -rf "$D/deb"
+        [ -f "$D/include/gbm.h" ] || fail "nao consegui o gbm.h (mesa-zink-dev, mesa-dev)"
+    fi
     # existem na libc do celular (o configure linka), mas os cabecalhos so declaram em API mais nova
     python3 - "$SRC" <<'PY'
 import sys

@@ -124,6 +124,10 @@ No Termux (relato), o 0133 compilou como Linux e parou em `getrandom`/`copy_file
 `EGL/eglplatform.h` ausente. Aqui: a etapa dos ajustes roda duas vezes sem repetir; cabeçalhos conferidos por hash; os dois arquivos compilam em
 x86_64 com `-D__ANDROID__`. NOT RUN: o script `build` completo, Termux.
 
+### REV-015 — `gbm.h` sem instalar pacote (patch 0135) · SELF-REVIEW · 26/12 · APROVADO COM PENDÊNCIAS
+No Termux (relato), o 0134 parou em `gbm.h` ausente: `libgbm` vem do `mesa-zink`, sem o cabeçalho. Aqui: a
+extração testada com um `.deb` de mentira. NOT RUN: Termux; não verificado qual dos pacotes traz o arquivo.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004
