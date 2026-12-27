@@ -62,6 +62,12 @@ aparelhos com páginas de 16 KB.
 
 **Não distribuir este APK ainda:** o QEMU é GPL v2 (oferecer o código-fonte junto) e o projeto não tem licença.
 
+## GPU do celular (ADR-0002)
+
+Com `tools/qemu-gl.sh build` feito: `QEMU_GL=1 bash tools/qemu-libs.sh` e o `apk.sh` de sempre. O app vê o
+`libvirglrenderer.so` no APK e usa `virtio-gpu-gl-pci` e `-display egl-headless,gl=es`; o sistema não muda. Sem
+`QEMU_GL=1`, o APK é o de antes (é o caminho de volta se não ligar).
+
 ## Console com o sistema rodando
 
 Com **Mostrar desempenho** ligado, tocar no contador de quadros abre o console (diagnóstico, R-009).

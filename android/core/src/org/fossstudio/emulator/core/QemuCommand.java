@@ -17,6 +17,12 @@ public final class QemuCommand {
     /** ramMb, width e height: 0 mantem o do pacote. dataDir: pasta com keymaps/ (-L); null usa a do QEMU. */
     public static List<String> run(String qemu, Manifest m, File systemDir, File stateDir, int smp,
             int ramMb, int width, int height, String qmpSocket, String vncSocket, File dataDir) {
+        return run(qemu, m, systemDir, stateDir, smp, ramMb, width, height, qmpSocket, vncSocket, dataDir, false);
+    }
+
+    /** gl: a GPU do celular (ADR-0002). Muda so o hardware virtual; o sistema e o mesmo. */
+    public static List<String> run(String qemu, Manifest m, File systemDir, File stateDir, int smp,
+            int ramMb, int width, int height, String qmpSocket, String vncSocket, File dataDir, boolean gl) {
         int ram = ramMb != 0 ? ramMb : m.ramMb;
         List<String> c = new ArrayList<>();
         java.util.Collections.addAll(c, qemu, "-M", m.machine,
@@ -28,10 +34,11 @@ public final class QemuCommand {
                 "-device", "virtio-blk-device,drive=hd0");
         for (String d : m.devices) {
             if (width != 0 && d.equals("virtio-gpu-pci")) d += ",xres=" + width + ",yres=" + height;
+            if (gl) d = d.replace("virtio-gpu-pci", "virtio-gpu-gl-pci");
             java.util.Collections.addAll(c, "-device", d);
         }
         java.util.Collections.addAll(c, "-nic", "none"); // sem isto o QEMU cria uma placa de rede
-        java.util.Collections.addAll(c, "-display", "none", "-serial", "mon:stdio",
+        java.util.Collections.addAll(c, "-display", gl ? "egl-headless,gl=es" : "none", "-serial", "mon:stdio",
                 "-qmp", "unix:" + qmpSocket + ",server,nowait", "-vnc", "unix:" + vncSocket, "-append", m.cmdline);
         if (dataDir != null) java.util.Collections.addAll(c, "-L", dataDir.getPath());
         return c;

@@ -59,6 +59,32 @@ final class Session {
 
     static File qemu(Context c) { return new File(c.getApplicationInfo().nativeLibraryDir, "libqemu_system_aarch64.so"); }
 
+    /** O APK traz o QEMU com GL (tools/qemu-libs.sh com QEMU_GL=1)? */
+    static boolean hasGl(Context c) {
+        String[] names = new File(c.getApplicationInfo().nativeLibraryDir).list();
+        if (names != null) for (String n : names) if (n.startsWith("libvirglrenderer")) return true;  // com ou sem versao
+        return false;
+    }
+
+    /** Atalhos com os nomes que o libepoxy procura, apontando para o GL do Android. */
+    private static String glLinks(Context c) throws IOException {
+        File dir = new File(c.getFilesDir(), "gl");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("nao criei " + dir);
+        String lib = "/system/lib64/";
+        String[][] links = {{"libEGL.so", "libEGL.so"}, {"libEGL.so.1", "libEGL.so"},
+                {"libGLESv2.so", "libGLESv2.so"}, {"libGLESv2.so.2", "libGLESv2.so"}};
+        for (String[] l : links) {
+            File f = new File(dir, l[0]);
+            if (f.exists()) continue;
+            try {
+                android.system.Os.symlink(lib + l[1], f.getPath());
+            } catch (android.system.ErrnoException e) {
+                throw new IOException("atalho do GL " + f + ": " + e.getMessage());
+            }
+        }
+        return dir.getPath();
+    }
+
     static File qemuImg(Context c) { return new File(c.getApplicationInfo().nativeLibraryDir, "libqemu_img.so"); }
 
     /** Volta na hora; o trabalho e o erro aparecem pelo estado. */
@@ -104,7 +130,7 @@ final class Session {
                 if (!part.renameTo(disk)) throw new IOException("não criei o disco do aparelho");
             }
             List<String> cmd = QemuCommand.run(qemu(c).getPath(), sys.manifest, sys.dir, d.dir, 1,
-                    d.ramMb, d.width, d.height, qmpSock.getPath(), vncSock.getPath(), qemuData(c));
+                    d.ramMb, d.width, d.height, qmpSock.getPath(), vncSock.getPath(), qemuData(c), hasGl(c));
             Process p = spawn(c, cmd);
             synchronized (this) {
                 if (stopping) {
@@ -171,7 +197,8 @@ final class Session {
         b.redirectErrorStream(true);
         b.directory(c.getFilesDir());
         b.environment().put("TMPDIR", c.getCacheDir().getPath());
-        b.environment().put("LD_LIBRARY_PATH", c.getApplicationInfo().nativeLibraryDir);
+        String libs = c.getApplicationInfo().nativeLibraryDir;
+        b.environment().put("LD_LIBRARY_PATH", hasGl(c) ? glLinks(c) + ":" + libs : libs);
         return b.start();
     }
 

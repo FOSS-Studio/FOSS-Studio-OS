@@ -138,6 +138,11 @@ Debian arm64 do proot, virgl com convidado, Mali.
 No Termux (relato), o 0136 falhou com `proot-distro` dentro do proot. Aqui: com um `proot-distro` de mentira no
 PATH, o script não o chama em Debian/Ubuntu e gera `output/gl`. NOT RUN: no proot do aparelho.
 
+### REV-018 — GPU no APK (patch 0138) · SELF-REVIEW · 27/12 · APROVADO COM PENDÊNCIAS
+No celular (relato, 0137): `gltest` dentro do sistema com `virgl (Mali-G57 MC2)`, OpenGL ES 3.1, 480x1040, 6 camadas
+em 15,0 ms, pixel certo (no QEMU do Termux, não no APK). Aqui: `make -C android test`; app compilado pelo `apk.sh`
+com `d8` de mentira. NOT RUN: empacotar o QEMU com GL, APK, VNC com `egl-headless`. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004

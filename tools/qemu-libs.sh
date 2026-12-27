@@ -7,19 +7,22 @@
 #
 # O Android so instala do APK arquivos chamados lib*.so, entao os programas e as bibliotecas com versao no
 # nome (libz.so.1) sao renomeados e as referencias entre eles corrigidas com o patchelf.
-# Variaveis: PREFIX (padrao o do Termux), LIBDIR (padrao $PREFIX/lib), OUT (apagada e refeita).
+# QEMU com GL (ADR-0002): depois do tools/qemu-gl.sh build, rode com QEMU_GL=1.
+# Variaveis: QEMU_BIN (o emulador a empacotar), PREFIX (padrao o do Termux), LIBDIR (padrao $PREFIX/lib), OUT (apagada e refeita).
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 LIBDIR="${LIBDIR:-$PREFIX/lib}"
 OUT="${OUT:-$ROOT/android/build/qemu}"
+QEMU_BIN="${QEMU_BIN:-$PREFIX/bin/qemu-system-aarch64}"
+[ "${QEMU_GL:-0}" != 1 ] || QEMU_BIN="${QEMU_GL_DIR:-$HOME/qemu-gl}/qemu-11.1.4/build/qemu-system-aarch64"
 
 die() { echo "qemu-libs: $*" >&2; exit 1; }
 command -v patchelf >/dev/null || die "falta o patchelf (pkg install patchelf)"
 KEYMAP="$PREFIX/share/qemu/keymaps/en-us"
 [ -f "$KEYMAP" ] || die "falta $KEYMAP"
-for p in qemu-system-aarch64 qemu-img; do
-    [ -f "$PREFIX/bin/$p" ] || die "falta $PREFIX/bin/$p"
+for p in "$QEMU_BIN" "$PREFIX/bin/qemu-img"; do
+    [ -f "$p" ] || die "falta $p"
 done
 
 # bibliotecas que o proprio sistema fornece (Android; as da glibc servem ao teste no computador)
@@ -58,7 +61,7 @@ add() {           # add arquivo_de_origem nome_no_apk
     chmod u+w "$OUT/lib/$name"
     queue+=("$name")
 }
-add "$PREFIX/bin/qemu-system-aarch64" libqemu_system_aarch64.so
+add "$QEMU_BIN" libqemu_system_aarch64.so
 add "$PREFIX/bin/qemu-img" libqemu_img.so
 
 i=0
@@ -68,9 +71,11 @@ while [ "$i" -lt "${#queue[@]}" ]; do
     needed="$(patchelf --print-needed "$file")" || die "patchelf nao leu $name"
     for dep in $needed; do
         if is_system "$dep"; then continue; fi
-        [ -f "$LIBDIR/$dep" ] || die "$name precisa de $dep, que nao esta em $LIBDIR"
+        src="$LIBDIR/$dep"
+        [ -f "$src" ] || src="$PREFIX/libexec/virglrenderer/$dep"
+        [ -f "$src" ] || die "$name precisa de $dep, que nao esta em $LIBDIR"
         new="$(apk_name "$dep")"
-        add "$LIBDIR/$dep" "$new"
+        add "$src" "$new"
         if [ "$new" != "$dep" ]; then patchelf --replace-needed "$dep" "$new" "$file"; fi
     done
     patchelf --remove-rpath "$file"
