@@ -148,6 +148,11 @@ No aparelho (relato, 0138): o sistema liga e compõe, e a tela do app fica preta
 `glReadPixels` em BGRA no GL ES. Correção em `tools/qemu-gl.sh`; o `test` passa a conferir a imagem. Aqui: compila e,
 em GL ES do Mesa, a troca de cores dá o BGRA certo. NOT RUN: Mali, APK.
 
+### REV-020 — Conferir a imagem pelo VNC (patch 0140) · SELF-REVIEW · 27/12 · APROVADO COM PENDÊNCIAS
+O `screendump` do 0139 não funciona com GL (`no surface`, limite do QEMU). Aqui, convidado x86_64 com `virtio-gpu-gl`,
+`egl-headless` (Mesa, GL ES) e o `dds`: com o ajuste do 0139 a imagem lida por VNC sai certa, cores certas. Sem o
+ajuste não foi testado; a causa da tela preta segue `INFERRED`. NOT RUN: Mali, APK.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004

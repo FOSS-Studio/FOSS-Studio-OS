@@ -214,7 +214,7 @@ run_test() {
     ln -sf /system/lib64/libGLESv2.so "$D/gl/libGLESv2.so"; ln -sf /system/lib64/libGLESv2.so "$D/gl/libGLESv2.so.2"
     say "ligando o sistema por 2 min (log em $D/test.log)"
     Q="$q" GLDIR="$D/gl" OSB_FILE="$osb" CACHE="$D/cache" TOOLS="$ROOT/tools" python3 - > "$D/test.log" 2>&1 <<'PY' || true
-import os, socket, subprocess, sys, time
+import os, socket, struct, subprocess, sys, time, zlib
 sys.path.insert(0, os.environ["TOOLS"])
 import osb
 folder, m = osb.unpack(os.environ["OSB_FILE"], os.environ["CACHE"])
@@ -224,23 +224,68 @@ c = [x.replace("virtio-gpu-pci", "virtio-gpu-gl-pci") for x in c]
 i = c.index("-append")
 c[i + 1] += " ignore_loglevel"
 c.remove("-nographic")
-mon = os.path.join(os.environ["CACHE"], "mon")
-shot = os.path.join(os.environ["CACHE"], "tela.ppm")
-for f in (mon, shot):
-    if os.path.exists(f):
-        os.remove(f)
-c[1:1] = ["-display", "egl-headless,gl=es", "-serial", "stdio", "-monitor", "unix:%s,server,nowait" % mon]
+# a imagem e lida por VNC, como o app faz (com GL ligado o "screendump" do QEMU responde "no surface")
+vnc = os.path.join(os.environ["CACHE"], "vnc")
+if os.path.exists(vnc):
+    os.remove(vnc)
+c[1:1] = ["-display", "egl-headless,gl=es", "-serial", "stdio", "-monitor", "none", "-vnc", "unix:" + vnc]
 
 def screen():
     s = socket.socket(socket.AF_UNIX)
-    s.connect(mon)
-    time.sleep(1)
-    s.send(("screendump %s\n" % shot).encode())
-    time.sleep(5)
-    s.close()
-    data = open(shot, "rb").read().split(b"\n", 3)[3]
-    colors = len({data[i:i + 3] for i in range(0, len(data) - 2, 3 * 97)})
-    print("tela: %d cores diferentes (%s)" % (colors, "PRETA ou lisa" if colors < 3 else "tem imagem"), flush=True)
+    s.settimeout(15)
+    s.connect(vnc)
+    def rd(n):
+        b = bytearray()
+        while len(b) < n:
+            d = s.recv(n - len(b))
+            if not d:
+                raise IOError("o VNC fechou")
+            b += d
+        return bytes(b)
+    rd(12)
+    s.sendall(b"RFB 003.008\n")
+    rd(rd(1)[0])
+    s.sendall(b"\x01")
+    rd(4)
+    s.sendall(b"\x01")
+    w, h = struct.unpack(">HH", rd(4))
+    rd(16)
+    rd(struct.unpack(">I", rd(4))[0])
+    s.sendall(struct.pack(">BBBBBBBBHHHBBB3x", 0, 0, 0, 0, 32, 24, 0, 1, 255, 255, 255, 16, 8, 0))
+    s.sendall(struct.pack(">BBHi", 2, 0, 1, 0))
+    s.sendall(struct.pack(">BBHHHH", 3, 0, 0, 0, w, h))
+    fb = bytearray(w * h * 4)
+    got = 0
+    while got < w * h:
+        if rd(1)[0] != 0:
+            continue
+        rd(1)
+        for _ in range(struct.unpack(">H", rd(2))[0]):
+            x, y, rw, rh, _enc = struct.unpack(">HHHHi", rd(12))
+            d = rd(rw * rh * 4)
+            got += rw * rh
+            for j in range(rh):
+                o = ((y + j) * w + x) * 4
+                fb[o:o + rw * 4] = d[j * rw * 4:(j + 1) * rw * 4]
+    colors = len({bytes(fb[i:i + 3]) for i in range(0, len(fb), 4 * 97)})
+    print("tela: %dx%d, %d cores diferentes (%s)" % (w, h, colors, "PRETA ou lisa" if colors < 3 else "tem imagem"), flush=True)
+    rows = bytearray()
+    for y in range(h):
+        line = fb[y * w * 4:(y + 1) * w * 4]
+        rgb = bytearray(w * 3)
+        rgb[0::3], rgb[1::3], rgb[2::3] = line[2::4], line[1::4], line[0::4]
+        rows += b"\0" + rgb
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+    png += chunk(b"IDAT", zlib.compress(bytes(rows))) + chunk(b"IEND", b"")
+    for out in (os.path.expanduser("~/storage/downloads"), os.environ["CACHE"]):
+        if os.path.isdir(out):
+            with open(os.path.join(out, "tela-gl.png"), "wb") as f:
+                f.write(png)
+            print("tela: imagem salva em %s/tela-gl.png" % out, flush=True)
+            break
+
 env = dict(os.environ, LD_LIBRARY_PATH=os.environ["GLDIR"])
 p = subprocess.Popen(c, env=env, stdin=subprocess.PIPE)
 try:
