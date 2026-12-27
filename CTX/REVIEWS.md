@@ -119,6 +119,11 @@ No Termux (relato), o 0132 parou em `util/oslib-posix.c` (`SYS_gettid`): o meson
 (`INFERRED` pela falta do include sob `CONFIG_LINUX`). Aqui: `configure --cross-prefix=` gera `CONFIG_LINUX`.
 NOT RUN: compilação no Termux. Falta CROSS-REVIEW.
 
+### REV-014 — Cabeçalhos que faltam no Termux (patch 0134) · SELF-REVIEW · 26/12 · APROVADO COM PENDÊNCIAS
+No Termux (relato), o 0133 compilou como Linux e parou em `getrandom`/`copy_file_range` não declaradas e
+`EGL/eglplatform.h` ausente. Aqui: a etapa dos ajustes roda duas vezes sem repetir; cabeçalhos conferidos por hash; os dois arquivos compilam em
+x86_64 com `-D__ANDROID__`. NOT RUN: o script `build` completo, Termux.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004

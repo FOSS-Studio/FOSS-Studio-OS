@@ -14,6 +14,7 @@ VER=11.1.4
 SHA=2ec793f6eb71425797906837e05f7539df2ba580810d5bcfcbb06f2dc9b07458
 TP_REV=6f33d420d7071d3ae03abe24ceaba20b5535b69d
 OMOM_REV=37ff1e3
+KHR_REV=aa39a34729e6d20b0b982e279c351976a5c91075  # github.com/KhronosGroup/EGL-Registry
 SRC=$D/qemu-$VER
 TP=$D/termux-packages/packages/qemu-system-x86-64-headless
 JOBS=${JOBS:-4}
@@ -64,6 +65,33 @@ PY
     touch .fsos-patched
 }
 
+# O que falta no ambiente do Termux (nao instala nem troca pacote).
+fix_termux() {
+    # cabecalhos do EGL que o libepoxy inclui; -idirafter: os do sistema, se existirem, valem antes
+    local f sum
+    for f in EGL/eglplatform.h:25b5391655effcf363a38fa00c3154f356a3eab3d35dc067847875513cf1e441 \
+             KHR/khrplatform.h:7b1e01aaa7ad8f6fc34b5c7bdf79ebf5189bb09e2c4d2e79fc5d350623d11e83; do
+        sum=${f#*:}; f=${f%:*}
+        mkdir -p "$D/include/${f%/*}"
+        [ -f "$D/include/$f" ] || curl -fsSL -o "$D/include/$f" "https://raw.githubusercontent.com/KhronosGroup/EGL-Registry/$KHR_REV/api/$f"
+        echo "$sum  $D/include/$f" | sha256sum -c - >/dev/null || fail "cabecalho $f nao confere; apague $D/include"
+    done
+    # existem na libc do celular (o configure linka), mas os cabecalhos so declaram em API mais nova
+    python3 - "$SRC" <<'PY'
+import sys
+def add(f, decl):
+    p = sys.argv[1] + '/' + f
+    s = open(p).read()
+    if decl in s:
+        return
+    mark = '#include "qemu/osdep.h"\n'
+    assert s.count(mark) == 1, f
+    open(p, 'w').write(s.replace(mark, mark + '#ifdef __ANDROID__\n' + decl + '\n#endif\n'))
+add('crypto/random-platform.c', 'ssize_t getrandom(void *, size_t, unsigned int);')
+add('block/file-posix.c', 'ssize_t copy_file_range(int, off_t *, int, off_t *, size_t, unsigned int);')
+PY
+}
+
 build() {
     say "pacotes"
     pkg install -y x11-repo
@@ -71,6 +99,7 @@ build() {
     say "fontes e patches"
     fetch
     patch_src
+    fix_termux
     say "setjmp do Termux (termux-packages#12261)"
     mkdir -p "$D/setjmp/private"; cd "$D/setjmp"
     local s f
@@ -78,13 +107,21 @@ build() {
     clang -I. -c setjmp.S -o setjmp.o
     ar crs libandroid-setjmp.a setjmp.o
     say "configurando"
-    rm -rf "${SRC:?}/build"; mkdir -p "$SRC/build"; cd "$SRC/build"
     # --cross-prefix= (vazio): compilando "nativo" no Termux o meson ve o sistema como "android" e desliga o
     # codigo de Linux (CONFIG_LINUX); como cruzado, o configure escreve system=linux, igual ao pacote do Termux.
-    ../configure --cross-prefix= --host-cc=clang --target-list=aarch64-softmmu --without-default-features --disable-werror --disable-stack-protector \
-        --cc=clang --cxx=clang++ --enable-opengl --enable-virglrenderer --enable-pixman --enable-vnc --enable-fdt=system \
-        --enable-coroutine-pool --extra-ldflags="-L$D/setjmp -l:libandroid-setjmp.a -landroid-shmem -llog" \
-        > "$D/configure.log" 2>&1 || { tail -20 "$D/configure.log"; fail "configure (log em $D/configure.log)"; }
+    local args=(--cross-prefix= --host-cc=clang --target-list=aarch64-softmmu --without-default-features
+        --disable-werror --disable-stack-protector --cc=clang --cxx=clang++ --enable-opengl --enable-virglrenderer
+        --enable-pixman --enable-vnc --enable-fdt=system --enable-coroutine-pool
+        "--extra-cflags=-idirafter $D/include"
+        "--extra-ldflags=-L$D/setjmp -l:libandroid-setjmp.a -landroid-shmem -llog")
+    # so recomeca do zero se a configuracao mudou; senao o ninja continua de onde parou
+    if [ "$(cat "$SRC/build/.fsos-args" 2>/dev/null)" != "${args[*]}" ] || [ ! -f "$SRC/build/build.ninja" ]; then
+        rm -rf "${SRC:?}/build"; mkdir -p "$SRC/build"
+        (cd "$SRC/build" && ../configure "${args[@]}") > "$D/configure.log" 2>&1 \
+            || { tail -20 "$D/configure.log"; fail "configure (log em $D/configure.log)"; }
+        printf '%s\n' "${args[*]}" > "$SRC/build/.fsos-args"
+    fi
+    cd "$SRC/build"
     grep -q '#define CONFIG_LINUX' config-host.h || fail "o configure nao reconheceu o sistema como Linux (log em $D/configure.log)"
     grep -q '#define CONFIG_GBM' config-host.h || fail "sem o gbm (arquivos de desenvolvimento do Mesa); mande a saida de: pkg list-all | grep -i -E 'mesa|gbm'"
     say "compilando com $JOBS tarefas"
