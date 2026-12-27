@@ -143,6 +143,11 @@ No celular (relato, 0137): `gltest` dentro do sistema com `virgl (Mali-G57 MC2)`
 em 15,0 ms, pixel certo (no QEMU do Termux, não no APK). Aqui: `make -C android test`; app compilado pelo `apk.sh`
 com `d8` de mentira. NOT RUN: empacotar o QEMU com GL, APK, VNC com `egl-headless`. Falta CROSS-REVIEW.
 
+### REV-019 — Tela preta com o QEMU com GL (patch 0139) · SELF-REVIEW · 27/12 · APROVADO COM PENDÊNCIAS
+No aparelho (relato, 0138): o sistema liga e compõe, e a tela do app fica preta. Causa `INFERRED`: textura e
+`glReadPixels` em BGRA no GL ES. Correção em `tools/qemu-gl.sh`; o `test` passa a conferir a imagem. Aqui: compila e,
+em GL ES do Mesa, a troca de cores dá o BGRA certo. NOT RUN: Mali, APK.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004

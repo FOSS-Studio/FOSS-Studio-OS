@@ -100,6 +100,67 @@ def add(f, decl):
     mark = '#include "qemu/osdep.h"\n'
     assert s.count(mark) == 1, f
     open(p, 'w').write(s.replace(mark, mark + '#ifdef __ANDROID__\n' + decl + '\n#endif\n'))
+# o GL ES nao le nem cria textura em BGRA como o GL de computador: o egl-headless mostrava tela preta
+def es(f, old, new):
+    p = sys.argv[1] + '/' + f
+    s = open(p).read()
+    if 'fsos_read_bgra' in new and new in s:
+        return
+    assert s.count(old) == 1, (f, old)
+    open(p, 'w').write(s.replace(old, new))
+h = sys.argv[1] + '/ui/egl-helpers.c'
+if 'fsos_read_bgra' not in open(h).read():
+    es('ui/egl-helpers.c', 'void egl_fb_read(DisplaySurface *dst, egl_fb *src)\n{',
+       '''/* glReadPixels em BGRA; no GL ES le RGBA e troca vermelho e azul. stride e linha em pixels. */
+static void fsos_read_bgra(int x, int y, int w, int h, int stride, uint8_t *to)
+{
+    static bool warned;
+    GLenum err;
+    int i, j;
+    bool es = !epoxy_is_desktop_gl();
+
+    while (glGetError() != GL_NO_ERROR) {
+    }
+    glPixelStorei(GL_PACK_ROW_LENGTH, stride);
+    glReadPixels(x, y, w, h, es ? GL_RGBA : GL_BGRA, GL_UNSIGNED_BYTE, to);
+    glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+    err = glGetError();
+    if (err != GL_NO_ERROR && !warned) {
+        warned = true;
+        error_report("egl: glReadPixels falhou (0x%x)", err);
+    }
+    for (j = 0; es && j < h; j++) {
+        uint32_t *px = (uint32_t *)(to + (size_t)j * stride * 4);
+        for (i = 0; i < w; i++) {
+            uint32_t v = px[i];
+            px[i] = (v & 0xff00ff00u) | ((v & 0xffu) << 16) | ((v >> 16) & 0xffu);
+        }
+    }
+}
+
+void egl_fb_read(DisplaySurface *dst, egl_fb *src)
+{''')
+    es('ui/egl-helpers.c', '''    glReadPixels(0, 0, surface_width(dst), surface_height(dst),
+                 GL_BGRA, GL_UNSIGNED_BYTE, surface_data(dst));''',
+       '''    fsos_read_bgra(0, 0, surface_width(dst), surface_height(dst), surface_stride(dst) / 4, surface_data(dst));''')
+    es('ui/egl-helpers.c', '''    glPixelStorei(GL_PACK_ROW_LENGTH, surface_stride(dst) / 4);
+    glReadPixels(x, y, w, h,
+                 GL_BGRA, GL_UNSIGNED_BYTE, surface_data(dst) + x * 4);
+    glPixelStorei(GL_PACK_ROW_LENGTH, 0);''',
+       '''    fsos_read_bgra(x, y, w, h, surface_stride(dst) / 4, surface_data(dst) + x * 4);''')
+    s = open(h).read()
+    i = s.index('void egl_fb_setup_new_tex(')
+    j = s.index('egl_fb_setup_for_tex(fb, width, height, texture, true);', i)
+    body = s[i:j]
+    k = body.index('    glTexImage2D(')
+    e = body.index(';\n', k) + 2
+    old = body[k:e]
+    body = body[:k] + '''    if (!epoxy_is_desktop_gl()) {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
+    } else {
+    ''' + old + '    }\n' + body[e:]
+    open(h, 'w').write(s[:i] + body + s[j:])
+
 add('crypto/random-platform.c', 'ssize_t getrandom(void *, size_t, unsigned int);')
 add('block/file-posix.c', 'ssize_t copy_file_range(int, off_t *, int, off_t *, size_t, unsigned int);')
 PY
@@ -153,7 +214,7 @@ run_test() {
     ln -sf /system/lib64/libGLESv2.so "$D/gl/libGLESv2.so"; ln -sf /system/lib64/libGLESv2.so "$D/gl/libGLESv2.so.2"
     say "ligando o sistema por 2 min (log em $D/test.log)"
     Q="$q" GLDIR="$D/gl" OSB_FILE="$osb" CACHE="$D/cache" TOOLS="$ROOT/tools" python3 - > "$D/test.log" 2>&1 <<'PY' || true
-import os, subprocess, sys
+import os, socket, subprocess, sys, time
 sys.path.insert(0, os.environ["TOOLS"])
 import osb
 folder, m = osb.unpack(os.environ["OSB_FILE"], os.environ["CACHE"])
@@ -163,12 +224,32 @@ c = [x.replace("virtio-gpu-pci", "virtio-gpu-gl-pci") for x in c]
 i = c.index("-append")
 c[i + 1] += " ignore_loglevel"
 c.remove("-nographic")
-c[1:1] = ["-display", "egl-headless,gl=es", "-serial", "stdio", "-monitor", "none"]
+mon = os.path.join(os.environ["CACHE"], "mon")
+shot = os.path.join(os.environ["CACHE"], "tela.ppm")
+for f in (mon, shot):
+    if os.path.exists(f):
+        os.remove(f)
+c[1:1] = ["-display", "egl-headless,gl=es", "-serial", "stdio", "-monitor", "unix:%s,server,nowait" % mon]
+
+def screen():
+    s = socket.socket(socket.AF_UNIX)
+    s.connect(mon)
+    time.sleep(1)
+    s.send(("screendump %s\n" % shot).encode())
+    time.sleep(5)
+    s.close()
+    data = open(shot, "rb").read().split(b"\n", 3)[3]
+    colors = len({data[i:i + 3] for i in range(0, len(data) - 2, 3 * 97)})
+    print("tela: %d cores diferentes (%s)" % (colors, "PRETA ou lisa" if colors < 3 else "tem imagem"), flush=True)
 env = dict(os.environ, LD_LIBRARY_PATH=os.environ["GLDIR"])
 p = subprocess.Popen(c, env=env, stdin=subprocess.PIPE)
 try:
-    print("rc=%d" % p.wait(timeout=60), flush=True)
+    print("rc=%d" % p.wait(timeout=45), flush=True)
 except subprocess.TimeoutExpired:
+    try:
+        screen()
+    except Exception as e:
+        print("tela: Error %s" % e, flush=True)
     # o terminal do sistema esta na serial: roda o teste de GL do sistema (ADR-0002, etapa 2), se existir
     p.stdin.write(b"\n/system/gl/run\n")
     p.stdin.flush()
@@ -178,7 +259,7 @@ except subprocess.TimeoutExpired:
         p.kill()
         print("encerrado pelo limite de 2 min", flush=True)
 PY
-    grep -a -i -E 'qemu-system|egl|virgl|features:|drm|gltest|system/gl|dds: (saida|tela|quadro|nao)|Traceback|Error|^rc=|encerrado' "$D/test.log" | head -40
+    grep -a -i -E 'qemu-system|egl|virgl|features:|drm|gltest|system/gl|dds: (saida|tela|quadro|nao)|Traceback|Error|^rc=|^tela: |encerrado' "$D/test.log" | head -40
 }
 
 case "${1:-}" in
