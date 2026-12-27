@@ -165,12 +165,20 @@ c[i + 1] += " ignore_loglevel"
 c.remove("-nographic")
 c[1:1] = ["-display", "egl-headless,gl=es", "-serial", "stdio", "-monitor", "none"]
 env = dict(os.environ, LD_LIBRARY_PATH=os.environ["GLDIR"])
+p = subprocess.Popen(c, env=env, stdin=subprocess.PIPE)
 try:
-    print("rc=%d" % subprocess.run(c, env=env, stdin=subprocess.DEVNULL, timeout=120).returncode, flush=True)
+    print("rc=%d" % p.wait(timeout=60), flush=True)
 except subprocess.TimeoutExpired:
-    print("encerrado pelo limite de 2 min", flush=True)
+    # o terminal do sistema esta na serial: roda o teste de GL do sistema (ADR-0002, etapa 2), se existir
+    p.stdin.write(b"\n/system/gl/run\n")
+    p.stdin.flush()
+    try:
+        print("rc=%d" % p.wait(timeout=60), flush=True)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        print("encerrado pelo limite de 2 min", flush=True)
 PY
-    grep -a -i -E 'qemu-system|egl|virgl|features:|drm|dds: (saida|tela|quadro|nao)|Traceback|Error|^rc=|encerrado' "$D/test.log" | head -40
+    grep -a -i -E 'qemu-system|egl|virgl|features:|drm|gltest|system/gl|dds: (saida|tela|quadro|nao)|Traceback|Error|^rc=|encerrado' "$D/test.log" | head -40
 }
 
 case "${1:-}" in

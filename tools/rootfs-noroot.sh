@@ -149,5 +149,11 @@ if [ -d $S/data ]; then
   done
 fi
 rm -f $OS/output/rootfs.img
+# Mesa + gltest (tools/gl-bundle.sh), se foram gerados: teste do GL do sistema (ADR-0002)
+if [ -d $OS/output/gl ]; then
+    mkdir -p $S/system/gl
+    cp -a $OS/output/gl/. $S/system/gl/
+fi
+
 mke2fs -t ext4 -q -d $S $OS/output/rootfs.img 512M
 rm -rf $S

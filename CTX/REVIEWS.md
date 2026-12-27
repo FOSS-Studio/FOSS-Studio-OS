@@ -128,6 +128,12 @@ x86_64 com `-D__ANDROID__`. NOT RUN: o script `build` completo, Termux.
 No Termux (relato), o 0134 parou em `gbm.h` ausente: `libgbm` vem do `mesa-zink`, sem o cabeçalho. Aqui: a
 extração testada com um `.deb` de mentira. NOT RUN: Termux; não verificado qual dos pacotes traz o arquivo.
 
+### REV-016 — Mesa e teste de GL no sistema, etapa 2 (patch 0136) · SELF-REVIEW · 27/12 · APROVADO COM PENDÊNCIAS
+Etapa 1 no celular (relato, 0135): QEMU compilado no Termux; kernel com `+virgl`; `dds` em DRM; o processo do QEMU
+carrega `libGLES_mali.so` e nenhum `swrast`. Aqui (x86_64, sem GPU): `tools/gl-bundle.sh` e o sistema inteiro no
+QEMU; `/system/gl/run` com `llvmpipe`, OpenGL ES 3.2, 462 ms por quadro, pixel certo. NOT RUN: `gl-bundle.sh` no
+Debian arm64 do proot, virgl com convidado, Mali.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004

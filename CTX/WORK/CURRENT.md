@@ -1,6 +1,6 @@
 # Trabalho atual
 
-Atualizado em 25/12, base `70d0a3824235ced8abdb88cc22f7588a2efbb1a4`. Último patch entregue: **0135** (o próximo é 0136). Em 25/12 o proprietário
+Atualizado em 25/12, base `70d0a3824235ced8abdb88cc22f7588a2efbb1a4`. Último patch entregue: **0136** (o próximo é 0137). Em 25/12 o proprietário
 pediu a passagem do trabalho.
 
 ## Onde parou
@@ -12,7 +12,7 @@ novo; **ainda não disse** se importou e quantos quadros deu.
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
-| Lentidão da tela (F-020, R-009), pedida pelo proprietário em 25/12 | em andamento | ADR-0002, etapa 1: rodar `tools/qemu-gl.sh build` e `test` no Termux e conferir `+virgl` no log. Pendente: acelerar a abertura de apps |
+| Lentidão da tela (F-020, R-009), pedida pelo proprietário em 25/12 | em andamento | ADR-0002, etapa 2: `tools/gl-bundle.sh`, `tools/dev.sh build`, `tools/qemu-gl.sh test` e conferir a linha `gltest: desenhando com: virgl`. Pendente: acelerar a abertura de apps |
 | FSOS-002 (app Android) | VALIDATION | o proprietário diz se a aparência das telas bate com o desenho |
 | FSOS-001 (CTX) | VALIDATION | o proprietário revisa e aprova o desenho |
 
