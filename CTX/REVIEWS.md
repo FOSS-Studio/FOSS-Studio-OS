@@ -108,6 +108,12 @@ Testes: `make -C system/dds test`; `make -C system/init test`; `dds` compilado p
 6.8, virtio-gpu, uid 1000: DRM com 0 falhas e cópia de 1 a 2 ms; fbdev com 488 falhas e 7 a 13 ms; imagem
 conferida na tela. NOT RUN: kernel 6.6.21 aarch64, imagem completa, aparelho. Falta CROSS-REVIEW.
 
+### REV-012 — QEMU com GL do Android, etapa 1 (patch 0132) · SELF-REVIEW · 26/12 · APROVADO COM PENDÊNCIAS
+No celular (relato): GL ES 3.2 na Mali-G57 sem root (programa de teste); o QEMU do Termux com GL desenha na CPU
+(`kms_swrast`). Aqui (x86_64): QEMU 11.1.4 com os patches compila e abre `egl-headless` sem `/dev/dri`, nos dois
+caminhos de EGL; etapa de patches do script executada sobre o código do git. `make -C system/dds test`.
+NOT RUN: compilação no Termux, virgl com convidado, Mali. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004
@@ -256,5 +262,7 @@ Tela lenta no emulador: cerca de 5 quadros/s parado e 12 em transição
 - 25/12, console do aparelho (relato, 0129, 480×1040): compor 25 a 31 ms; copiar ao fb 535 a 850 ms; 1º quadro
   1930 e 1940 ms. Entre `BACKGROUND` do launcher e `FOREGROUND` do app, 1,9 s; quadro do app 3,2 s depois do
   `BACKGROUND`. Causa da cópia lenta `INFERRED` (falhas de página do fbdev); o 0130 conta as falhas.
+- 26/12, 0131 no aparelho (relato): 0 falhas de página; abrir app 1,7 a 2,9 s em 480×800. No sistema inteiro
+  em QEMU x86_64, do pedido do appsd ao quadro: 89 ms (não comparável direto).
 - 25/12, 0130 no aparelho (relato): 494 a 513 falhas de página por quadro cheio; copiar 291 a 1194 ms. O 0131
   troca a saída para DRM (ADR-0001); ganho no aparelho não medido.

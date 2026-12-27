@@ -1,6 +1,6 @@
 # Trabalho atual
 
-Atualizado em 25/12, base `70d0a3824235ced8abdb88cc22f7588a2efbb1a4`. Último patch entregue: **0131** (o próximo é 0132). Em 25/12 o proprietário
+Atualizado em 25/12, base `70d0a3824235ced8abdb88cc22f7588a2efbb1a4`. Último patch entregue: **0132** (o próximo é 0133). Em 25/12 o proprietário
 pediu a passagem do trabalho.
 
 ## Onde parou
@@ -12,7 +12,7 @@ novo; **ainda não disse** se importou e quantos quadros deu.
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
-| Lentidão da tela (F-020, R-009), pedida pelo proprietário em 25/12 | em andamento | com o 0131 (`foss.osb` novo, aparelho novo): confirmar `dds: saida DRM`, abrir e fechar o app e comparar os tempos. Depois: cortar quadros repetidos e medir a demora do `appsd` |
+| Lentidão da tela (F-020, R-009), pedida pelo proprietário em 25/12 | em andamento | ADR-0002, etapa 1: rodar `tools/qemu-gl.sh build` e `test` no Termux e conferir `+virgl` no log. Pendente: acelerar a abertura de apps |
 | FSOS-002 (app Android) | VALIDATION | o proprietário diz se a aparência das telas bate com o desenho |
 | FSOS-001 (CTX) | VALIDATION | o proprietário revisa e aprova o desenho |
 

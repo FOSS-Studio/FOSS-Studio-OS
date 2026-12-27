@@ -7,6 +7,7 @@ Este índice lista ADRs formalmente aceitos. A existência de um arquivo em `PRO
 | ID | Título | Estado | Data | Substitui | Caminhos afetados |
 |---|---|---|---|---|---|
 | ADR-0001 | Saída de tela do DDS pelo DRM/KMS, fbdev de reserva | ACCEPTED | 25/12 | — | `system/dds`, `etc/services` |
+| ADR-0002 | Desenho por GL com um SO só; ajustes apenas no emulador | ACCEPTED | 26/12 | — | `tools/qemu-gl.sh`, futuro `system/dds` |
 
 ## Decisões registradas fora da CTX
 

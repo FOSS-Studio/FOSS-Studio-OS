@@ -118,7 +118,9 @@ bool Drmdev::setup() {
         info_.h = d.height;
         info_.stride = d.pitch;
         info_.fmt = FbFormat{32, 16, 8, 8, 8, 0, 8};
-        info_.refresh_mhz = 60000;  // [P] o mesmo ritmo do fbdev: o modo do virtio-gpu diz 75 Hz, mais trabalho sem KVM
+        const uint64_t total = uint64_t(m->htotal) * m->vtotal;
+        const uint64_t mhz = total ? uint64_t(m->clock) * 1000000 / total : 0;  // clock em kHz
+        info_.refresh_mhz = (mhz < 20000 || mhz > 240000) ? 60000 : uint32_t(mhz);
         memset(info_.mem, 0, info_.size);
 
         drm_mode_crtc set;

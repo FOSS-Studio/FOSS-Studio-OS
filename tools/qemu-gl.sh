@@ -1,0 +1,126 @@
+#!/bin/bash
+# QEMU com GL do Android (ADR-0002, etapa 1). Roda no Termux. Nao mexe no QEMU instalado: tudo fica em ~/qemu-gl.
+#
+#   tools/qemu-gl.sh build   baixa o QEMU, aplica os patches, compila (demora; deixe na tomada)
+#   tools/qemu-gl.sh test    liga o ~/foss.osb por 2 min com virtio-gpu-gl e mostra o que importa
+#
+# Patches usados (fixados por commit, baixados na hora): os do termux-packages para o QEMU compilar no
+# Android, e os de github.com/oumeng086-prog/omom-qemu-android-virgl (GPL-2.0), com dois ajustes feitos aqui.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+D=${QEMU_GL_DIR:-$HOME/qemu-gl}
+VER=11.1.4
+SHA=2ec793f6eb71425797906837e05f7539df2ba580810d5bcfcbb06f2dc9b07458
+TP_REV=6f33d420d7071d3ae03abe24ceaba20b5535b69d
+OMOM_REV=37ff1e3
+SRC=$D/qemu-$VER
+TP=$D/termux-packages/packages/qemu-system-x86-64-headless
+JOBS=${JOBS:-4}
+
+say()  { printf '== %s\n' "$*"; }
+fail() { printf 'FALHOU: %s\n' "$*" >&2; exit 1; }
+
+fetch() {
+    mkdir -p "$D"; cd "$D"
+    if [ ! -d termux-packages ]; then
+        git clone -q --filter=blob:none --sparse https://github.com/termux/termux-packages.git
+        git -C termux-packages sparse-checkout set packages/qemu-system-x86-64-headless
+    fi
+    git -C termux-packages checkout -q "$TP_REV"
+    [ -d omom ] || git clone -q https://github.com/oumeng086-prog/omom-qemu-android-virgl.git omom
+    git -C omom checkout -q "$OMOM_REV"
+    if [ ! -d "$SRC" ]; then
+        [ -f "qemu-$VER.tar.xz" ] || curl -fL -o "qemu-$VER.tar.xz" "https://download.qemu.org/qemu-$VER.tar.xz"
+        echo "$SHA  qemu-$VER.tar.xz" | sha256sum -c - >/dev/null || fail "o arquivo do QEMU nao confere; apague $D/qemu-$VER.tar.xz"
+        tar xf "qemu-$VER.tar.xz"
+    fi
+}
+
+patch_src() {
+    [ -f "$SRC/.fsos-patched" ] && return 0
+    cd "$SRC"
+    local p
+    for p in "$TP"/*.patch; do
+        sed "s#@TERMUX_PREFIX@#$PREFIX#g" "$p" | patch -p1 -s || fail "patch do Termux nao aplicou: ${p##*/}"
+    done
+    for p in "$D"/omom/patches/upstream/*.patch; do
+        patch -p1 -s < "$p" || fail "patch de GL nao aplicou: ${p##*/}"
+    done
+    python3 - <<'PY'
+def sub(f, old, new):
+    s = open(f).read()
+    assert s.count(old) == 1, (f, old)
+    open(f, 'w').write(s.replace(old, new))
+f = 'ui/egl-helpers.c'
+# 1) o Android nao tem a plataforma "surfaceless" do Mesa: usa eglGetDisplay
+sub(f, "    return qemu_egl_init_dpy(EGL_DEFAULT_DISPLAY,\n                             EGL_PLATFORM_SURFACELESS_MESA,\n",
+       "    return qemu_egl_init_dpy(EGL_DEFAULT_DISPLAY,\n#ifdef __ANDROID__\n                             0,\n#else\n                             EGL_PLATFORM_SURFACELESS_MESA,\n#endif\n")
+# 2) o patch voltava antes de marcar display_opengl, e o QEMU dizia que nao havia OpenGL
+sub(f, "            return false;\n        }\n        return true;\n    }\n#endif\n",
+       "            return false;\n        }\n    }\n#endif\n")
+PY
+    sed -i '/^static void virtio_gpu_gl_reset(VirtIODevice \*vdev)$/,/^}$/{/^    VirtIOGPU \*g = VIRTIO_GPU(vdev);$/d}' hw/display/virtio-gpu-gl.c
+    touch .fsos-patched
+}
+
+build() {
+    say "pacotes"
+    pkg install -y x11-repo
+    pkg install -y build-essential git curl xz-utils patch python ninja pkg-config glib libpixman libepoxy virglrenderer dtc libandroid-shmem
+    say "fontes e patches"
+    fetch
+    patch_src
+    say "setjmp do Termux (termux-packages#12261)"
+    mkdir -p "$D/setjmp/private"; cd "$D/setjmp"
+    local s f
+    for s in "$TP"/setjmp-aarch64/{setjmp.S,private-*.h}; do f=${s##*/}; cp "$s" "./${f/-//}"; done
+    clang -I. -c setjmp.S -o setjmp.o
+    ar crs libandroid-setjmp.a setjmp.o
+    say "configurando"
+    mkdir -p "$SRC/build"; cd "$SRC/build"
+    ../configure --target-list=aarch64-softmmu --without-default-features --disable-werror --disable-stack-protector \
+        --cc=clang --cxx=clang++ --enable-opengl --enable-virglrenderer --enable-pixman --enable-vnc --enable-fdt=system \
+        --enable-coroutine-pool --extra-ldflags="-L$D/setjmp -l:libandroid-setjmp.a -landroid-shmem -llog" \
+        > "$D/configure.log" 2>&1 || { tail -20 "$D/configure.log"; fail "configure (log em $D/configure.log)"; }
+    grep -q '#define CONFIG_GBM' config-host.h || fail "sem o gbm (arquivos de desenvolvimento do Mesa); mande a saida de: pkg list-all | grep -i -E 'mesa|gbm'"
+    say "compilando com $JOBS tarefas"
+    ninja -j "$JOBS" qemu-system-aarch64 > "$D/build.log" 2>&1 || { grep -m5 -B3 'error' "$D/build.log"; fail "compilacao (log em $D/build.log)"; }
+    say "pronto: $SRC/build/qemu-system-aarch64"
+}
+
+run_test() {
+    local q=$SRC/build/qemu-system-aarch64 osb=${OSB:-$HOME/foss.osb}
+    [ -x "$q" ] || fail "rode primeiro: tools/qemu-gl.sh build"
+    [ -f "$osb" ] || fail "nao achei $osb (rode tools/dev.sh build)"
+    mkdir -p "$D/gl" "$D/cache"
+    ln -sf /system/lib64/libEGL.so "$D/gl/libEGL.so"; ln -sf /system/lib64/libEGL.so "$D/gl/libEGL.so.1"
+    ln -sf /system/lib64/libGLESv2.so "$D/gl/libGLESv2.so"; ln -sf /system/lib64/libGLESv2.so "$D/gl/libGLESv2.so.2"
+    say "ligando o sistema por 2 min (log em $D/test.log)"
+    Q="$q" GLDIR="$D/gl" OSB_FILE="$osb" CACHE="$D/cache" TOOLS="$ROOT/tools" python3 - > "$D/test.log" 2>&1 <<'PY' || true
+import os, subprocess, sys
+sys.path.insert(0, os.environ["TOOLS"])
+import osb
+folder, m = osb.unpack(os.environ["OSB_FILE"], os.environ["CACHE"])
+_, c = osb.qemu_cmd(m, folder, None, 1, True, None, None)
+c = [os.environ["Q"]] + c[1:]
+c = [x.replace("virtio-gpu-pci", "virtio-gpu-gl-pci") for x in c]
+i = c.index("-append")
+c[i + 1] += " ignore_loglevel"
+c.remove("-nographic")
+c[1:1] = ["-display", "egl-headless,gl=es", "-serial", "stdio", "-monitor", "none"]
+env = dict(os.environ, LD_LIBRARY_PATH=os.environ["GLDIR"])
+try:
+    print("rc=%d" % subprocess.run(c, env=env, stdin=subprocess.DEVNULL, timeout=120).returncode, flush=True)
+except subprocess.TimeoutExpired:
+    print("encerrado pelo limite de 2 min", flush=True)
+PY
+    grep -a -i -E 'qemu-system|egl|virgl|features:|drm|dds: (saida|tela|quadro|nao)|Traceback|Error|^rc=|encerrado' "$D/test.log" | head -40
+}
+
+case "${1:-}" in
+    build) build ;;
+    test) run_test ;;
+    patch) fetch; patch_src ;;  # so baixa e aplica os patches
+    *) sed -n 2,9p "${BASH_SOURCE[0]}"; exit 1 ;;
+esac
