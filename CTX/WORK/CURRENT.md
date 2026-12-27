@@ -1,6 +1,6 @@
 # Trabalho atual
 
-Atualizado em 25/12, base `70d0a3824235ced8abdb88cc22f7588a2efbb1a4`. Último patch entregue: **0141** (o próximo é 0142). Em 25/12 o proprietário
+Atualizado em 25/12, base `70d0a3824235ced8abdb88cc22f7588a2efbb1a4`. Último patch entregue: **0142** (o próximo é 0143). Em 25/12 o proprietário
 pediu a passagem do trabalho.
 
 ## Onde parou

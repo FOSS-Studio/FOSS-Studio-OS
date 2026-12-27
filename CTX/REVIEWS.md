@@ -159,6 +159,10 @@ Aqui: `make -C system/dds test`; sistema inteiro em x86_64 com `virtio-gpu-gl`: 
 (Mesa em software) iguais pixel a pixel aos da CPU. NOT RUN: Mali, animação, transparência entre janelas, app com
 escala, falha do GL no meio. Falta CROSS-REVIEW.
 
+### REV-022 — Imagem cheia com o Mesa (patch 0142) · SELF-REVIEW · 27/12 · APROVADO COM PENDÊNCIAS
+No Termux (relato, 0141): `mke2fs` sem espaço para `libLLVM` nos 512 MB fixos. Aqui: imagem gerada com `output/gl`
+e tamanho calculado. NOT RUN: no aparelho.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004

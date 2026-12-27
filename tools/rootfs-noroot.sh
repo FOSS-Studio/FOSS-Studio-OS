@@ -155,5 +155,8 @@ if [ -d $OS/output/gl ]; then
     cp -a $OS/output/gl/. $S/system/gl/
 fi
 
-mke2fs -t ext4 -q -d $S $OS/output/rootfs.img 512M
+# tamanho pelo conteudo, com folga para os dados; no minimo 512 MB (com o Mesa em /system/gl passa disso)
+SIZE=$(($(du -sm $S | cut -f1) * 5 / 4 + 256))
+[ $SIZE -ge 512 ] || SIZE=512
+mke2fs -t ext4 -q -d $S $OS/output/rootfs.img ${SIZE}M
 rm -rf $S
