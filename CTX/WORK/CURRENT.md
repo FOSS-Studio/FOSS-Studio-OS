@@ -1,6 +1,6 @@
 # Trabalho atual
 
-Atualizado em 27/12, base `2468012`. Último patch entregue: **0144** (o próximo é 0145).
+Atualizado em 27/12, base `2468012`. Último patch entregue: **0145** (o próximo é 0146).
 
 ## Onde parou
 
@@ -14,6 +14,9 @@ Publicado até a base (0127 a 0143), conferido no aparelho por relato: saída DR
 
 FSOS-001 e FSOS-002 foram aprovadas em 27/12. Nenhum outro trabalho novo está aprovado. Um "continue" sem outra
 instrução não autoriza começar uma recomendação: pergunte.
+
+**Em discussão (27/12):** ferramenta para criar apps, `PROPOSALS/P-001-ferramenta-de-apps.md`. Registrar lá o que for
+falado; nada aprovado para implementar.
 
 **Próxima recomendação do projeto:** R-008 (início e voltar): falta o proprietário escolher barra ou gestos. Depois,
 processo de app pronto antes do toque e ignorar toques enquanto um app abre (sugeridos, não aprovados). A licença
