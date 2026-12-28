@@ -1,6 +1,6 @@
 # FSOS-001 — Continuidade estratégica na CTX
 
-- **Status:** VALIDATION
+- **Status:** DONE
 - **Created:** 2026-12-24
 - **Requested by:** proprietário
 - **Branch:** main
@@ -18,7 +18,7 @@ ADDED: `SESSION.md`, `STATE.md`, `RECOMMENDATIONS.md`, `REVIEWS.md`, regras 10 e
 ## Aprovações
 
 - **Specification approved:** o pedido abaixo
-- **Design approved:** PENDING
+- **Design approved:** aprovado pelo proprietário em 27/12 ("tá ok")
 
 ## Pedido original
 

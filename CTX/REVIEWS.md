@@ -168,6 +168,10 @@ Aprovado pelo proprietário em 27/12. A janela que vai para o fundo segue desenh
 mostrar um quadro ou por 5 s; só quando não há outra por baixo; janela segura some na hora. Não encurta a abertura.
 `make -C system/dds test`. NOT RUN: QEMU, aparelho. Falta CROSS-REVIEW.
 
+### REV-024 — Validação do proprietário (patch 0144) · HUMAN-REVIEW · 27/12 · APROVADO
+0143 no aparelho: sem tela preta, inclusive com dez apps abertos de uma vez (relato e console). FSOS-001 (desenho da
+CTX) e FSOS-002 (aparência do app e diferenças do desenho) aprovados. Não cobre revisão de código.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004

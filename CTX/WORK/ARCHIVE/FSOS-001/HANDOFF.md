@@ -1,6 +1,6 @@
 # HANDOFF — FSOS-001
 
-- **Status:** READY_FOR_VALIDATION
+- **Status:** DONE, aprovado pelo proprietário em 27/12 ("tá ok"). O texto abaixo é o histórico
 - **Last applied commit:** 7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b (checkpoint 1 publicado; este é o 2)
 - **Updated:** 2026-12-24
 

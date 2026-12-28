@@ -42,6 +42,9 @@ Título 28 sp; seção 17; linha 15 com subtítulo 13. Botão principal 52 dp, r
 
 ## Diferenças da implementação
 
-As funções que faltam estão em `docs/apk.md`. Também diferem, sem aprovação específica: a tela 3 só importa
-arquivo; a tela 5 tem 3 etapas; a tela 6 não mostra miniatura nem versão; o desempenho mostra só quadros por
-segundo e tempo. Aparência ainda não conferida em aparelho.
+As funções que faltam estão em `docs/apk.md`. Também diferem: a tela 3 só importa
+arquivo; a tela 5 tem 3 etapas; tocar no contador de quadros abre o console (0129); a tela 6 não mostra miniatura nem versão; o desempenho mostra só quadros por
+segundo e tempo.
+
+Aparência e as diferenças acima: aprovado pelo proprietário em 27/12 ("tá ok"), depois de usar o app no aparelho. As funções que faltam continuam
+faltando.

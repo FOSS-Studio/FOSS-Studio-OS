@@ -1,6 +1,6 @@
 # FSOS-002 — App Android do emulador
 
-- **Status:** VALIDATION
+- **Status:** DONE
 - **Created:** 2026-12-24
 - **Requested by:** proprietário ("ótimo, pode fazer o app android"), depois de aprovar o desenho das telas
 - **Base commit:** `e8588b3` (antes da CTX)

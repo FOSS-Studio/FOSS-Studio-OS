@@ -1,6 +1,6 @@
 # HANDOFF — FSOS-002
 
-- **Status:** READY_FOR_VALIDATION
+- **Status:** DONE, aprovado pelo proprietário em 27/12 ("tá ok"). O texto abaixo é o histórico
 - **Updated:** 2026-12-24
 
 ## Estado confirmado
