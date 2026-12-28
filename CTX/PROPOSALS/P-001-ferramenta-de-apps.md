@@ -22,10 +22,10 @@ não rodam nele. Não há um kit de interface pronto para quem for criar um app.
 ## A decidir (proprietário)
 
 1. ~~Onde a ferramenta roda~~: **dentro do próprio OS** (proprietário, 27/12).
-2. Linguagem dos apps.
+2. ~~Linguagem dos apps~~: **C/C++** (proprietário, 27/12).
 3. O que fazer com o Root-IDE: aproveitar, ou começar de novo.
 4. Primeiro resultado que conta como pronto.
-5. Tem editor visual de telas?
+5. ~~Tem editor visual de telas?~~ Sim: a programação é visual (ver "Visão do proprietário").
 
 ## Como continuar
 
@@ -45,3 +45,21 @@ propor uma solução, ler `sdk/Root-IDE/src/RootIDE.py` por inteiro (só foi lid
 - Para gerar o app no aparelho: um compilador ou interpretador na imagem, conforme a linguagem (item 2); empacotar,
   assinar e instalar já têm código em `sdk/app`.
 - Dados que sobrevivam ao desligar (hoje não há partição de dados nem desligamento tratado).
+- 27/12 — a IA listou linguagens (Lua, Luau, JavaScript, MicroPython, Wren, Squirrel, RootC) e recomendou Luau.
+  RootC fica de fora por agora: compilador fora do repositório e congelado. O proprietário escolheu C/C++.
+
+## Visão do proprietário (27/12)
+
+- A IDE é simples: até um leigo consegue fazer apps.
+- Programa-se visualmente, **sem limitar**: deve dar para criar qualquer coisa visualmente, inclusive banco de dados.
+- Os apps são em C/C++.
+
+## Forma inicial (proposta da IA, não aprovada)
+
+- Três editores visuais: **Telas** (arrastar componentes), **Lógica** (ligar ações a eventos) e **Dados** (tabelas e
+  campos).
+- O projeto visual é a fonte; a IDE gera o código a partir dele. Um bloco de código permite escrever o que o visual
+  não cobrir.
+- `A CONFIRMAR`: gerar C (não C++) sobre uma interface C do kit, compilando no aparelho com o TCC, que é pequeno.
+  C++ escrito à mão exigiria um compilador grande (Clang). TCC com o nosso sistema em ARM64 não foi testado.
+- Banco de dados: SQLite (não está na imagem).
