@@ -27,6 +27,12 @@ não rodam nele. Não há um kit de interface pronto para quem for criar um app.
 4. Primeiro resultado que conta como pronto.
 5. Tem editor visual de telas?
 
+## Como continuar
+
+Perguntar ao proprietário um item de "A decidir" por vez, começando pelo 1, e anotar a resposta abaixo. Antes de
+propor uma solução, ler `sdk/Root-IDE/src/RootIDE.py` por inteiro (só foi lido em parte), `system/dds/client.h`,
+`system/launcher/` e `docs/formato-app.md`. Só vira tarefa quando o proprietário aprovar.
+
 ## Registro da discussão
 
-- 27/12 — proposta aberta. Nada decidido.
+- 27/12 — proposta aberta. Perguntado: onde a ferramenta roda (computador, celular ou dentro do OS). Sem resposta.

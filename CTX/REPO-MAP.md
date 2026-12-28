@@ -13,7 +13,7 @@
 | `bin/, lib/, lib64/` | binários prontos que vão para a imagem (R-010) |
 | `ramdisk/` | conteúdo do ramdisk |
 | `dt/` | `UNKNOWN` |
-| `sdk/tools/, sdk/Root-IDE` | `UNKNOWN` |
+| `sdk/tools/, sdk/Root-IDE` | criação de apps em Java, anterior ao sistema atual (`PROPOSALS/P-001-ferramenta-de-apps.md`) |
 | `system/framework/, rootc/` | código anterior; uso atual `UNKNOWN` (H-003) |
 
 O estado de cada componente está em `STATE.md`.

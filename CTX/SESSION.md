@@ -1,6 +1,6 @@
 # Sessão de uma IA: entrada e saída
 
-**Status:** DRAFT — aguardando aprovação do proprietário (FSOS-001)
+**Status:** aprovado pelo proprietário em 27/12 (FSOS-001)
 
 Este é o único procedimento de entrada e saída. As obrigações estão em `RULES.md`; aqui está a ordem.
 

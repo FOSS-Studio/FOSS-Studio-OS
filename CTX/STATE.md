@@ -1,6 +1,6 @@
 # Estado atual (AS-IS)
 
-O que existe de fato. Conferido em `7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b` (24/12). Detalhes de cada componente estão no documento citado; aqui
+O que existe de fato. Tabela conferida em `7f0523e` (24/12); a seção "Desde 24/12" vale até o patch 0146 (27/12) e não refez a tabela. Detalhes de cada componente estão no documento citado; aqui
 não se repete. "Testado aqui" = suíte no computador (REV-001). "No QEMU" = relato do proprietário.
 
 | Componente | O que faz | Testado aqui | No QEMU | Falta / não provado | Documento |
@@ -20,3 +20,19 @@ não se repete. "Testado aqui" = suíte no computador (REV-001). "No QEMU" = rel
 
 **Não existe no código:** `systemui`, `notifd`, `othinstalld`, `configuracoes`, teclado na tela, rede, áudio,
 `userdata.img`, verificador de PIN, licença.
+
+## Desde 24/12 (vale sobre a tabela)
+
+"Aparelho" = relato do proprietário no celular (Helio G99, Mali-G57, sem root).
+
+| O quê | Estado | Onde |
+|---|---|---|
+| APK com QEMU | liga o sistema, abre e fecha apps (aparelho) | `docs/apk.md` |
+| Tela pelo DRM/KMS | 0 falhas de página (aparelho) | ADR-0001, `docs/compositor.md` |
+| Troca de app sem tela preta | confirmada (aparelho, 0143) | `docs/compositor.md`, `system/dds/compositor.h` |
+| QEMU com GL, compilado no Termux | guest vê `virgl` na Mali; APK mostra a tela (aparelho) | `tools/qemu-gl.sh`, ADR-0002 |
+| Mesa no sistema (`/system/gl`) | OpenGL ES 3.1 na Mali (aparelho). Só entra se `tools/gl-bundle.sh` rodar antes do build | `docs/gl.md` |
+| DDS compondo na GPU | funciona, sem ganho claro: desligado (`fsos.gl=1` liga) | `docs/gl.md`, `REVIEWS.md` F-020 |
+| Abrir app | de cerca de 1 s a poucos segundos; dez de uma vez, cerca de 11 s (aparelho) | `REVIEWS.md` |
+
+Todo o código dos patches 0129 a 0143 tem só SELF-REVIEW.

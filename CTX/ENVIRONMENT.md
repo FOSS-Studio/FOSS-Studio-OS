@@ -36,6 +36,18 @@ O `android-34.jar` é o do repositório `Sable/android-platforms`, commit `1e98d
 
 `tools/dev.sh build` gera `~/foss.osb`. O app só enxerga depois de `cp ~/foss.osb ~/storage/downloads/`.
 
+## GPU no emulador (ADR-0002)
+
+| Para | Comando no Termux (na raiz) |
+|---|---|
+| Compilar o QEMU com GL em `~/qemu-gl` | `tools/qemu-gl.sh build` |
+| Testar (liga o `~/foss.osb` 2 min; `GL=0` compara com a CPU) | `tools/qemu-gl.sh test` |
+| APK com GPU | `QEMU_GL=1 bash tools/qemu-libs.sh` e o `apk.sh` abaixo, com `QEMU_DIR=android/build/qemu` |
+| Mesa dentro da imagem | `tools/gl-bundle.sh`, depois `tools/dev.sh build`; `rm -rf output/gl` tira |
+
+O `qemu-system-aarch64` com tela do Termux (usado para o GL) substitui o `-headless`. Antes de um APK sem GPU:
+`apt install -y qemu-system-aarch64-headless`.
+
 ## Entrega de um patch
 
 1. Gerar com `git format-patch`, autor `Root <sem@email>`, numerado em sequência (`0119-...patch`, depois `0120`).

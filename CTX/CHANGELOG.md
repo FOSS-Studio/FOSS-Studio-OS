@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.3 — Atualização após os patches 0127 a 0145
+
+- `STATE.md` ganha "Desde 24/12"; `ENVIRONMENT.md` ganha a GPU; aprovações de 27/12 refletidas; proposta P-001.
+
 ## 1.2 — Correções depois da leitura a frio (FSOS-001, rascunho)
 
 - Novo `ENVIRONMENT.md` (testes e entrega) e `SPECS/app-emulador-telas.md` (desenho aprovado).

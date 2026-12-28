@@ -1,6 +1,6 @@
 # CTX — FOSS-Studio OS
 
-**Status:** DRAFT; auditoria inicial parcial (ver `REVIEWS.md`)
+**Status:** desenho aprovado em 27/12; auditoria do código parcial (ver `REVIEWS.md`)
 **Versão do protocolo:** 1.1
 **Escopo:** contexto compartilhado, especificações, decisões e continuidade de trabalho entre IAs conversacionais.
 
