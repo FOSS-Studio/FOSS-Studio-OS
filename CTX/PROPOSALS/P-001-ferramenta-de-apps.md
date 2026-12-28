@@ -21,7 +21,7 @@ não rodam nele. Não há um kit de interface pronto para quem for criar um app.
 
 ## A decidir (proprietário)
 
-1. Onde a ferramenta roda: computador, celular (Termux) ou dentro do próprio OS.
+1. ~~Onde a ferramenta roda~~: **dentro do próprio OS** (proprietário, 27/12).
 2. Linguagem dos apps.
 3. O que fazer com o Root-IDE: aproveitar, ou começar de novo.
 4. Primeiro resultado que conta como pronto.
@@ -36,3 +36,12 @@ propor uma solução, ler `sdk/Root-IDE/src/RootIDE.py` por inteiro (só foi lid
 ## Registro da discussão
 
 - 27/12 — proposta aberta. Perguntado: onde a ferramenta roda (computador, celular ou dentro do OS). Sem resposta.
+- 27/12 — proprietário: "o xcode roda no OS".
+
+## O que isso exige (análise da IA, a confirmar; nada disto existe hoje)
+
+- No sistema: teclado na tela, navegação (R-008), campo e editor de texto, lista e escolha de arquivos.
+- Para os apps: um kit de interface, usado pela própria ferramenta.
+- Para gerar o app no aparelho: um compilador ou interpretador na imagem, conforme a linguagem (item 2); empacotar,
+  assinar e instalar já têm código em `sdk/app`.
+- Dados que sobrevivam ao desligar (hoje não há partição de dados nem desligamento tratado).

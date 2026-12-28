@@ -1,6 +1,6 @@
 # Trabalho atual
 
-Atualizado em 27/12, base `10260a8`. Último patch entregue: **0146** (o próximo é 0147).
+Atualizado em 27/12, base `10260a8`. Último patch entregue: **0147** (o próximo é 0148).
 
 ## Onde parou
 
