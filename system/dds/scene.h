@@ -98,6 +98,8 @@ public:
     bool damage_layer(uint32_t id, int32_t x, int32_t y, uint32_t w, uint32_t h);
 
     bool set_visible(uint32_t id, bool v);
+    bool alone(uint32_t id) const;  // nenhuma outra camada visivel na faixa dela ou abaixo
+    bool secure(uint32_t id) const { const int i = find(id); return i >= 0 && layers_[i].secure; }
     bool set_band(uint32_t id, uint32_t band);
     bool raise(uint32_t id);  // vai para a frente da sua faixa
     bool move(uint32_t id, int32_t x, int32_t y);

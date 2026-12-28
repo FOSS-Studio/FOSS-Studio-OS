@@ -33,7 +33,6 @@ void Compositor::drop_info(uint32_t win) {
 void Compositor::sync(uint32_t win) {
     const int st = core_.wstate_of(win);
     if (st < 0 || !scene_.exists(win)) return;
-    scene_.set_visible(win, st == kWinLive);
     // O nucleo solta buffers por conta propria (RESIZE seguido de outro RESIZE, janela recolhida
     // sem snapshot): se o que a camada mostra nao e mais nenhum dos buffers vivos da janela, ela
     // fica sem buffer em vez de apontar para memoria que ja foi devolvida.
@@ -43,6 +42,25 @@ void Compositor::sync(uint32_t win) {
         i->cur = 0;
         i->full_next = false;
     }
+    if (st == kWinLive) {
+        if (linger_ == win) linger_ = 0;
+        if (i) i->lingered = false;
+        scene_.set_visible(win, true);
+    } else if (i && i->cur != 0 && !scene_.secure(win) && !i->lingered && scene_.alone(win)) {  // senao nao ha tela preta
+        end_linger();  // so uma por vez
+        i->lingered = true;
+        linger_ = win;
+        linger_until_ = clock_() + kLingerNs;
+    } else if (linger_ != win || !i || i->cur == 0) {
+        if (linger_ == win) linger_ = 0;
+        scene_.set_visible(win, false);
+    }
+}
+
+void Compositor::end_linger() {
+    if (!linger_) return;
+    scene_.set_visible(linger_, false);
+    linger_ = 0;
 }
 
 // Copia o buffer exibido para o snapshot e passa a camada a mostrar a copia; so entao o nucleo
@@ -77,6 +95,7 @@ void Compositor::on_action(const Action& a) {
         }
         break;
     case ActionKind::WindowDestroyed:
+        if (linger_ == a.win) linger_ = 0;
         scene_.destroy(a.win);
         drop_info(a.win);
         break;
@@ -112,7 +131,7 @@ void Compositor::on_action(const Action& a) {
 }
 
 int Compositor::wait_ms(uint64_t now_ns) const {
-    if (!pending()) return -1;
+    if (!pending()) return linger_ ? int((linger_until_ - clock_() + 999999) / 1000000) : -1;
     const uint64_t mhz = core_.refresh_mhz() ? core_.refresh_mhz() : 60000;
     const uint64_t period = 1000000000000ull / mhz;
     if (!ever_ || now_ns >= last_frame_ns_ + period) return 0;
@@ -136,8 +155,10 @@ uint32_t Compositor::frame(uint64_t now_ns, uint8_t* back, uint32_t stride, Rect
             scene_.swap_buffer(i.id, p, st, w, hh, i.dmg, i.full_next);
             i.full_next = false;
             i.cur = h;
+            if (linger_ && i.id != linger_) end_linger();  // a nova apareceu: a anterior sai no mesmo quadro
         }
     }
+    if (linger_ && clock_() >= linger_until_) end_linger();
     scene_.advance(now_ns);
     if (gpu_) {
         const uint32_t n = gpu_->render(scene_, out);

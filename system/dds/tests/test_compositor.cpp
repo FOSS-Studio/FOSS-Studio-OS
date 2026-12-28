@@ -281,7 +281,12 @@ int main() {
         check("vai-para-o-fundo", r.core.on_background(r.win));
         r.pump();
         r.frame();
-        check("janela-no-fundo-some", r.at(0, 0) == kBlack && r.core.wstate_of(r.win) == kWinReclaimed);
+        check("janela-no-fundo-segue-desenhada", r.at(0, 0) == mk(10, 20, 30, 255) && r.core.wstate_of(r.win) == kWinReclaimed);
+        check("esperando-nao-ha-quadro", !r.comp.pending() && r.comp.wait_ms(g_now) > 0);
+        g_now += Compositor::kLingerNs;
+        check("prazo-vencido-pede-quadro", r.comp.pending());
+        r.frame();
+        check("janela-no-fundo-some-depois-do-prazo", r.at(0, 0) == kBlack);
         check("snapshot-ficou-so-ele-vivo", r.core.snapshot_handle(r.win) != 0 && r.mem.live() < before);
         const uint8_t* snap = r.mem.ptr_of(r.core.snapshot_handle(r.win));
         check("snapshot-tem-os-pixels", snap && reinterpret_cast<const uint32_t*>(snap)[0] == mk(10, 20, 30, 255));
@@ -319,6 +324,28 @@ int main() {
         r.commit(c, 1, 0, 0, 0, 8, 6);
         r.frame();
         check("e-aparece-no-primeiro-commit", r.at(0, 0) == mk(7, 7, 7, 255));
+    }
+    // troca de app: a anterior fica ate a nova mostrar o primeiro quadro
+    {
+        Rig r;
+        const int c = r.connect(10000);
+        r.create(c, 8, 6, 1);
+        const uint32_t old = r.win;
+        r.paint(0, 8, 6, mk(10, 20, 30, 255));
+        r.commit(c, 0, 0, 0, 0, 8, 6);
+        r.frame();
+        r.core.on_background(old);
+        r.pump();
+        r.frame();
+        const int c2 = r.connect(10001);
+        r.create(c2, 8, 6, 1);
+        r.frame();
+        check("nova-janela-criada", r.win != old);
+        check("nova-sem-quadro-a-anterior-continua", r.at(0, 0) == mk(10, 20, 30, 255));
+        r.paint(0, 8, 6, mk(0, 0, 200, 255));
+        r.commit(c2, 0, 0, 0, 0, 8, 6);
+        r.frame();
+        check("nova-desenhou-e-a-anterior-saiu", r.at(0, 0) == mk(0, 0, 200, 255) && !r.scene.touchable(old));
     }
     // destruir e desconectar
     {

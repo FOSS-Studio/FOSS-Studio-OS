@@ -163,6 +163,11 @@ escala, falha do GL no meio. Falta CROSS-REVIEW.
 No Termux (relato, 0141): `mke2fs` sem espaço para `libLLVM` nos 512 MB fixos. Aqui: imagem gerada com `output/gl`
 e tamanho calculado. NOT RUN: no aparelho.
 
+### REV-023 — Troca de app sem tela preta (patch 0143) · SELF-REVIEW · 27/12 · APROVADO COM PENDÊNCIAS
+Aprovado pelo proprietário em 27/12. A janela que vai para o fundo segue desenhada, sem toque nem tecla, até outra
+mostrar um quadro ou por 5 s; só quando não há outra por baixo; janela segura some na hora. Não encurta a abertura.
+`make -C system/dds test`. NOT RUN: QEMU, aparelho. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-001 · MEDIUM · ABERTO → R-004
@@ -311,6 +316,8 @@ Tela lenta no emulador: cerca de 5 quadros/s parado e 12 em transição
 - 25/12, console do aparelho (relato, 0129, 480×1040): compor 25 a 31 ms; copiar ao fb 535 a 850 ms; 1º quadro
   1930 e 1940 ms. Entre `BACKGROUND` do launcher e `FOREGROUND` do app, 1,9 s; quadro do app 3,2 s depois do
   `BACKGROUND`. Causa da cópia lenta `INFERRED` (falhas de página do fbdev); o 0130 conta as falhas.
+- 27/12, 0142 no aparelho (relato, 1280×800, 4 quadros por lado): GPU 50, 982, 82, 104 ms; CPU 656, 80, 226,
+  108 ms. Sem ganho claro; o GL fica desligado por padrão. Imagem da rodada com GPU não conferida na Mali.
 - 26/12, 0131 no aparelho (relato): 0 falhas de página; abrir app 1,7 a 2,9 s em 480×800. No sistema inteiro
   em QEMU x86_64, do pedido do appsd ao quadro: 89 ms (não comparável direto).
 - 25/12, 0130 no aparelho (relato): 494 a 513 falhas de página por quadro cheio; copiar 291 a 1194 ms. O 0131

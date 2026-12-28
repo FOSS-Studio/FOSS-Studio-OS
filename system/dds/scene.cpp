@@ -390,6 +390,16 @@ bool Scene::pos_of(uint32_t id, int32_t* x, int32_t* y) const {
 
 // ---- composicao
 
+bool Scene::alone(uint32_t id) const {
+    const int me = find(id);
+    if (me < 0) return false;
+    for (uint32_t i = 0; i < kSceneLayers; i++) {
+        const Layer& l = layers_[i];
+        if (int(i) != me && l.used && l.visible && l.px && l.opacity != 0 && l.band <= layers_[me].band) return false;
+    }
+    return true;
+}
+
 uint32_t Scene::draw_list(DrawItem* out) {
     if (!order_ok_) resort();
     uint32_t n = 0;

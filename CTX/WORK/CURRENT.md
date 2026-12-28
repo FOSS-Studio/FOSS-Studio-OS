@@ -1,6 +1,6 @@
 # Trabalho atual
 
-Atualizado em 25/12, base `70d0a3824235ced8abdb88cc22f7588a2efbb1a4`. Último patch entregue: **0142** (o próximo é 0143). Em 25/12 o proprietário
+Atualizado em 25/12, base `70d0a3824235ced8abdb88cc22f7588a2efbb1a4`. Último patch entregue: **0143** (o próximo é 0144). Em 25/12 o proprietário
 pediu a passagem do trabalho.
 
 ## Onde parou
@@ -12,7 +12,7 @@ novo; **ainda não disse** se importou e quantos quadros deu.
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
-| Lentidão da tela (F-020, R-009), pedida pelo proprietário em 25/12 | em andamento | Item 2 (0141): medir no celular `tools/qemu-gl.sh test` e `GL=0 ...`; se a GPU for melhor, propor `fsos.gl=1` como padrão. Pendente: acelerar a abertura de apps |
+| Lentidão da tela (F-020, R-009), pedida pelo proprietário em 25/12 | em andamento | GL medido sem ganho claro, fica desligado (`fsos.gl=1`). 0143: conferir no aparelho a abertura sem tela preta. Depois: tempo de criar o processo do app |
 | FSOS-002 (app Android) | VALIDATION | o proprietário diz se a aparência das telas bate com o desenho |
 | FSOS-001 (CTX) | VALIDATION | o proprietário revisa e aprova o desenho |
 

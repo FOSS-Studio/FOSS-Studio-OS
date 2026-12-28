@@ -129,6 +129,7 @@ void InputRouter::on_key(uint32_t code, uint32_t state, uint64_t t) {
     // sem foco: a janela de cima da faixa dos apps; se nao ha app na tela, a de cima de todas
     // (um programa de sistema sozinho, como o ddsdemo, tambem recebe teclas)
     else if (!scene_.top_visible(kAppBand, &win) && !scene_.top_visible_any(&win)) return;
+    if (core_.wstate_of(win) != kWinLive) return;  // a que ficou desenhada no fundo nao recebe tecla
     const int client = core_.client_of(win);
     if (client < 0) return;
     if (state == kKeyRepeat && port_ && port_->queued(client) >= kInputDropAt) return;
