@@ -192,6 +192,12 @@ bool DdsClient::take_keyboard_changed(uint32_t win) {
     w->kbd_changed = false;
     return true;
 }
+bool DdsClient::nav_back() {
+    Msg m;
+    memset(&m, 0, sizeof m);
+    m.type = kMsgNavBack;
+    return send_msg(m);
+}
 bool DdsClient::type_text(uint32_t cp) {
     Msg m;
     memset(&m, 0, sizeof m);

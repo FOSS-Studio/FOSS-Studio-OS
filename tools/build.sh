@@ -142,6 +142,10 @@ if [ "${BUILD_DDSD:-true}" = "true" ]; then
     make -C $OS_DIR/system/teclado $OUTPUT/teclado-build/teclado BUILD=$OUTPUT/teclado-build \
         CXX="aarch64-linux-gnu-g++ -static -s" || err "teclado: compilacao falhou"
     ok "teclado compiled"
+    info "Compiling systemui (system/systemui)..."
+    make -C $OS_DIR/system/systemui $OUTPUT/systemui-build/systemui BUILD=$OUTPUT/systemui-build \
+        CXX="aarch64-linux-gnu-g++ -static -s" || err "systemui: compilacao falhou"
+    ok "systemui compiled"
     info "Compiling launcher (system/launcher)..."
     make -C $OS_DIR/system/launcher $OUTPUT/launcher-build/launcher BUILD=$OUTPUT/launcher-build \
         CXX="aarch64-linux-gnu-g++ -static -s" || err "launcher: compilacao falhou"
@@ -300,6 +304,12 @@ if [ "$BUILD_ROOTFS" = "true" ]; then
     if [ -f "$OUTPUT/teclado-build/teclado" ]; then
         info "  installing teclado..."
         sudo install -D -m 0755 $OUTPUT/teclado-build/teclado /tmp/rootfs_mount/system/teclado/teclado
+    fi
+
+    # systemui -> /system/systemui/systemui (uid 1007, etc/services; docs/systemui.md)
+    if [ -f "$OUTPUT/systemui-build/systemui" ]; then
+        info "  installing systemui..."
+        sudo install -D -m 0755 $OUTPUT/systemui-build/systemui /tmp/rootfs_mount/system/systemui/systemui
     fi
 
     # inputd -> /system/inputd/inputd (uid 1001, etc/services; docs/inputd.md)

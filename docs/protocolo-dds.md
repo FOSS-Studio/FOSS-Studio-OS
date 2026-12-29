@@ -86,6 +86,9 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
 | 112 | TEXT | DDS → app | u32 janela, u32 codepoint |
 | 113 | KEYBOARD | DDS → app | u32 janela, u32 altura coberta (0 = sem teclado) |
 | 114 | TEXT_SHOW | DDS → teclado | u32 mostrar (0 ou 1) |
+| 15 | NAV_BACK | barra → DDS | vazio (só o uid 1007; ver `docs/systemui.md`) |
+
+`WELCOME` informa a altura da tela sem a faixa da barra, menos para o uid 1007.
 
 Codepoint: 8 (apagar), 10 (enter) ou um caractere; outros controles e substitutos são recusados. Ver
 `docs/teclado.md`. A versão do protocolo continua 2 (só há mensagens novas).

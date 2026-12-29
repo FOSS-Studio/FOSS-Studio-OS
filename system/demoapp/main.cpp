@@ -58,7 +58,18 @@ int main(int argc, char** argv) {
         }
         DdsClient::InputEvent ev;
         while (dds.take_input(&ev)) {
-            if (ev.key || ev.win != win) continue;
+            if (ev.win != win) continue;
+            if (ev.key) {
+                if (ev.a != kKeyBack || ev.b != kKeyDown) continue;
+                if (field.focused) {  // Voltar fecha o teclado primeiro
+                    field.focused = false;
+                    dds.text_focus(win, false);
+                    dirty = true;
+                } else {
+                    g_stop = 1;
+                }
+                continue;
+            }
             if (ev.text) {
                 field_type(&field, ev.a);
                 if (!field.focused) dds.text_focus(win, false);

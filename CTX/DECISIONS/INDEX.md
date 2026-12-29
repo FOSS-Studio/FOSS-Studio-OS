@@ -9,6 +9,7 @@ Este índice lista ADRs formalmente aceitos. A existência de um arquivo em `PRO
 | ADR-0001 | Saída de tela do DDS pelo DRM/KMS, fbdev de reserva | ACCEPTED | 25/12 | — | `system/dds`, `etc/services` |
 | ADR-0002 | Desenho por GL com um SO só; ajustes apenas no emulador | ACCEPTED | 26/12 | — | `tools/qemu-gl.sh`, futuro `system/dds` |
 | ADR-0003 | Teclado na tela como serviço, texto pelo DDS | ACCEPTED | 28/12 | — | `system/dds`, `system/teclado` |
+| ADR-0004 | Navegação por botões (systemui mínimo) | ACCEPTED | 29/12 | — | `system/systemui`, `system/dds`, `system/appsd` |
 
 ## Decisões registradas fora da CTX
 

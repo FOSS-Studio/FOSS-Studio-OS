@@ -29,6 +29,7 @@ struct DdsConfig {
     void* uid_ctx = nullptr;
     ClockFn clock = nullptr;                             // so para testes; nullptr = monotonic_ns
     int log_fd = 2;
+    uint32_t nav_h = 0;  // barra de navegacao (o daemon usa nav_height_for; testes, 0)
 };
 
 class Ddsd : public InputHandler {

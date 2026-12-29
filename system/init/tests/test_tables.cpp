@@ -75,7 +75,7 @@ int main() {
         const ServiceSpec* sp = services_find(t, "spawnd");
         const ServiceSpec* sh = services_find(t, "shell");
         const ServiceSpec* in = services_find(t, "installd");
-        check("etc-sete-servicos", t.n == 7 && services_find(t, "teclado") && dds && ip && ap && sp && sh && in);
+        check("etc-oito-servicos", t.n == 8 && services_find(t, "teclado") && services_find(t, "systemui") && dds && ip && ap && sp && sh && in);
         if (in) {
             check("etc-installd", in->uid == 1003 && !in->root && in->argc == 4 && strcmp(in->argv[0], "/system/installd/installd") == 0 &&
                                       strcmp(in->argv[1], "/") == 0 && strcmp(in->argv[2], "/dev/socket/installd") == 0 && strcmp(in->argv[3], "1004") == 0 &&
@@ -95,7 +95,7 @@ int main() {
                                     strcmp(sp->delegate, "fso") == 0 && sp->argc == 4 && strcmp(sp->argv[2], "/sys/fs/cgroup/fso") == 0 &&
                                     strcmp(sp->argv[3], "/dev/socket/spawnd") == 0);
             check("etc-shell", sh->root && strcmp(sh->tty, "/dev/ttyAMA0") == 0 && strcmp(sh->argv[0], "/bin/sh") == 0);
-            check("etc-shell-por-ultimo", &t.s[6] == sh);
+            check("etc-shell-por-ultimo", &t.s[7] == sh);
         }
     }
     if (system(("rm -rf " + dir).c_str()) != 0) {}

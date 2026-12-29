@@ -48,6 +48,8 @@ int main() {
     cfg.fb = FbInfo{W, H, W * 4, {32, 16, 8, 8, 8, 0, 8}, 60000, screen.data(), screen.size()};
     cfg.uid_fn = fake_uid;
     cfg.log_fd = -1;
+    cfg.nav_h = nav_height_for(H);  // como no aparelho: a barra ocupa a faixa de baixo
+    const uint32_t usable = H - cfg.nav_h;
     static Ddsd d(cfg);
     check("dds-sobe", d.start());
     int in[2];
@@ -67,20 +69,21 @@ int main() {
     g_uid = 10000;
     DdsClient app;
     check("app-conecta", app.connect_to(sock, 3000));
-    const uint32_t win = app.create_window(W, H, kWinOpaque, 3000);
+    const uint32_t win = app.create_window(W, usable, kWinOpaque, 3000);
+    check("app-ve-a-tela-sem-a-barra", app.screen().h == usable);
     DdsClient::Buffer b;
     check("app-quadro", win && app.acquire(win, &b));
     memset(b.px, 0xFF, size_t(b.stride) * b.h);
-    check("app-commit", app.commit(win, b.index, 0, 0, W, H));
+    check("app-commit", app.commit(win, b.index, 0, 0, W, usable));
     check("campo-em-foco", app.text_focus(win, true));
-    const uint32_t kh = keyboard_height_for(W, H);
+    const uint32_t kh = keyboard_height_for(W, usable);
     for (int i = 0; i < 100 && app.keyboard_height(win) != kh; i++) app.pump(20);
     check("teclado-aparece-e-diz-a-altura", app.keyboard_height(win) == kh);
 
     Keyboard layout;
     layout.resize(W, kh);
     const Key q = layout.key(0);
-    const int x = q.x + q.w / 2, y = int(H - kh) + q.y + q.h / 2;
+    const int x = q.x + q.w / 2, y = int(usable - kh) + q.y + q.h / 2;
     touch(in[1], kTouchDown, x, y);
     touch(in[1], kTouchUp, x, y);
     uint32_t got = 0;

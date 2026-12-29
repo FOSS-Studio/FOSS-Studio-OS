@@ -175,6 +175,9 @@ CTX) e FSOS-002 (aparência do app e diferenças do desenho) aprovados. Não cob
 ### REV-025 — Teclado na tela (patch 0149) · SELF-REVIEW · 28/12 · APROVADO COM PENDÊNCIAS
 Testes: ver `WORK/ACTIVE/FSOS-004/HANDOFF.md`. NOT RUN: QEMU, aparelho. Falta CROSS-REVIEW.
 
+### REV-026 — Botões Voltar e Início (patch 0150) · SELF-REVIEW · 29/12 · APROVADO COM PENDÊNCIAS
+Testes: `WORK/ACTIVE/FSOS-005/HANDOFF.md`. NOT RUN: QEMU, aparelho. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-021 · MEDIUM · RESOLVIDO (patch 0149)

@@ -71,6 +71,7 @@ struct CoreConfig {
     uint32_t screen_w, screen_h, refresh_mhz;
     uint64_t uid_quota = 0;     // 0 = padrao (core_default_uid_quota da tela, piso 48 MB)
     uint64_t global_quota = 0;  // 0 = sem teto global (kNoGlobalQuota)
+    uint32_t nav_h = 0;         // faixa da barra de navegacao, fora da tela dos demais (0 = sem barra)
 };
 
 // Faixa de empilhamento que o DDS informa (WELCOME) e a cena usa para uma janela do uid.
@@ -122,6 +123,8 @@ public:
     int keyboard_client() const;                   // conexao ativa do uid do teclado, ou -1
     uint32_t keyboard_epoch() const { return kbd_epoch_; }  // muda a cada HELLO do teclado
     void send(int client, const Msg& m);           // para um cliente ativo
+    void set_back_target(uint32_t win) { back_target_ = win; }  // quem recebe o Voltar
+    uint32_t nav_h() const { return cfg_.nav_h; }
 
     size_t action_count() const { return nq_; }
     const Action& action(size_t i) const { return q_[i]; }
@@ -202,7 +205,7 @@ private:
     Win wins_[kMaxWindows];
     uint32_t nconns_;
     uint32_t next_win_, next_group_, frame_seq_;
-    uint32_t text_target_ = 0, kbd_epoch_ = 0;
+    uint32_t text_target_ = 0, kbd_epoch_ = 0, back_target_ = 0;
     Action q_[kMaxActions];
     size_t nq_;
     bool overflow_;

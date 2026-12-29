@@ -2,6 +2,7 @@
 #include "core.h"
 
 #include <string.h>
+#include <initializer_list>
 
 namespace {
 
@@ -27,6 +28,7 @@ const StateRule kRules[] = {
     {kMsgDestroyWindow, kBitActive, false},
     {kMsgTextFocus, kBitActive, false},
     {kMsgTextInput, kBitActive, false},
+    {kMsgNavBack, kBitActive, false},
 };
 
 const StateRule* find_rule(uint32_t type) {
@@ -39,6 +41,7 @@ bool is_system(uint32_t uid) { return uid < kSystemUidLimit; }
 
 uint32_t band_for(uint32_t uid) {  // provisorio [P]
     if (uid == kKeyboardUid) return 400;
+    if (uid == kSystemUiUid) return 450;
     return is_system(uid) ? 500 : 300;
 }
 
@@ -648,7 +651,7 @@ void Core::on_message(int c, const Msg& m, uint64_t now) {
         a.msg.v[0] = kProtocolVersion;
         a.msg.v[1] = 0;
         a.msg.v[2] = cfg_.screen_w;
-        a.msg.v[3] = cfg_.screen_h;
+        a.msg.v[3] = s.uid == kSystemUiUid ? cfg_.screen_h : cfg_.screen_h - cfg_.nav_h;  // a barra ve a tela toda
         a.msg.v[4] = cfg_.refresh_mhz;
         a.msg.v[5] = band_for(s.uid);
         a.msg.v[6] = kBuffers;
@@ -742,6 +745,21 @@ void Core::on_message(int c, const Msg& m, uint64_t now) {
         t.v[0] = text_target_;
         t.v[1] = m.v[0];
         (void)deliver(text_target_, t);
+        return;
+    }
+    case kMsgNavBack: {
+        if (s.uid != kSystemUiUid) return fail(c, kErrNotYours);
+        if (wstate_of(back_target_) != kWinLive) return;
+        for (uint32_t state : {kKeyDown, kKeyUp}) {
+            Msg k;
+            memset(&k, 0, sizeof k);
+            k.type = kMsgKey;
+            k.v[kKeyWin] = back_target_;
+            k.v[kKeyCode] = kKeyBack;
+            k.v[kKeyStateF] = state;
+            k.v[kKeyTime] = int64_t(now > uint64_t(INT64_MAX) ? uint64_t(INT64_MAX) : now);
+            (void)deliver(back_target_, k);
+        }
         return;
     }
     case kMsgRequestFrame: {

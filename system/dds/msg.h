@@ -11,6 +11,10 @@ constexpr uint32_t kMsgMaxFields = 8;
 constexpr uint32_t kMaxWindowsPerUid = 8;
 constexpr int64_t kMaxDim = 16384;
 constexpr uint32_t kKeyboardUid = 1008;  // "teclado" em etc/uids: o unico que manda TEXT_INPUT
+constexpr uint32_t kSystemUiUid = 1007;  // "systemui" em etc/uids: o unico que manda NAV_BACK
+constexpr uint32_t kKeyBack = 158;       // KEY_BACK: o que o app recebe quando se toca em Voltar
+// Altura reservada embaixo para a barra: os demais processos veem a tela sem ela.
+constexpr uint32_t nav_height_for(uint32_t screen_h) { return screen_h / 16; }
 constexpr uint32_t kTextBackspace = 8, kTextEnter = 10;  // os dois controles que TEXT aceita
 
 enum class Dir : uint8_t { ToServer, ToClient };
@@ -39,6 +43,7 @@ enum MsgType : uint32_t {
     kMsgCommit = 6, kMsgMove = 7, kMsgSetOpacity = 8, kMsgAnimate = 9,
     kMsgRequestFrame = 10, kMsgDestroyWindow = 12,
     kMsgTextFocus = 13, kMsgTextInput = 14,  // teclado na tela (ADR-0003)
+    kMsgNavBack = 15,                         // barra de navegacao (ADR-0004)
     kMsgWelcome = 101, kMsgWindowBuffers = 102, kMsgBufferReleased = 103, kMsgFrame = 104,
     kMsgError = 106, kMsgScreenChanged = 107, kMsgTrim = 108, kMsgBuffersReclaimed = 109,
     kMsgTouch = 110, kMsgKey = 111,

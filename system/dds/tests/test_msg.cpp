@@ -108,6 +108,7 @@ int main() {
     add(kMsgText, {1, 0x1F600});
     add(kMsgKeyboard, {1, 320});
     add(kMsgTextShow, {1});
+    add(kMsgNavBack, {});
 
     // ---- a tabela ----
     {
@@ -121,7 +122,7 @@ int main() {
             for (uint32_t k = 0; k < s->nfields; k++) ok = ok && s->f[k].min <= s->f[k].max;
         }
         check("tabela-consistente", ok);
-        check("26-tipos", msg_spec_count() == 26 && NS == 26);
+        check("27-tipos", msg_spec_count() == 27 && NS == 27);
         check("texto-recusa-controle-e-substituto", !msg_check(mk(kMsgTextInput, {9}), Dir::ToServer) && !msg_check(mk(kMsgTextInput, {127}), Dir::ToServer) &&
                                                       !msg_check(mk(kMsgTextInput, {0xD800}), Dir::ToServer) && !msg_check(mk(kMsgText, {1, 31}), Dir::ToClient) &&
                                                       msg_check(mk(kMsgTextInput, {kTextEnter}), Dir::ToServer));
@@ -191,7 +192,7 @@ int main() {
         check("tamanho-acima-do-maximo", dec(big, kMsgMaxSize + 8, 0, Dir::ToServer) == DecodeError::BadLength);
 
         uint8_t h[8];
-        const uint32_t unknown[] = {0, 11, 15, 16, 100, 105, 115, 200, 0xFFFFFFFFu};
+        const uint32_t unknown[] = {0, 11, 16, 17, 100, 105, 115, 200, 0xFFFFFFFFu};
         bool ok = true;
         for (uint32_t t : unknown) {
             patch32(h, 0, t);

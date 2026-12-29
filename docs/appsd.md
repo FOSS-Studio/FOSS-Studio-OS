@@ -858,3 +858,5 @@ O `appsd` mantém o app escolhido como home (`data/system/home` + `[action.home]
    do início anterior, só registra no log; `docs/init.md`). O `launchd` do Apple também
    reinicia serviços que travam [F, macOS]. O que acontece quando só o `appsd` cai e volta
    com o `spawnd` e os apps vivos: os apps ficam e são **adotados** (abaixo, "Adoção").
+
+Nota (ADR-0004): `OPEN` de uid 0, vindo de uid de sistema, abre o launcher (botão Início, `docs/systemui.md`).

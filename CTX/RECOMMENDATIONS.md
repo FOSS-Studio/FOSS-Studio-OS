@@ -46,7 +46,7 @@ Depende de / Conflita com / Substitui: ...
 | R-005 | Testes automáticos no GitHub Actions | ABERTA | média | — |
 | R-006 | Desligamento limpo pedido de fora | ABERTA | média | — |
 | R-007 | userdata.img, cota e verificador de PIN | ABERTA | média | — |
-| R-008 | systemui mínimo (barra, voltar, início) | ABERTA | média | desenho aprovado |
+| R-008 | systemui mínimo (barra, voltar, início) | EM CURSO (FSOS-005: botões) | média | desenho aprovado |
 | R-009 | Medir tela e toque no emulador | ABERTA | média | — |
 | R-010 | Binários e artefatos versionados | ABERTA | baixa | — |
 | R-011 | Aposentar o estado-do-projeto.md antigo | ABERTA | baixa | FSOS-001 aprovada |

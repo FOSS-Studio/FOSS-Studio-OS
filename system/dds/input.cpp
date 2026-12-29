@@ -84,7 +84,8 @@ void InputRouter::on_touch(uint32_t id, uint32_t phase, uint32_t nx, uint32_t ny
         c.win = win;
         c.x = x;
         c.y = y;
-        if (core_.uid_of(win) != kKeyboardUid) focus_ = win;  // o teclado nao rouba o foco
+        const uint32_t uid = core_.uid_of(win);
+        if (uid != kKeyboardUid && uid != kSystemUiUid) focus_ = win;  // teclado e barra nao roubam o foco
         (void)send_touch(win, id, kTouchDown, lx, ly, t, false);
         return;
     }
@@ -149,11 +150,15 @@ void InputRouter::sync_text() {
     if (focus_ && scene_.touchable(focus_) && core_.text_wanted(focus_)) target = focus_;
     else if (scene_.top_visible(kAppBand, &top) && core_.text_wanted(top)) target = top;
     core_.set_text_target(target);
+    uint32_t back = target;
+    if (!back && scene_.top_visible(kAppBand, &top)) back = top;
+    core_.set_back_target(back);
 
     uint32_t h = 0, kwin = 0;
     Rect r{};
-    if (target && scene_.top_visible(kKeyboardBand, &kwin) && scene_.bounds_of(kwin, &r) && r.y0 >= 0 && uint32_t(r.y0) < scene_.height())
-        h = scene_.height() - uint32_t(r.y0);
+    const uint32_t bottom = scene_.height() - core_.nav_h();  // onde as janelas dos apps acabam
+    if (target && scene_.top_visible(kKeyboardBand, &kwin) && scene_.bounds_of(kwin, &r) && r.y0 >= 0 && uint32_t(r.y0) < bottom)
+        h = bottom - uint32_t(r.y0);
 
     const auto tell = [this](uint32_t win, uint32_t height) {
         Msg m;

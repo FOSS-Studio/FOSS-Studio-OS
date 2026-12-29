@@ -17,7 +17,7 @@
 namespace {
 constexpr int kMaxIdleMs = 2000;  // [P] teto da espera: o sinal de parada nunca fica mais que isso sem ser visto
 
-CoreConfig core_cfg(const DdsConfig& c) { return CoreConfig{c.fb.w, c.fb.h, c.fb.refresh_mhz}; }
+CoreConfig core_cfg(const DdsConfig& c) { return CoreConfig{c.fb.w, c.fb.h, c.fb.refresh_mhz, 0, 0, c.nav_h}; }
 
 long page_faults() {  // desta thread; escrever numa pagina protegida do fb conta aqui
     struct rusage u;
@@ -255,6 +255,7 @@ int dds_run(const char* fb_path, const DdsConfig& base, const char* uids_path, c
         if (cfg.log_fd >= 0 && write(cfg.log_fd, msg, strlen(msg)) > 0 && write(cfg.log_fd, "\n", 1) < 0) return 1;
     }
 #endif
+    cfg.nav_h = nav_height_for(cfg.fb.h);
     Ddsd d(cfg);
     if (!d.start()) return 1;
     const FbFormat& f = cfg.fb.fmt;

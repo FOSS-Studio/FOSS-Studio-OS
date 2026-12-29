@@ -25,6 +25,13 @@ if [ -f $OS/output/inputd-build/inputd ]; then
   mkdir -p $S/system/inputd
   install -m 0755 $OS/output/inputd-build/inputd $S/system/inputd/inputd
 fi
+# barra de navegacao -> /system/systemui/systemui (docs/systemui.md)
+if [ -f $OS/output/systemui-build/systemui ]; then
+  mkdir -p $S/system/systemui
+  install -m 0755 $OS/output/systemui-build/systemui $S/system/systemui/systemui
+else
+  echo "aviso: $OS/output/systemui-build/systemui nao existe (rode tools/build.sh); sem barra de navegacao" >&2
+fi
 # teclado na tela -> /system/teclado/teclado (etc/services; docs/teclado.md)
 if [ -f $OS/output/teclado-build/teclado ]; then
   mkdir -p $S/system/teclado

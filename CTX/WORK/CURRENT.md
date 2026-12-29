@@ -1,6 +1,6 @@
 # Trabalho atual
 
-Atualizado em 28/12, base `c14113c`. Último patch entregue: **0149** (o próximo é 0150).
+Atualizado em 29/12, base `dcb9c30`. Último patch entregue: **0150** (o próximo é 0151).
 
 ## Onde parou
 
@@ -10,7 +10,7 @@ Publicado até a base (0127 a 0143), conferido no aparelho por relato: saída DR
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
-| FSOS-004 teclado | validação | provar no aparelho (campo nos apps de demonstração) |
+| FSOS-005 botões Voltar e Início | validação | provar no aparelho |
 | Lentidão (F-020, R-009) | em andamento | tempo de criar o processo do app |
 
 FSOS-004 (teclado, etapas 1 e 2) aprovada em 28/12. O proprietário quer o necessário antes da IDE (P-001). Nenhum outro trabalho novo está aprovado. Um "continue" sem outra

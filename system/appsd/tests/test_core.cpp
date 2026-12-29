@@ -212,6 +212,21 @@ int main() {
         core.client_message(4, SYS, open_msg(A));
         check("open-do-que-ja-esta-na-frente", core.fg_uid() == A && env.open_result(4)->b.code == kOpenOk);
     }
+    {  // OPEN de uid 0 por um uid de sistema = ir ao inicio (a barra)
+        Env env;
+        env.installed[A] = env.installed[B] = true;
+        env.home = A;
+        env.auto_home = true;
+        AppsCore core(env);
+        core.client_message(1, SYS, open_msg(B));
+        core.spawnd_message(spawn_ok(B));
+        core.client_message(2, SYS, open_msg(0));
+        core.spawnd_message(spawn_ok(A));
+        check("open-0-vai-ao-inicio", core.fg_uid() == A && env.open_result(2) && env.open_result(2)->b.code == kOpenOk);
+        core.client_message(3, B, open_msg(0));
+        check("app-nao-usa-open-0", core.fg_uid() == A && (!env.open_result(3) || env.open_result(3)->b.code != kOpenOk));
+    }
+
     {  // o ultimo OPEN vence
         Env env;
         env.installed[A] = env.installed[B] = true;

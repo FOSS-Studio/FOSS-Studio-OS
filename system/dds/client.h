@@ -69,6 +69,7 @@ public:
     bool text_focus(uint32_t win, bool on);
     uint32_t keyboard_height(uint32_t win) const;  // pixels cobertos embaixo (0 = sem teclado)
     bool take_keyboard_changed(uint32_t win);
+    bool nav_back();  // so para a barra (uid 1007)
     // So para o teclado (uid 1008).
     bool type_text(uint32_t codepoint);
     bool take_text_show(bool* show);

@@ -29,6 +29,7 @@ const MsgSpec kSpecs[] = {
     {kMsgDestroyWindow, "DESTROY_WINDOW", Dir::ToServer, 1, {W()}},
     {kMsgTextFocus, "TEXT_FOCUS", Dir::ToServer, 2, {W(), U(0, 1)}},
     {kMsgTextInput, "TEXT_INPUT", Dir::ToServer, 1, {U(8, 0x10FFFF)}},
+    {kMsgNavBack, "NAV_BACK", Dir::ToServer, 0, {}},
     {kMsgWelcome, "WELCOME", Dir::ToClient, 7,
      {U(0, kAny), U(0, 0), U(1, kMaxDim), U(1, kMaxDim), U(1, 1000000), U(0, 900), U(1, 3)}},
     {kMsgWindowBuffers, "WINDOW_BUFFERS", Dir::ToClient, 6,

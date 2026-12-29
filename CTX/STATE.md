@@ -41,3 +41,8 @@ Todo o código dos patches 0129 a 0143 tem só SELF-REVIEW.
 
 Teclado na tela (`system/teclado`, `docs/teclado.md`, ADR-0003): testado no computador; **não provado** no QEMU nem no
 aparelho.
+
+## Patch 0150 (29/12)
+
+Teclado (0149) provado pelo proprietário. Barra com Voltar e Início (`system/systemui`, `docs/systemui.md`,
+ADR-0004): testada no computador; **não provada** no QEMU nem no aparelho.

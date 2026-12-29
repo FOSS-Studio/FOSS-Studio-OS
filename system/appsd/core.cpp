@@ -107,7 +107,10 @@ void AppsCore::handle_list(ConnId c, uint32_t peer_uid, const BgMsg& m) {
     env_.send_client(c, r);
 }
 
-void AppsCore::handle_open(ConnId c, uint32_t peer_uid, const BgMsg& m) {
+void AppsCore::handle_open(ConnId c, uint32_t peer_uid, const BgMsg& in) {
+    BgMsg m = in;
+    uint32_t home = 0;  // OPEN de uid 0 por um uid de sistema = ir ao inicio (a barra, ADR-0004)
+    if (m.uid == 0 && peer_uid < kOpenSystemUidLimit && env_.home_app(&home)) m.uid = home;
     AppMeta meta;
     memset(&meta, 0, sizeof meta);
     const bool target_ok = app_uid(m.uid);
