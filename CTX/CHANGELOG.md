@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.8 — Nome do pacote (patch 0155)
+
+- `dev.sh` copia o `.osb` com nome único; `REPO-MAP.md` atualizado com a `libcomponents`.
+
 ## 1.7 — libcomponents (patch 0154)
 
 - ADR-0006; FSOS-006 em validação; teste de interface no `ENVIRONMENT.md`.

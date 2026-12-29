@@ -107,6 +107,17 @@ chk "comando desconhecido: sai 2" "[ $rc -eq 2 ]"
 out=$(bash tools/dev.sh build --xyz 2>&1); rc=$?
 chk "opcao desconhecida: erro" "[ $rc -ne 0 ] && echo \"$out\" | grep -q 'opcao desconhecida'"
 
+mkdir -p $W/storage/downloads
+: > $CALLS
+bash tools/dev.sh build --force >/dev/null 2>&1
+n=$(ls $W/storage/downloads | wc -l)
+chk "copia o pacote para Downloads com nome unico" "[ $n -eq 1 ] && ls $W/storage/downloads | grep -qE '^foss-[0-9]{4}-[0-9]{6}-[0-9a-f]+\.osb$'"
+out=$(bash tools/dev.sh build 2>&1)
+chk "em dia: mostra a copia e nao duplica" "echo \"$out\" | grep -q 'pacote para o app' && [ \"\$(ls $W/storage/downloads | wc -l)\" -eq 1 ]"
+rm $W/storage/downloads/*
+bash tools/dev.sh build >/dev/null 2>&1
+chk "em dia sem a copia: copia de novo" "[ \"\$(ls $W/storage/downloads | wc -l)\" -eq 1 ]"
+
 rm -rf $W
 echo
 if [ $FAIL -eq 0 ]; then echo "0 FALHOU"; echo "todos os testes passaram"; else echo "$FAIL FALHOU"; exit 1; fi

@@ -7,13 +7,14 @@
 #   tools/dev.sh view     build + QEMU com VNC em segundo plano + Termux:X11 + janela (abra o app Termux:X11)
 #   tools/dev.sh native   DDS e launcher nativos numa janela X11, sem QEMU (instantaneo; so a parte visual)
 #
-# Variaveis: OSB (pacote; padrao ~/foss.osb), DEV_DRYRUN=1 (so mostra o que faria).
+# Variaveis: OSB (pacote; padrao ~/foss.osb), DOWNLOADS (pasta da copia para o app), DEV_DRYRUN=1.
 # O build roda dentro do Debian do proot-distro (como sempre); se voce ja esta nele (MOSB_OS definido e
 # sem proot-distro), roda direto.
 set -u
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 OSB=${OSB:-$HOME/foss.osb}
+DOWNLOADS=${DOWNLOADS:-$HOME/storage/downloads}
 TMP=${TMPDIR:-/tmp}
 DRY=${DEV_DRYRUN:-0}
 FORCE=0
@@ -39,10 +40,29 @@ stamp() {
 
 step_time() { local t0=$1; echo $(( $(date +%s) - t0 )); }
 
+# O app do emulador fica com o pacote antigo se o nome se repete: cada pacote novo vai para Downloads com nome unico.
+publish() {
+    [ "$DRY" = 1 ] && return 0
+    [ -d "$DOWNLOADS" ] || return 0
+    local name
+    name="foss-$(date +%m%d-%H%M%S)-$(git -C "$ROOT" rev-parse --short HEAD).osb"
+    cp "$OSB" "$DOWNLOADS/$name" || fail "nao copiei o pacote para $DOWNLOADS"
+    echo "$DOWNLOADS/$name" > "$ROOT/output/.dev-copy"
+    say "importe no app: $name (Downloads), e crie um aparelho novo"
+}
+
+# Nada mudou: aponta a ultima copia, ou refaz a copia se ela sumiu.
+publish_again() {
+    local last
+    last=$(cat "$ROOT/output/.dev-copy" 2>/dev/null)
+    if [ -n "$last" ] && [ -f "$last" ]; then say "pacote para o app: $last"; else publish; fi
+}
+
 do_build() {
     local st; st=$(stamp)
     if [ "$FORCE" = 0 ] && [ "$DRY" = 0 ] && [ -f "$ROOT/output/.dev-stamp" ] && [ "$(cat "$ROOT/output/.dev-stamp")" = "$st" ] && [ -f "$OSB" ]; then
         say "em dia: nada mudou desde o ultimo build ($OSB). Use --force para refazer."
+        publish_again
         return 0
     fi
     local t0 t
@@ -73,6 +93,7 @@ do_build() {
     run python3 -B "$ROOT/tools/osb.py" pack --out "$OSB" || fail "o pacote falhou"
     echo "   ok em $(step_time $t0) s"
     [ "$DRY" = 0 ] && echo "$st" > "$ROOT/output/.dev-stamp"
+    publish
     return 0
 }
 

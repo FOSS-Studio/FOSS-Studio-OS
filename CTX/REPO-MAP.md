@@ -14,7 +14,8 @@
 | `ramdisk/` | conteúdo do ramdisk |
 | `dt/` | `UNKNOWN` |
 | `sdk/tools/, sdk/Root-IDE` | criação de apps em Java, anterior ao sistema atual (`PROPOSALS/P-001-ferramenta-de-apps.md`) |
-| `system/framework/, rootc/` | código anterior; uso atual `UNKNOWN` (H-003) |
+| `system/framework/cpp, demo, system/render` | `libcomponents.so.1`, a interface dos apps, e o app de prova (ADR-0006) |
+| resto de `system/framework/`, `rootc/` | código anterior; uso atual `UNKNOWN` (H-003) |
 
 O estado de cada componente está em `STATE.md`.
 

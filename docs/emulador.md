@@ -99,7 +99,7 @@ simulada.
 
 ## Fluxo de desenvolvimento em um comando (20/12) [F, testado com repositório e proot de mentira; `dev.sh test` passou 8 de 8 no celular do Root [F]]
 
-    tools/dev.sh build     # compila + rootfs com 12 apps de demonstração + empacota ~/foss.osb; "em dia" se nada mudou
+    tools/dev.sh build     # compila + rootfs com 12 apps de demonstração + empacota ~/foss.osb e copia para Downloads com nome único; "em dia" se nada mudou
     tools/dev.sh test      # build + selftest (QEMU sem tela)
     tools/dev.sh view      # build + QEMU com VNC em segundo plano + Termux:X11 + osbview
     tools/dev.sh native    # devhost: DDS e launcher nativos numa janela X11, sem QEMU (instantâneo)

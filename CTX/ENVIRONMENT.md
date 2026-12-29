@@ -35,10 +35,8 @@ O `android-34.jar` é o do repositório `Sable/android-platforms`, commit `1e98d
 
 ## O pacote `.osb` no celular
 
-`tools/dev.sh build` gera `~/foss.osb`. O app só enxerga depois de copiado para Downloads, **sempre com nome novo**
-(com o mesmo nome fica o antigo, relato do proprietário em 29/12):
-
-    cp ~/foss.osb ~/storage/downloads/foss-NNNN-$(date +%H%M).osb
+`tools/dev.sh build` gera `~/foss.osb` e, se existir `~/storage/downloads`, copia para lá **com nome novo**
+(`foss-MMDD-HHMMSS-commit.osb`): com o mesmo nome o app fica com o antigo (relato do proprietário, 29/12).
 
 Depois, importar esse arquivo no app e **criar um aparelho novo**.
 
