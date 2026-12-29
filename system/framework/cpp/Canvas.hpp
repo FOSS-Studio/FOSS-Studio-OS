@@ -47,6 +47,7 @@ extern "C" {
     void canvas_draw_text(uint64_t handle, const char* text,
                            int32_t x, int32_t y, float size,
                            int32_t r, int32_t g, int32_t b);
+    int32_t canvas_measure_text(const char* text, float size);
     void canvas_push_clip(uint64_t handle, int32_t x, int32_t y, int32_t w, int32_t h);
     void canvas_pop_clip(uint64_t handle);
 
@@ -168,6 +169,10 @@ public:
     void drawText(const std::string& text, int32_t x, int32_t y, float size,
                   uint8_t r, uint8_t g, uint8_t b) {
         canvas_draw_text(handle_, text.c_str(), x, y, size, r, g, b);
+    }
+
+    static int32_t measureText(const std::string& text, float size) {
+        return canvas_measure_text(text.c_str(), size);
     }
 
     static bool loadFont(const std::string& path) {

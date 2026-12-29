@@ -4,11 +4,12 @@
 #include <string>
 #include <vector>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class GridView : public View {
 public:
-    GridView() { setBackgroundColor(0xFF1C1C23); } // Paint.rgb(28,28,35)
+    GridView() { setBackgroundColor(0xFFF2F2F7); } // Paint.rgb(28,28,35)
     void addItem(const std::string& item) { items_.push_back(item); }
     void setColumns(int32_t c) { columns_ = c; }
     int32_t getSelected() const { return selected_; }
@@ -28,6 +29,7 @@ public:
         }
     }
 
+    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(15)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         View::draw(canvas, absX, absY);
         int32_t cellW = (width()-(columns_+1)*gap_)/columns_;
@@ -37,15 +39,15 @@ public:
             int32_t cx=absX+gap_+col*(cellW+gap_), cy=absY+gap_+row*(cellH+gap_);
             if (cy > absY+height()) break;
             bool sel = (i==selected_);
-            canvas.fillRoundRect(cx, cy, cellW, cellH, 8, sel?40:38, sel?80:38, sel?140:48, 255);
-            canvas.drawText(items_[i], cx+6, cy+cellH/2+(int32_t)(textSize_/3.0f), textSize_, txR_,txG_,txB_);
+            fill(canvas, cx, cy, cellW, cellH, pt(theme::kRadius), sel ? theme::kPressed : theme::kSurface);
+            textCenter(canvas, items_[i], cx, cy, cellW, cellH, ts(), {txR_,txG_,txB_});
         }
     }
 private:
     std::vector<std::string> items_;
     int32_t columns_ = 3;
-    uint8_t txR_=220,txG_=220,txB_=220;
-    float textSize_ = 13.0f;
+    uint8_t txR_=0,txG_=0,txB_=0;
+    float textSize_ = 0.0f;  // 0: tamanho do tema
     int32_t gap_ = 4;
     int32_t selected_ = -1;
     ClickCallback onItemClickFn_=nullptr; void* onItemClickCtx_=nullptr;

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class ToggleButton : public View {
@@ -21,22 +22,21 @@ public:
     void setOnChangedCallback(ChangeCallback cb, void* ctx) { onChangedFn_=cb; onChangedCtx_=ctx; }
     void onClick() override { toggle(); View::onClick(); }
 
+    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
-        if (on_) canvas.fillRoundRect(absX, absY, width(), height(), 10, onR_,onG_,onB_,255);
-        else     canvas.fillRoundRect(absX, absY, width(), height(), 10, offR_,offG_,offB_,255);
-        canvas.strokeRoundRect(absX, absY, width(), height(), 10, 1, 100,100,100,255);
+        const int32_t r = pt(theme::kRadius);
+        if (on_) canvas.fillRoundRect(absX, absY, width(), height(), r, onR_,onG_,onB_,255);
+        else     canvas.fillRoundRect(absX, absY, width(), height(), r, offR_,offG_,offB_,255);
         const std::string& txt = on_ ? textOn_ : textOff_;
-        int32_t tx = absX + width()/2 - static_cast<int32_t>(txt.size() * textSize_ * 0.28f);
-        int32_t ty = absY + static_cast<int32_t>(height()/2.0f + textSize_/3.0f);
-        canvas.drawText(txt, tx, ty, textSize_, txR_, txG_, txB_);
+        textCenter(canvas, txt, absX, absY, width(), height(), ts(), {txR_, txG_, txB_});
     }
 private:
     bool on_ = false;
     std::string textOn_ = "ON", textOff_ = "OFF";
     uint8_t txR_=255, txG_=255, txB_=255;
-    float textSize_ = 15.0f;
-    uint8_t onR_=40, onG_=120, onB_=40;
-    uint8_t offR_=80, offG_=40, offB_=40;
+    float textSize_ = 0.0f;  // 0: tamanho do tema
+    uint8_t onR_=0, onG_=122, onB_=255;
+    uint8_t offR_=142, offG_=142, offB_=147;
     ChangeCallback onChangedFn_=nullptr; void* onChangedCtx_=nullptr;
 };
 }

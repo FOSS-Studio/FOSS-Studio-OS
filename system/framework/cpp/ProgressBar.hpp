@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <string>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class ProgressBar : public View {
@@ -28,13 +29,13 @@ public:
             int32_t fw = h > (int32_t)(width()*pct) ? h : (int32_t)(width()*pct);
             canvas.fillRoundRect(absX, absY, fw, h, h/2, fR_, fG_, fB_, 255);
             std::string pctText = std::to_string(progress_) + "%";
-            canvas.drawText(pctText, absX + fw/2 - 8, absY + (int32_t)(h/2.0f + h*0.25f), h*0.65f, 255,255,255);
+            textCenter(canvas, pctText, absX, absY, fw, h, h*0.65f, theme::kWhite);
         }
     }
 private:
     int32_t progress_ = 0, max_ = 100;
     bool indeterminate_ = false;
-    uint8_t fR_=80, fG_=140, fB_=255;
-    uint8_t tR_=50, tG_=50, tB_=60;
+    uint8_t fR_=0, fG_=122, fB_=255;
+    uint8_t tR_=229, tG_=229, tB_=234;
 };
 }

@@ -9,11 +9,12 @@
 #include <string>
 #include <memory>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class ImageButton : public View {
 public:
-    ImageButton() { setBackgroundColor(0xFF32323F); } // Paint.rgb(50,50,65)... wait, actually rgb(50,50,65)=0x32323F approx
+    ImageButton() { setBackgroundColor(0xFFE5E5EA); } // Paint.rgb(50,50,65)... wait, actually rgb(50,50,65)=0x32323F approx
     void setSrc(const std::string& s) {
         src_ = s;
         image_.reset();          // invalida o decode em cache
@@ -48,14 +49,14 @@ public:
         } else {
             std::string glyph = src_.empty() ? std::string("\xF0\x9F\x96\xBC") : src_.substr(0,1);
             float iconSize = (width() < height() ? width() : height()) * 0.5f;
-            canvas.drawText(glyph, absX+width()/2-8, absY+(int32_t)(height()/2.0f+iconSize/3.0f), iconSize, 160,160,180);
+            textCenter(canvas, glyph, absX, absY, width(), height(), iconSize, theme::kSecondary);
         }
     }
 private:
     std::string src_;
     std::unique_ptr<Image> image_;
     bool imageLoadAttempted_ = false;
-    uint8_t bR_=80,bG_=80,bB_=100;
+    uint8_t bR_=229,bG_=229,bB_=234;
     ClickCallback clickFn_=nullptr; void* clickCtx_=nullptr;
 };
 }

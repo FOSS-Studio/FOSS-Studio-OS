@@ -291,6 +291,7 @@ global:
     window_destroy;
     window_height;
     window_invalidate;
+    window_scale;
     window_set_background;
     window_set_on_back;
     window_step;

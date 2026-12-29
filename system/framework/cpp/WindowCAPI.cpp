@@ -56,6 +56,10 @@ int32_t window_height(uint64_t h) {
     Window* w = toWindow(h);
     return w ? w->height() : 0;
 }
+float window_scale(uint64_t h) {
+    Window* w = toWindow(h);
+    return w ? w->scale() : 1.0f;
+}
 int32_t components_load_font(const char* path) { return path && Canvas::loadFont(path) ? 1 : 0; }
 
 }  // extern "C"

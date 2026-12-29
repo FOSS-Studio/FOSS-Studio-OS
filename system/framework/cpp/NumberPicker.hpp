@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <string>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class NumberPicker : public View {
@@ -24,26 +25,25 @@ public:
     void setOnChangedCallback(ChangeCallback cb, void* ctx) { onChangedFn_=cb; onChangedCtx_=ctx; }
 
     void onClickAt(int32_t localX, int32_t) override {
-        if (localX < 40) decrement();
-        else if (localX > width() - 40) increment();
+        if (localX < pt(theme::kRow)) decrement();
+        else if (localX > width() - pt(theme::kRow)) increment();
     }
 
+    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(20)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
-        int32_t bw = 40;
+        const int32_t bw = pt(theme::kRow);
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
-        canvas.fillRoundRect(absX, absY, width(), height(), 8, br,bg,bb,ba);
-        canvas.fillRoundRect(absX+2, absY+2, bw, height()-4, 6, 55,55,70,255);
-        canvas.drawText("-", absX+12, absY + (int32_t)(height()/2.0f+8.0f), 22.0f, 200,200,200);
-        std::string sv = std::to_string(value_);
-        int32_t tx = absX + width()/2 - (int32_t)(sv.size()*textSize_*0.28f);
-        canvas.drawText(sv, tx, absY+(int32_t)(height()/2.0f+textSize_/3.0f), textSize_, txR_,txG_,txB_);
-        canvas.fillRoundRect(absX+width()-bw-2, absY+2, bw, height()-4, 6, 55,55,70,255);
-        canvas.drawText("+", absX+width()-bw+6, absY+(int32_t)(height()/2.0f+8.0f), 22.0f, 200,200,200);
+        canvas.fillRoundRect(absX, absY, width(), height(), pt(theme::kRadius), br,bg,bb,ba);
+        fill(canvas, absX+pt(2), absY+pt(2), bw, height()-pt(4), pt(8), theme::kFill);
+        fill(canvas, absX+width()-bw-pt(2), absY+pt(2), bw, height()-pt(4), pt(8), theme::kFill);
+        textCenter(canvas, "-", absX+pt(2), absY, bw, height(), float(pt(22)), theme::kBlue);
+        textCenter(canvas, "+", absX+width()-bw-pt(2), absY, bw, height(), float(pt(22)), theme::kBlue);
+        textCenter(canvas, std::to_string(value_), absX, absY, width(), height(), ts(), {txR_,txG_,txB_});
     }
 private:
     int32_t value_=0, min_=0, max_=100, step_=1;
-    uint8_t txR_=220,txG_=220,txB_=220;
-    float textSize_ = 18.0f;
+    uint8_t txR_=0,txG_=0,txB_=0;
+    float textSize_ = 0.0f;  // 0: tamanho do tema
     ChangeCallback onChangedFn_=nullptr; void* onChangedCtx_=nullptr;
 };
 }

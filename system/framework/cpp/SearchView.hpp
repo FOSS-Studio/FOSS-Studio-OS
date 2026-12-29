@@ -3,11 +3,12 @@
 #include <cstdint>
 #include <string>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class SearchView : public View {
 public:
-    SearchView() { setBackgroundColor(0xFF282832); } // Paint.rgb(40,40,50)
+    SearchView() { setBackgroundColor(0xFFE5E5EA); } // Paint.rgb(40,40,50)
     void setQuery(const std::string& q) { query_ = q; }
     const std::string& getQuery() const { return query_; }
     void setHint(const std::string& h) { hint_ = h; }
@@ -16,18 +17,19 @@ public:
     void setOnSearchCallback(SearchCallback cb, void* ctx) { onSearchFn_=cb; onSearchCtx_=ctx; }
     void onClick() override { if (onSearchFn_) onSearchFn_(onSearchCtx_); View::onClick(); }
 
+    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
-        int32_t h = height();
+        const int32_t h = height();
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
-        canvas.fillRoundRect(absX, absY, width(), h, h/2, br,bg,bb,ba);
-        canvas.drawText("\xE2\x8C\x95", absX+10, absY+(int32_t)(h/2.0f+h*0.2f), h*0.55f, 150,150,150);
-        const std::string& disp = query_.empty() ? hint_ : query_;
-        uint8_t r = query_.empty()?120:220, g = query_.empty()?120:220, b = query_.empty()?120:220;
-        canvas.drawText(disp, absX+h+4, absY+(int32_t)(h/2.0f+textSize_/3.0f), textSize_, r,g,b);
+        canvas.fillRoundRect(absX, absY, width(), h, pt(theme::kRadius), br,bg,bb,ba);
+        const int32_t lx = absX+pt(16), ly = absY+h/2-pt(1);
+        canvas.strokeCircle(lx, ly, pt(6), pt(2), 142,142,147,255);
+        for (int32_t i = pt(5); i <= pt(9); i++) canvas.fillCircle(lx+i, ly+i, pt(1), 142,142,147,255);
+        textAt(canvas, query_.empty() ? hint_ : query_, absX+pt(32), absY, h, ts(), query_.empty() ? theme::kPlaceholder : theme::kText);
     }
 private:
     std::string query_, hint_ = "Pesquisar...";
-    float textSize_ = 15.0f;
+    float textSize_ = 0.0f;  // 0: tamanho do tema
     SearchCallback onSearchFn_=nullptr; void* onSearchCtx_=nullptr;
 };
 }

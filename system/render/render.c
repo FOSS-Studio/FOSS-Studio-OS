@@ -32,6 +32,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <math.h>
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
 #include "stb_image.h"
@@ -327,141 +328,85 @@ void canvas_draw_rect(uint64_t handle, int32_t x, int32_t y, int32_t w, int32_t 
     }
 }
 
-// Returns 1 if local point (lx,ly) is inside a rounded rect of size
-// (w,h) with corner radius `radius`, 0 otherwise. Local coords means
-// (0,0) is the rect's own top-left - caller offsets by x,y separately.
-// Shared by both the filled and stroke variants below so the corner
-// math only lives in one place.
-static int point_in_round_rect(int32_t lx, int32_t ly, int32_t w, int32_t h, int32_t radius) {
-    if (lx < 0 || ly < 0 || lx >= w || ly >= h) return 0;
-    if (radius <= 0) return 1;
-
-    int32_t cx = -1, cy = -1; // corner circle center, in local coords
-    if (lx < radius && ly < radius)                 { cx = radius;     cy = radius; }
-    else if (lx >= w - radius && ly < radius)        { cx = w-radius-1; cy = radius; }
-    else if (lx < radius && ly >= h - radius)         { cx = radius;     cy = h-radius-1; }
-    else if (lx >= w - radius && ly >= h - radius)    { cx = w-radius-1; cy = h-radius-1; }
-
-    if (cx >= 0) {
-        int32_t dx = lx - cx, dy = ly - cy;
-        return (dx*dx + dy*dy) <= radius*radius;
-    }
-    return 1; // outside all four corner boxes = inside the "cross" area of the rect
+// Cobertura (0..1) do pixel (lx,ly) num retangulo w x h de cantos redondos: a borda curva sai suave.
+static float round_cov(int32_t lx, int32_t ly, int32_t w, int32_t h, int32_t radius) {
+    if (lx < 0 || ly < 0 || lx >= w || ly >= h) return 0.0f;
+    float qx = fabsf(lx + 0.5f - w * 0.5f) - (w * 0.5f - radius);
+    float qy = fabsf(ly + 0.5f - h * 0.5f) - (h * 0.5f - radius);
+    if (qx <= 0.0f || qy <= 0.0f) return 1.0f;
+    float c = 0.5f - (sqrtf(qx * qx + qy * qy) - radius);
+    return c < 0.0f ? 0.0f : (c > 1.0f ? 1.0f : c);
 }
 
-// Filled rounded rectangle. NOT present in the original JNI version at
-// all (checked: no drawRoundRect equivalent existed anywhere before
-// this) - added because CheckBox (and likely Switch/Chip/CardView/
-// ToggleButton/RadioButton later) need it; Paint.java's Style enum
-// (FILL/STROKE/FILL_AND_STROKE) was already anticipating this
-// capability, it just was never wired up to a real implementation.
+static float disc_cov(int32_t dx, int32_t dy, int32_t radius) {
+    float c = radius + 1.0f - sqrtf((float)(dx * dx + dy * dy));
+    return c < 0.0f ? 0.0f : (c > 1.0f ? 1.0f : c);
+}
+
+static void put_cov(RenderBuffer *buf, int32_t px, int32_t py, int32_t r, int32_t g, int32_t b,
+                    int32_t a, float cov) {
+    if (cov <= 0.0f || !pixel_visible(buf, px, py)) return;
+    blend_px(buf->data + (py * buf->width + px) * 4, r, g, b, (int32_t)(a * cov + 0.5f));
+}
+
+static int32_t clamp_radius(int32_t radius, int32_t w, int32_t h) {
+    int32_t max = (w < h ? w : h) / 2;
+    if (radius > max) radius = max;
+    return radius < 0 ? 0 : radius;
+}
+
 void canvas_draw_round_rect(uint64_t handle, int32_t x, int32_t y, int32_t w, int32_t h,
                              int32_t radius, int32_t r, int32_t g, int32_t b, int32_t a) {
     RenderBuffer *buf = (RenderBuffer*)(intptr_t)handle;
-    if (!buf) return;
-    if (radius < 0) radius = 0;
-    int32_t maxRadius = (w < h ? w : h) / 2;
-    if (radius > maxRadius) radius = maxRadius;
-    if (!box_maybe_visible(buf, x, y, w, h)) return;
-
-    for (int32_t py = y; py < y + h; py++) {
-        for (int32_t px = x; px < x + w; px++) {
-            if (!pixel_visible(buf, px, py)) continue;
-            if (!point_in_round_rect(px - x, py - y, w, h, radius)) continue;
-
-            int32_t idx = (py * buf->width + px) * 4;
-            blend_px(buf->data + idx, r, g, b, a);
-        }
-    }
+    if (!buf || !box_maybe_visible(buf, x, y, w, h)) return;
+    radius = clamp_radius(radius, w, h);
+    for (int32_t py = y; py < y + h; py++)
+        for (int32_t px = x; px < x + w; px++)
+            put_cov(buf, px, py, r, g, b, a, round_cov(px - x, py - y, w, h, radius));
 }
 
-// Stroke-only (outline) rounded rectangle - paints pixels inside the
-// OUTER rounded rect but NOT inside an INNER rounded rect inset by
-// strokeWidth on every side. No strokeWidth field exists anywhere in
-// the original Paint.java, so there's no "correct" value to match -
-// callers pick what looks right (CheckBoxCAPI uses 2px as a
-// reasonable default for a small checkbox border).
+// Contorno: o de fora menos o de dentro.
 void canvas_draw_round_rect_stroke(uint64_t handle, int32_t x, int32_t y, int32_t w, int32_t h,
                                     int32_t radius, int32_t strokeWidth,
                                     int32_t r, int32_t g, int32_t b, int32_t a) {
     RenderBuffer *buf = (RenderBuffer*)(intptr_t)handle;
-    if (!buf) return;
-    if (radius < 0) radius = 0;
+    if (!buf || !box_maybe_visible(buf, x, y, w, h)) return;
     if (strokeWidth < 1) strokeWidth = 1;
-    int32_t maxRadius = (w < h ? w : h) / 2;
-    if (radius > maxRadius) radius = maxRadius;
-    int32_t innerRadius = radius - strokeWidth;
-    if (innerRadius < 0) innerRadius = 0;
-    if (!box_maybe_visible(buf, x, y, w, h)) return;
-
-    for (int32_t py = y; py < y + h; py++) {
+    radius = clamp_radius(radius, w, h);
+    const int32_t iw = w - 2 * strokeWidth, ih = h - 2 * strokeWidth;
+    const int32_t ir = clamp_radius(radius - strokeWidth, iw, ih);
+    for (int32_t py = y; py < y + h; py++)
         for (int32_t px = x; px < x + w; px++) {
-            if (!pixel_visible(buf, px, py)) continue;
-            int32_t lx = px - x, ly = py - y;
-            if (!point_in_round_rect(lx, ly, w, h, radius)) continue;
-
-            int32_t iw = w - 2 * strokeWidth, ih = h - 2 * strokeWidth;
-            if (iw > 0 && ih > 0 &&
-                point_in_round_rect(lx - strokeWidth, ly - strokeWidth, iw, ih, innerRadius)) {
-                continue; // inside the inner cutout - this is the "hole", skip it
-            }
-
-            // sem fast-path aqui: esta é uma função de STROKE, não uma
-            // das "3 de preenchimento sólido" (rect/round_rect/circle)
-            // que a otimização visa.
-            int32_t idx = (py * buf->width + px) * 4;
-            blend_px(buf->data + idx, r, g, b, a);
+            float cov = round_cov(px - x, py - y, w, h, radius);
+            if (iw > 0 && ih > 0)
+                cov -= round_cov(px - x - strokeWidth, py - y - strokeWidth, iw, ih, ir);
+            put_cov(buf, px, py, r, g, b, a, cov);
         }
-    }
 }
 
-// Filled circle - like canvas_draw_round_rect, this never existed
-// anywhere before (not even the JNI version). Needed by Badge,
-// CircleView, FloatingActionButton, RadioButton, SeekBar's thumb,
-// DatePicker's selected-day marker, ViewPager's page dots.
 void canvas_draw_circle(uint64_t handle, int32_t cx, int32_t cy, int32_t radius,
                          int32_t r, int32_t g, int32_t b, int32_t a) {
     RenderBuffer *buf = (RenderBuffer*)(intptr_t)handle;
     if (!buf || radius <= 0) return;
     if (!box_maybe_visible(buf, cx - radius, cy - radius, radius * 2 + 1, radius * 2 + 1)) return;
-
-    for (int32_t py = cy - radius; py <= cy + radius; py++) {
-        for (int32_t px = cx - radius; px <= cx + radius; px++) {
-            if (!pixel_visible(buf, px, py)) continue;
-            int32_t dx = px - cx, dy = py - cy;
-            if (dx*dx + dy*dy > radius*radius) continue;
-
-            int32_t idx = (py * buf->width + px) * 4;
-            blend_px(buf->data + idx, r, g, b, a);
-        }
-    }
+    for (int32_t py = cy - radius; py <= cy + radius; py++)
+        for (int32_t px = cx - radius; px <= cx + radius; px++)
+            put_cov(buf, px, py, r, g, b, a, disc_cov(px - cx, py - cy, radius));
 }
 
-// Stroke-only (ring) circle - same "outer minus inner" technique as
-// canvas_draw_round_rect_stroke. Needed by RadioButton's outer ring,
-// CircleView's optional border.
 void canvas_draw_circle_stroke(uint64_t handle, int32_t cx, int32_t cy, int32_t radius,
                                 int32_t strokeWidth, int32_t r, int32_t g, int32_t b, int32_t a) {
     RenderBuffer *buf = (RenderBuffer*)(intptr_t)handle;
     if (!buf || radius <= 0) return;
     if (strokeWidth < 1) strokeWidth = 1;
-    int32_t innerRadius = radius - strokeWidth;
-    if (innerRadius < 0) innerRadius = 0;
+    const int32_t inner = radius - strokeWidth;
     if (!box_maybe_visible(buf, cx - radius, cy - radius, radius * 2 + 1, radius * 2 + 1)) return;
-
-    for (int32_t py = cy - radius; py <= cy + radius; py++) {
+    for (int32_t py = cy - radius; py <= cy + radius; py++)
         for (int32_t px = cx - radius; px <= cx + radius; px++) {
-            if (!pixel_visible(buf, px, py)) continue;
-            int32_t dx = px - cx, dy = py - cy;
-            int32_t distSq = dx*dx + dy*dy;
-            if (distSq > radius*radius) continue;
-            if (distSq < innerRadius*innerRadius) continue; // inside the hole
-
-            // sem fast-path: função de STROKE, fora do escopo da otimização.
-            int32_t idx = (py * buf->width + px) * 4;
-            blend_px(buf->data + idx, r, g, b, a);
+            float cov = disc_cov(px - cx, py - cy, radius);
+            if (inner > 0) cov -= disc_cov(px - cx, py - cy, inner);
+            put_cov(buf, px, py, r, g, b, a, cov);
         }
-    }
 }
 
 // Decodes one UTF-8 codepoint starting at s[i], advances *i past it,
@@ -486,6 +431,20 @@ static int decode_utf8_codepoint(const unsigned char* s, int* i) {
         *i += 4; return cp;
     }
     (*i)++; return c; // malformed - fall back to raw byte, don't crash
+}
+
+// Largura em pixels que canvas_draw_text ocupa.
+int32_t canvas_measure_text(const char* text, float size) {
+    if (!font_loaded || !text) return 0;
+    const float scale = stbtt_ScaleForPixelHeight(&font, size);
+    const unsigned char* u = (const unsigned char*)text;
+    int i = 0, width = 0;
+    while (u[i]) {
+        int advance, lsb;
+        stbtt_GetCodepointHMetrics(&font, decode_utf8_codepoint(u, &i), &advance, &lsb);
+        width += (int)(advance * scale);
+    }
+    return width;
 }
 
 void canvas_draw_text(uint64_t handle, const char* text,

@@ -7,11 +7,12 @@
 #include <string>
 #include <vector>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class ViewPager : public View {
 public:
-    ViewPager() { setBackgroundColor(0xFF191923); } // Paint.rgb(25,25,35)
+    ViewPager() { setBackgroundColor(0xFFF2F2F7); } // Paint.rgb(25,25,35)
     void addPage(const std::string& title) { pageTitles_.push_back(title); }
     int32_t getCurrentPage() const { return currentPage_; }
     void setPage(int32_t p) { if (p>=0 && p<(int32_t)pageTitles_.size()) currentPage_=p; }
@@ -29,26 +30,26 @@ public:
 
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         View::draw(canvas, absX, absY);
-        canvas.fillRect(absX, absY, width(), height()-30, 35,35,48,255);
+        canvas.fillRect(absX, absY, width(), height()-pt(30), 255,255,255,255);
         if (!pageTitles_.empty()) {
-            std::string title = "Pagina: " + pageTitles_[currentPage_];
-            canvas.drawText(title, absX+20, absY+height()/2, 16.0f, txR_,txG_,txB_);
+            const std::string& title = pageTitles_[currentPage_];
+            textCenter(canvas, title, absX, absY, width(), height()-pt(30), float(pt(17)), {txR_,txG_,txB_});
         }
         if (!pageTitles_.empty()) {
-            int32_t total=(int32_t)pageTitles_.size(), spacing=16;
+            int32_t total=(int32_t)pageTitles_.size(), spacing=pt(16);
             int32_t startX = absX+width()/2-(total*spacing)/2;
             for (int32_t i=0;i<total;i++) {
                 bool active = (i==currentPage_);
-                canvas.fillCircle(startX+i*spacing, absY+height()-12, active?5:3, active?indR_:inR_, active?indG_:inG_, active?indB_:inB_, 255);
+                canvas.fillCircle(startX+i*spacing, absY+height()-pt(14), pt(4), active?indR_:inR_, active?indG_:inG_, active?indB_:inB_, 255);
             }
         }
     }
 private:
     std::vector<std::string> pageTitles_;
     int32_t currentPage_ = 0;
-    uint8_t indR_=80,indG_=140,indB_=255;
-    uint8_t inR_=60,inG_=60,inB_=80;
-    uint8_t txR_=220,txG_=220,txB_=220;
+    uint8_t indR_=0,indG_=0,indB_=0;
+    uint8_t inR_=198,inG_=198,inB_=200;
+    uint8_t txR_=0,txG_=0,txB_=0;
     ChangeCallback onChangedFn_=nullptr; void* onChangedCtx_=nullptr;
 };
 }

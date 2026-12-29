@@ -23,6 +23,7 @@
 #include <string>
 
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 
 namespace rootos {
@@ -41,22 +42,22 @@ public:
     bool isBold() const { return bold_; }
     const std::string& getGravity() const { return gravity_; }
 
+    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         View::draw(canvas, absX, absY); // background, if set
         if (!text_.empty()) {
             // Matches original: ty = y - wy + textSize (baseline offset
             // by the text size itself). absY already IS the "y - wy"
             // part (drawTreeAt already subtracted/accumulated parent
-            // offsets), so we just add textSize_ here.
-            int32_t ty = absY + static_cast<int32_t>(textSize_);
-            canvas.drawText(text_, absX, ty, textSize_, txR_, txG_, txB_);
+            // offsets), so we just add ts() here.
+                        textAt(canvas, text_, absX, absY, height(), ts(), {txR_, txG_, txB_});
         }
     }
 
 private:
     std::string text_;
-    uint8_t txR_ = 255, txG_ = 255, txB_ = 255; // default white, matches Paint.rgb(255,255,255)
-    float textSize_ = 16.0f;
+    uint8_t txR_ = 0, txG_ = 0, txB_ = 0; // default white, matches Paint.rgb(255,255,255)
+    float textSize_ = 0.0f;  // 0: tamanho do tema
     bool bold_ = false;
     std::string gravity_ = "left";
 };

@@ -33,6 +33,9 @@ void window_close(uint64_t handle);
 int32_t window_width(uint64_t handle);
 int32_t window_height(uint64_t handle);
 
+// Pixels por ponto (largura da tela / 390); vale depois de window_connect.
+float window_scale(uint64_t handle);
+
 // Troca a fonte de todos os textos. 1: carregada.
 int32_t components_load_font(const char* path);
 

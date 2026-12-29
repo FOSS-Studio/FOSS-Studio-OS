@@ -7,27 +7,26 @@
 #include <string>
 #include <vector>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class AutoCompleteTextView : public View {
 public:
-    AutoCompleteTextView() { setBackgroundColor(0xFF232328); } // Paint.rgb(35,35,40)
+    AutoCompleteTextView() { setBackgroundColor(0xFFE5E5EA); } // Paint.rgb(35,35,40)
     void setText(const std::string& t) { text_ = t; }
     const std::string& getText() const { return text_; }
     void setHint(const std::string& h) { hint_ = h; }
     void setSuggestions(const std::vector<std::string>& s) { suggestions_ = s; }
+    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
-        canvas.fillRoundRect(absX, absY, width(), height(), 8, br,bg,bb,ba);
-        canvas.strokeRoundRect(absX, absY, width(), height(), 8, 1, 80,80,100,255);
-        const std::string& disp = text_.empty() ? hint_ : text_;
-        uint8_t r = text_.empty()?120:220, g = text_.empty()?120:220, b = text_.empty()?120:220;
-        canvas.drawText(disp, absX+10, absY+(int32_t)(height()/2.0f+textSize_/3.0f), textSize_, r,g,b);
-        canvas.drawText("\xE2\x96\xBC", absX+width()-20, absY+(int32_t)(height()/2.0f+5.0f), 14.0f, 150,150,150);
+        canvas.fillRoundRect(absX, absY, width(), height(), pt(theme::kRadius), br,bg,bb,ba);
+        textAt(canvas, text_.empty() ? hint_ : text_, absX+pt(10), absY, height(), ts(), text_.empty() ? theme::kPlaceholder : theme::kText);
+        textAt(canvas, "\xE2\x96\xBC", absX+width()-pt(24), absY, height(), float(pt(13)), theme::kPlaceholder);
     }
 private:
     std::string text_, hint_;
     std::vector<std::string> suggestions_;
-    float textSize_ = 15.0f;
+    float textSize_ = 0.0f;  // 0: tamanho do tema
 };
 }

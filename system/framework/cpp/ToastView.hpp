@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <string>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class ToastView : public View {
@@ -28,8 +29,8 @@ public:
 
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
-        canvas.fillRoundRect(absX, absY, width(), height(), 25, br,bg,bb,ba);
-        canvas.drawText(text_, absX+16, absY+(int32_t)(height()/2.0f+6.0f), 15.0f, 255,255,255);
+        canvas.fillRoundRect(absX, absY, width(), height(), height()/2, br,bg,bb,ba);
+        textCenter(canvas, text_, absX, absY, width(), height(), float(pt(15)), theme::kWhite);
     }
 private:
     std::string text_;

@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.11 — E1 dos componentes (patch 0159)
+
+- Estado, tarefa, índice e REV-031.
+
 ## 1.10 — Plano dos componentes (patch 0157)
 
 - `SPECS/componentes-ios.md` e FSOS-007.

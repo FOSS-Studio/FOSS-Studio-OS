@@ -14,11 +14,12 @@
 #include <cstdint>
 #include <string>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class SnackbarView : public View {
 public:
-    SnackbarView() { setBackgroundColor(0xFF32323C); } // Paint.rgb(50,50,60)
+    SnackbarView() { setBackgroundColor(0xF02C2C2E); } // Paint.rgb(50,50,60)
     void setText(const std::string& t) { text_ = t; }
     void setActionText(const std::string& a) { action_ = a; hasAction_ = true; }
 
@@ -33,11 +34,11 @@ public:
 
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
-        canvas.fillRoundRect(absX, absY, width(), height(), 8, br,bg,bb,ba);
-        canvas.drawText(text_, absX+16, absY+(int32_t)(height()/2.0f+5.0f), 14.0f, 255,255,255);
+        canvas.fillRoundRect(absX, absY, width(), height(), pt(theme::kRadius), br,bg,bb,ba);
+        textAt(canvas, text_, absX+pt(16), absY, height(), float(pt(15)), theme::kWhite);
         if (hasAction_) {
-            int32_t ax = absX+width()-(int32_t)(action_.size()*9)-16;
-            canvas.drawText(action_, ax, absY+(int32_t)(height()/2.0f+5.0f), 14.0f, 100,180,255);
+            int32_t ax = absX+width()-Canvas::measureText(action_, float(pt(15)))-pt(16);
+            textAt(canvas, action_, ax, absY, height(), float(pt(15)), {100,180,255});
         }
     }
 private:

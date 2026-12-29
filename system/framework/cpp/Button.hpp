@@ -25,6 +25,7 @@
 #include <string>
 
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 
 namespace rootos {
@@ -35,7 +36,7 @@ public:
         // Default light-gray background, opaque - matches the old
         // hardcoded default (200,200,200,255) from before this class
         // used the inherited background color.
-        setBackgroundColor(0xFFC8C8C8);
+        setBackgroundColor(0xFFE5E5EA);
     }
 
     void setText(const std::string& text) { text_ = text; }
@@ -48,13 +49,9 @@ public:
     // absX/absY are this button's absolute position on the canvas -
     // already resolved by View::drawTreeAt() from the parent chain.
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
-        View::draw(canvas, absX, absY); // paints background, if set
-        if (!text_.empty()) {
-            // Rough vertical centering guess (half the button height).
-            // Real centering needs font ascent/descent metrics.
-            canvas.drawText(text_, absX + 8, absY + height() / 2, 16.0f,
-                             txR_, txG_, txB_);
-        }
+        uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
+        canvas.fillRoundRect(absX, absY, width(), height(), pt(theme::kRadius), br,bg,bb,ba);
+        if (!text_.empty()) textCenter(canvas, text_, absX, absY, width(), height(), float(pt(theme::kBody)), {txR_, txG_, txB_});
     }
 
 private:

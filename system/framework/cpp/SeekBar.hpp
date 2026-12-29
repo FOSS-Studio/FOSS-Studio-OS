@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <string>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class SeekBar : public View {
@@ -31,21 +32,22 @@ public:
     }
 
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
-        int32_t th=6, ty = absY + (height()-th)/2;
-        canvas.fillRoundRect(absX, ty, width(), th, 3, tR_,tG_,tB_,255);
+        int32_t th=pt(4), ty = absY + (height()-th)/2;
+        canvas.fillRoundRect(absX, ty, width(), th, th/2, tR_,tG_,tB_,255);
         float pct = (max_ != min_) ? (float)(value_-min_)/(float)(max_-min_) : 0.0f;
         int32_t fw = (int32_t)(width() * pct);
-        if (fw > 0) canvas.fillRoundRect(absX, ty, fw, th, 3, fR_,fG_,fB_,255);
-        int32_t tx = absX + fw, tr = 10;
+        if (fw > 0) canvas.fillRoundRect(absX, ty, fw, th, th/2, fR_,fG_,fB_,255);
+        int32_t tx = absX + fw, tr = pt(14);
+        canvas.fillCircle(tx, absY + height()/2 + pt(1), tr, 0,0,0,40);
         canvas.fillCircle(tx, absY + height()/2, tr, thR_,thG_,thB_,255);
         if (showValue_) {
-            canvas.drawText(std::to_string(value_), absX + width() + 6, absY + height()/2 + 5, 12.0f, 180,180,180);
+            textAt(canvas, std::to_string(value_), absX + width() + pt(16), absY, height(), float(pt(13)), theme::kSecondary);
         }
     }
 private:
     int32_t value_ = 50, min_ = 0, max_ = 100;
-    uint8_t tR_=60,tG_=60,tB_=70;
-    uint8_t fR_=80,fG_=140,fB_=255;
+    uint8_t tR_=229,tG_=229,tB_=234;
+    uint8_t fR_=0,fG_=122,fB_=255;
     uint8_t thR_=255,thG_=255,thB_=255;
     bool showValue_ = true;
     ChangeCallback onChangedFn_=nullptr; void* onChangedCtx_=nullptr;

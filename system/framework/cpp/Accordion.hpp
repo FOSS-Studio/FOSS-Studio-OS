@@ -4,12 +4,13 @@
 #include <string>
 #include <vector>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class Accordion : public View {
 public:
     struct Item { std::string title, content; bool expanded=false; };
-    Accordion() { setBackgroundColor(0xFF1C1C28); } // Paint.rgb(28,28,40)
+    Accordion() { setBackgroundColor(0xFFFFFFFF); } // Paint.rgb(28,28,40)
     void addItem(const std::string& title, const std::string& content) {
         items_.push_back({title, content, false});
         recalcHeight();
@@ -32,12 +33,12 @@ public:
         for (auto& it : items_) {
             canvas.fillRect(absX, cy, width(), headerH_, hR_,hG_,hB_,255);
             std::string label = (it.expanded ? "\xE2\x96\xBC " : "\xE2\x96\xB6 ") + it.title;
-            canvas.drawText(label, absX+14, cy+(int32_t)(headerH_/2.0f+5.0f), 14.0f, txR_,txG_,txB_);
-            canvas.fillRect(absX, cy+headerH_-1, width(), 1, 50,50,68,255);
+            textAt(canvas, label, absX+pt(16), cy, headerH_, float(pt(17)), {txR_,txG_,txB_});
+            canvas.fillRect(absX, cy+headerH_-1, width(), 1, 198,198,200,255);
             cy += headerH_;
             if (it.expanded) {
                 canvas.fillRect(absX, cy, width(), contentH_, cR_,cG_,cB_,255);
-                canvas.drawText(it.content, absX+20, cy+(int32_t)(contentH_/2.0f+5.0f), 13.0f, 180,180,200);
+                textAt(canvas, it.content, absX+pt(16), cy, contentH_, float(pt(15)), theme::kSecondary);
                 cy += contentH_;
             }
         }
@@ -49,9 +50,9 @@ private:
         setSize(width(), h);
     }
     std::vector<Item> items_;
-    uint8_t hR_=38,hG_=38,hB_=55;
-    uint8_t cR_=28,cG_=28,cB_=42;
-    uint8_t txR_=220,txG_=220,txB_=220;
-    int32_t headerH_ = 44, contentH_ = 80;
+    uint8_t hR_=255,hG_=255,hB_=255;
+    uint8_t cR_=242,cG_=242,cB_=247;
+    uint8_t txR_=0,txG_=0,txB_=0;
+    int32_t headerH_ = pt(theme::kRow), contentH_ = pt(80);
 };
 }

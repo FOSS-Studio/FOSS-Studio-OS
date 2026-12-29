@@ -20,6 +20,7 @@
 
 #include "../../dds/client.h"
 #include "Canvas.hpp"
+#include "Theme.hpp"
 #include "View.hpp"
 
 namespace rootos {
@@ -119,12 +120,14 @@ public:
     int32_t width() const { return root_.width(); }
     int32_t height() const { return root_.height(); }
     View& rootView() { return root_; }
+    float scale() const { return g_uiScale; }
 
 private:
     void adoptSize() {
         generation_ = dds_.generation(win_);
         const int32_t w = int32_t(dds_.width(win_)), h = int32_t(dds_.height(win_));
         canvas_ = std::make_unique<Canvas>(w, h);
+        g_uiScale = float(w) / 390.0f;
         root_.setSize(w, h);
         pressed_ = nullptr;
         invalidate();

@@ -20,6 +20,12 @@ Não chame `window_destroy` de dentro de um callback.
 
 `make -C system/framework/cpp test`
 
+## Visual e escala
+
+Tema claro em `Theme.hpp`; bordas suaves em `system/render`. As medidas internas são em pontos (largura da tela / 390);
+posição, tamanho e `*_set_text_size` do app seguem em pixels. `window_scale()` converte. Crie as Views depois de
+`window_connect`: antes dele a escala é 1.
+
 ## Falta
 
-Campo de texto com teclado, rolagem por arrasto, suavização de bordas e tema (visual).
+Campo de texto com teclado e rolagem por arrasto.

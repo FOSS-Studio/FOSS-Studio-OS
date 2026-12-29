@@ -2,11 +2,12 @@
 #pragma once
 #include <cstdint>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class CardView : public View {
 public:
-    CardView() { setBackgroundColor(0xFF262630); } // Paint.rgb(38,38,48)
+    CardView() { setBackgroundColor(0xFFFFFFFF); } // Paint.rgb(38,38,48)
     void setBorderColor(uint8_t r,uint8_t g,uint8_t b) { bR_=r;bG_=g;bB_=b; }
     void setRadius(int32_t r) { radius_ = r; }
     void setElevation(int32_t e) { elevation_ = e; }
@@ -19,7 +20,7 @@ public:
         canvas.strokeRoundRect(absX, absY, width(), height(), radius_, 1, bR_,bG_,bB_,255);
     }
 private:
-    uint8_t bR_=60,bG_=60,bB_=75;
-    int32_t radius_ = 12, elevation_ = 4;
+    uint8_t bR_=229,bG_=229,bB_=234;
+    int32_t radius_ = pt(theme::kCardRadius), elevation_ = 0;
 };
 }

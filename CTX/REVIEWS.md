@@ -190,6 +190,9 @@ Toca o isolamento dos apps (`spawnd`). Testes e limites no HANDOFF da FSOS-006. 
 ### REV-027 — Framework no DDS atual (patch 0153) · SELF-REVIEW · 29/12 · APROVADO COM PENDÊNCIAS
 Testes e limites: `WORK/ACTIVE/FSOS-006/HANDOFF.md`. NOT RUN: aarch64, QEMU, aparelho. Falta CROSS-REVIEW.
 
+### REV-031 — Componentes, E1 (patch 0159) · SELF-REVIEW · 29/12 · APROVADO COM PENDÊNCIAS
+`make -C system/framework/cpp test`; compilação ARM64; fotos da vitrine. NOT RUN: QEMU, aparelho. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-021 · MEDIUM · RESOLVIDO (patch 0149)

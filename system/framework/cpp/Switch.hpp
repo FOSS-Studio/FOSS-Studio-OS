@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class Switch : public View {
@@ -20,24 +21,24 @@ public:
     void setOnChangedCallback(ChangeCallback cb, void* ctx) { onChangedFn_=cb; onChangedCtx_=ctx; }
     void onClick() override { toggle(); View::onClick(); }
 
+    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
-        int32_t tw=44, th=24, ty = absY + (height()-th)/2;
+        int32_t tw=pt(51), th=pt(31), ty = absY + (height()-th)/2;
         if (on_) canvas.fillRoundRect(absX, ty, tw, th, th/2, onR_,onG_,onB_,255);
         else     canvas.fillRoundRect(absX, ty, tw, th, th/2, offR_,offG_,offB_,255);
-        int32_t tx = on_ ? (absX + tw - th + 2) : (absX + 2);
-        canvas.fillCircle(tx + th/2 - 2, ty + th/2, th/2 - 3, 255,255,255,255);
+        int32_t tx = on_ ? (absX + tw - th) : absX;
+        canvas.fillCircle(tx + th/2, ty + th/2, th/2 - pt(2), 255,255,255,255);
         if (!text_.empty()) {
-            int32_t ty2 = absY + static_cast<int32_t>(height()/2.0f + textSize_/3.0f);
-            canvas.drawText(text_, absX + tw + 10, ty2, textSize_, txR_, txG_, txB_);
+                        textAt(canvas, text_, absX + tw + pt(10), absY, height(), ts(), {txR_, txG_, txB_});
         }
     }
 private:
     bool on_ = false;
     std::string text_;
-    uint8_t txR_=220, txG_=220, txB_=220;
-    float textSize_ = 15.0f;
-    uint8_t onR_=80, onG_=140, onB_=255;
-    uint8_t offR_=80, offG_=80, offB_=80;
+    uint8_t txR_=0, txG_=0, txB_=0;
+    float textSize_ = 0.0f;  // 0: tamanho do tema
+    uint8_t onR_=52, onG_=199, onB_=89;
+    uint8_t offR_=209, offG_=209, offB_=214;
     ChangeCallback onChangedFn_=nullptr; void* onChangedCtx_=nullptr;
 };
 }

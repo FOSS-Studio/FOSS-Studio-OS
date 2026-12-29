@@ -32,6 +32,7 @@
 #include <string>
 
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 
 namespace rootos {
@@ -67,34 +68,23 @@ public:
         View::onClick();
     }
 
+    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
-        static constexpr int32_t kBoxSize = 20;
-        static constexpr int32_t kBorderRadius = 4;
-        static constexpr int32_t kBorderStroke = 2;
-        static constexpr int32_t kCheckRadius = 3;
-
-        int32_t boxY = absY + (height() - kBoxSize) / 2;
-
-        canvas.strokeRoundRect(absX, boxY, kBoxSize, kBoxSize,
-                                kBorderRadius, kBorderStroke,
-                                120, 120, 120, 255); // fixed border gray, matches original
-
+        const int32_t box = pt(22), boxY = absY + (height() - box) / 2;
         if (checked_) {
-            canvas.fillRoundRect(absX + 3, boxY + 3, kBoxSize - 6, kBoxSize - 6,
-                                  kCheckRadius, ckR_, ckG_, ckB_, 255);
+            canvas.fillRoundRect(absX, boxY, box, box, pt(6), ckR_, ckG_, ckB_, 255);
+            textCenter(canvas, "\xE2\x9C\x93", absX, boxY, box, box, float(pt(16)), theme::kWhite);
+        } else {
+            canvas.strokeRoundRect(absX, boxY, box, box, pt(6), pt(1.5f), 198, 198, 200, 255);
         }
-
-        if (!text_.empty()) {
-            int32_t ty = absY + static_cast<int32_t>(height() / 2.0f + textSize_ / 3.0f);
-            canvas.drawText(text_, absX + kBoxSize + 8, ty, textSize_, txR_, txG_, txB_);
-        }
+        textAt(canvas, text_, absX + box + pt(8), absY, height(), ts(), {txR_, txG_, txB_});
     }
 
 private:
     bool checked_ = false;
     std::string text_;
-    uint8_t txR_ = 220, txG_ = 220, txB_ = 220; // default light gray, matches Paint.rgb(220,220,220)
-    float textSize_ = 15.0f;
+    uint8_t txR_ = 0, txG_ = 0, txB_ = 0; // default light gray, matches Paint.rgb(220,220,220)
+    float textSize_ = 0.0f;  // 0: tamanho do tema
     uint8_t ckR_ = 80, ckG_ = 140, ckB_ = 255;  // default blue, matches Paint.rgb(80,140,255)
 
     ChangeCallback onChangedFn_  = nullptr;

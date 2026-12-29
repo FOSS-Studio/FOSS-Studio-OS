@@ -16,6 +16,7 @@
 #include <map>
 #include <string>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class RadioButton : public View {
@@ -75,15 +76,12 @@ public:
         View::onClick();
     }
 
+    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
-        int32_t r = 10;
-        int32_t cx = absX + r, cy = absY + height()/2;
-        canvas.strokeCircle(cx, cy, r, 1, 120,120,120,255);
-        if (checked_) canvas.fillCircle(cx, cy, r-4, ckR_, ckG_, ckB_, 255);
-        if (!text_.empty()) {
-            int32_t ty = absY + static_cast<int32_t>(height()/2.0f + textSize_/3.0f);
-            canvas.drawText(text_, absX + r*2 + 8, ty, textSize_, txR_, txG_, txB_);
-        }
+        const int32_t r = pt(11), cx = absX + r, cy = absY + height()/2;
+        canvas.strokeCircle(cx, cy, r, pt(1.5f), 198, 198, 200, 255);
+        if (checked_) canvas.fillCircle(cx, cy, r - pt(4), ckR_, ckG_, ckB_, 255);
+        textAt(canvas, text_, absX + r*2 + pt(8), absY, height(), ts(), {txR_, txG_, txB_});
     }
 private:
     // Shared registry: groupId -> every exclusive-mode RadioButton
@@ -105,8 +103,8 @@ private:
 
     bool checked_ = false;
     std::string text_;
-    uint8_t txR_=220, txG_=220, txB_=220;
-    float textSize_ = 15.0f;
+    uint8_t txR_=0, txG_=0, txB_=0;
+    float textSize_ = 0.0f;  // 0: tamanho do tema
     uint8_t ckR_=80, ckG_=140, ckB_=255;
     std::string groupId_;
     bool exclusive_ = false;

@@ -13,7 +13,7 @@ Uma tarefa ativa não deve ser substituída por uma abordagem nova sem registrar
 | FSOS-004 | Teclado na tela, etapas 1 e 2 | DONE | `main` | `dcb9c30` | provado pelo proprietário em 29/12 |
 | FSOS-005 | Botões Voltar e Início | DONE | `main` | `66a16c4` | provado pelo proprietário em 29/12 |
 | FSOS-006 | Framework no DDS atual (P-003, 1 a 4) | VALIDATION | `main` | patch 0154 | ver a vitrine no aparelho |
-| FSOS-007 | Componentes no estilo do iOS | APPROVED | `main` | — | E1 do plano |
+| FSOS-007 | Componentes no estilo do iOS | IN_PROGRESS | `main` | patch 0159 | ver a E1 no aparelho; depois E2 |
 
 ## Estados de tarefa
 

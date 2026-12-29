@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class TabView : public View {
@@ -27,26 +28,23 @@ public:
         }
     }
 
+    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(15)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
-        View::draw(canvas, absX, absY);
         if (tabs_.empty()) return;
-        int32_t tw = width()/(int32_t)tabs_.size();
+        fill(canvas, absX, absY, width(), height(), pt(9), theme::kFill);
+        const int32_t tw = width()/(int32_t)tabs_.size(), m = pt(2);
         for (int32_t i=0;i<(int32_t)tabs_.size();i++) {
-            int32_t tx = absX + i*tw;
-            bool active = (i==selected_);
-            if (active) canvas.fillRect(tx, absY, tw, height(), acR_,acG_,acB_,255);
-            const std::string& label = tabs_[i];
-            int32_t lx = tx+tw/2-(int32_t)(label.size()*textSize_*0.28f);
-            canvas.drawText(label, lx, absY+(int32_t)(height()/2.0f+textSize_/3.0f), textSize_, txR_,txG_,txB_);
-            if (active) canvas.fillRect(tx, absY+height()-3, tw, 3, indR_,indG_,indB_,255);
+            const int32_t tx = absX + i*tw;
+            if (i == selected_) fill(canvas, tx+m, absY+m, tw-2*m, height()-2*m, pt(7), theme::kSurface);
+            textCenter(canvas, tabs_[i], tx, absY, tw, height(), ts(), {txR_,txG_,txB_});
         }
     }
 private:
     std::vector<std::string> tabs_;
     int32_t selected_ = 0;
     uint8_t acR_=80,acG_=140,acB_=255;
-    uint8_t txR_=220,txG_=220,txB_=220;
-    float textSize_ = 14.0f;
+    uint8_t txR_=0,txG_=0,txB_=0;
+    float textSize_ = 0.0f;  // 0: tamanho do tema
     uint8_t indR_=80,indG_=140,indB_=255;
     ChangeCallback onChangedFn_=nullptr; void* onChangedCtx_=nullptr;
 };

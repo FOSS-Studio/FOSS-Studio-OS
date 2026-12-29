@@ -7,11 +7,12 @@
 #include <cstdio>
 #include <string>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class DatePicker : public View {
 public:
-    DatePicker() { setBackgroundColor(0xFF23232D); } // Paint.rgb(35,35,45)
+    DatePicker() { setBackgroundColor(0xFFFFFFFF); } // Paint.rgb(35,35,45)
     void setDay(int32_t d) { day_ = d<1?1:(d>31?31:d); }
     void setMonth(int32_t m) { month_ = m<1?1:(m>12?12:m); }
     void setYear(int32_t y) { year_ = y; }
@@ -22,43 +23,39 @@ public:
     using ChangeCallback = void(*)(void*);
     void setOnChangedCallback(ChangeCallback cb, void* ctx) { onChangedFn_=cb; onChangedCtx_=ctx; }
 
+    // Cabecalho (2 linhas) e 4 semanas: encolhe para caber na altura que o app deu.
+    int32_t row() const { return std::min(pt(32), height() / 6); }
     void onClickAt(int32_t localX, int32_t localY) override {
-        if (localY < 70) return; // header/weekday row, not a day cell
-        int32_t cw = width() / 7;
-        int32_t col = localX / cw;
-        int32_t row = (localY - 70) / 24;
-        int32_t d = row*7 + col + 1;
+        const int32_t rh = row(), head = 2*rh;
+        if (rh <= 0 || localY < head) return;  // cabecalho e dias da semana
+        const int32_t cw = width() / 7;
+        if (cw <= 0) return;
+        const int32_t d = (localY - head) / rh * 7 + localX / cw + 1;
         if (d >= 1 && d <= 28) { setDay(d); if (onChangedFn_) onChangedFn_(onChangedCtx_); }
     }
 
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         static const char* MONTHS[] = {"Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"};
-        uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
-        canvas.fillRoundRect(absX, absY, width(), height(), 12, br,bg,bb,ba);
-        canvas.fillRoundRect(absX, absY, width(), 40, 12, hR_,hG_,hB_,255);
-        std::string header = std::string(MONTHS[month_-1]) + " " + std::to_string(year_);
-        canvas.drawText(header, absX+width()/2-(int32_t)(header.size()*8.0f), absY+26, 15.0f, 255,255,255);
-        canvas.drawText("\xE2\x97\x80", absX+8, absY+26, 15.0f, 255,255,255);
-        canvas.drawText("\xE2\x96\xB6", absX+width()-22, absY+26, 15.0f, 255,255,255);
         static const char* DAYS[] = {"D","S","T","Q","Q","S","S"};
-        int32_t cw = width()/7;
-        for (int32_t i=0;i<7;i++) canvas.drawText(DAYS[i], absX+i*cw+cw/2-5, absY+58, 12.0f, 150,150,170);
+        uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
+        canvas.fillRoundRect(absX, absY, width(), height(), pt(theme::kCardRadius), br,bg,bb,ba);
+        const int32_t cw = width()/7, rh = row(), head = 2*rh, title = rh*5/4, side = pt(40);
+        const float body = std::min(float(pt(17)), rh*0.65f);
+        const std::string header = std::string(MONTHS[month_-1]) + " " + std::to_string(year_);
+        textCenter(canvas, header, absX, absY, width(), title, body, theme::kText);
+        textCenter(canvas, "\xE2\x80\xB9", absX, absY, side, title, title*0.8f, theme::kBlue);
+        textCenter(canvas, "\xE2\x80\xBA", absX+width()-side, absY, side, title, title*0.8f, theme::kBlue);
+        for (int32_t i=0;i<7;i++) textCenter(canvas, DAYS[i], absX+i*cw, absY+title, cw, head-title, body*0.75f, theme::kPlaceholder);
         for (int32_t d=1; d<=28; d++) {
-            int32_t col=(d-1)%7, row=(d-1)/7;
-            int32_t dx = absX+col*cw+cw/2-7, dy = absY+70+row*24;
-            if (d == day_) {
-                canvas.fillCircle(dx+7, dy-5, 12, acR_,acG_,acB_,255);
-                canvas.drawText(std::to_string(d), dx, dy, 13.0f, 255,255,255);
-            } else {
-                canvas.drawText(std::to_string(d), dx, dy, 13.0f, txR_,txG_,txB_);
-            }
+            const int32_t x = absX+(d-1)%7*cw, y = absY+head+(d-1)/7*rh;
+            if (d == day_) canvas.fillCircle(x+cw/2, y+rh/2, rh/2, acR_,acG_,acB_,255);
+            textCenter(canvas, std::to_string(d), x, y, cw, rh, body, d == day_ ? theme::kWhite : theme::Color{txR_,txG_,txB_});
         }
     }
 private:
     int32_t day_=1, month_=1, year_=2025;
-    uint8_t txR_=220,txG_=220,txB_=220;
-    uint8_t hR_=40,hG_=80,hB_=140;
-    uint8_t acR_=80,acG_=140,acB_=255;
+    uint8_t txR_=0,txG_=0,txB_=0;
+        uint8_t acR_=0,acG_=122,acB_=255;
     ChangeCallback onChangedFn_=nullptr; void* onChangedCtx_=nullptr;
 };
 }

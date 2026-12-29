@@ -4,11 +4,12 @@
 #include <string>
 #include <vector>
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class ListView : public View {
 public:
-    ListView() { setBackgroundColor(0xFF1C1C23); } // Paint.rgb(28,28,35)
+    ListView() { setBackgroundColor(0xFFFFFFFF); } // Paint.rgb(28,28,35)
     void addItem(const std::string& item) { items_.push_back(item); }
     void clearItems() { items_.clear(); selected_ = -1; }
     int32_t getSelected() const { return selected_; }
@@ -20,30 +21,31 @@ public:
     void setOnItemClickCallback(ClickCallback cb, void* ctx) { onItemClickFn_=cb; onItemClickCtx_=ctx; }
 
     void onClickAt(int32_t, int32_t localY) override {
-        int32_t idx = localY / itemHeight_;
+        int32_t idx = localY / row();
         if (idx >= 0 && idx < (int32_t)items_.size()) {
             selected_ = idx;
             if (onItemClickFn_) onItemClickFn_(onItemClickCtx_);
         }
     }
 
+    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         View::draw(canvas, absX, absY);
-        int32_t visibleItems = height() / itemHeight_;
-        for (int32_t i = 0; i < (int32_t)items_.size() && i <= visibleItems; i++) {
-            int32_t iy = absY + i*itemHeight_;
-            if (iy > absY + height()) break;
-            if (i == selected_) canvas.fillRect(absX, iy, width(), itemHeight_, 40,80,140,255);
-            canvas.drawText(items_[i], absX+12, iy+(int32_t)(itemHeight_/2.0f+textSize_/3.0f), textSize_, txR_,txG_,txB_);
-            if (i < (int32_t)items_.size()-1) canvas.fillRect(absX, iy+itemHeight_-1, width(), 1, 50,50,60,255);
+        const int32_t rh = row();
+        for (int32_t i = 0; i < (int32_t)items_.size() && i*rh < height(); i++) {
+            const int32_t iy = absY + i*rh;
+            if (i == selected_) fill(canvas, absX, iy, width(), rh, 0, theme::kPressed);
+            textAt(canvas, items_[i], absX+pt(theme::kMargin), iy, rh, ts(), {txR_,txG_,txB_});
+            if (i < (int32_t)items_.size()-1) canvas.fillRect(absX+pt(theme::kMargin), iy+rh-1, width()-pt(theme::kMargin), 1, 198,198,200,255);
         }
     }
 private:
     std::vector<std::string> items_;
     int32_t selected_ = -1;
-    uint8_t txR_=220,txG_=220,txB_=220;
-    float textSize_ = 15.0f;
-    int32_t itemHeight_ = 44;
+    uint8_t txR_=0,txG_=0,txB_=0;
+    float textSize_ = 0.0f;  // 0: tamanho do tema
+    int32_t itemHeight_ = 0;
+    int32_t row() const { return itemHeight_ > 0 ? itemHeight_ : pt(theme::kRow); }
     ClickCallback onItemClickFn_=nullptr; void* onItemClickCtx_=nullptr;
 };
 }

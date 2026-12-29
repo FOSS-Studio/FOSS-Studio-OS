@@ -15,6 +15,7 @@
 #include <cstdint>
 
 #include "View.hpp"
+#include "Theme.hpp"
 #include "Canvas.hpp"
 
 namespace rootos {
@@ -32,7 +33,7 @@ public:
     }
 
 private:
-    uint8_t r_ = 60, g_ = 60, b_ = 70; // default dark gray, matches Paint.rgb(60,60,70)
+    uint8_t r_ = 198, g_ = 198, b_ = 200; // default dark gray, matches Paint.rgb(60,60,70)
     bool vertical_ = false;
 };
 

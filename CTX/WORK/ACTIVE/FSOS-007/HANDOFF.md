@@ -1,10 +1,10 @@
 # FSOS-007 — Handoff (plano)
 
-**Estado:** APPROVED (estilo pedido pelo proprietário em 29/12). Nenhum código desta tarefa foi escrito.
+**Estado:** IN_PROGRESS. E1 feita (patch 0159, base `afcaef9`), mandada pelo proprietário em 29/12 (\"E1\").
 
 ## Plano, na ordem; um patch por etapa
 
-- [ ] **E1. Base.** Escala em pontos nas medidas internas; `canvas_measure_text`; texto centralizado; bordas
+- [x] **E1. Base.** Escala em pontos nas medidas internas; `canvas_measure_text`; texto centralizado; bordas
   suaves em retângulo arredondado e círculo (`render.c`); um `Theme.hpp` claro (cores, cantos, espaços);
   `window_scale()`; corrigir o fundo do AlertDialog.
 - [ ] **E2. Quatro modelos no estilo novo:** Button, Switch, ListView, BottomNavigationBar. O proprietário julga
@@ -22,14 +22,18 @@
    contra um DDS em processo, de cuja tela na memória dá para salvar fotos.
 4. Entregar patch para `git am` e atualizar este arquivo, marcando a etapa.
 
-**Próxima ação (antes da E1):** o proprietário quer ver como é cada componente do iOS ("bora ver antes naqueles
-sites, como sao cada coisa, cada componente", 29/12). Mostrar **um grupo por vez**, em resposta curta, com imagens,
-comparando com o nosso, e esperar. **Não programar a E1 antes de ele mandar.**
+**E1 (patch 0159):** pontos, medida e centralização de texto, bordas suaves, `Theme.hpp`, `window_scale()`, tema claro
+nas cores padrão e fundo de AlertDialog e BottomSheet na tela toda. Também: lupa desenhada (a fonte não tem o
+símbolo) e DatePicker encolhe para caber na altura dada. Mudam para apps existentes: cores e medidas padrão, TextView
+centralizado na altura e os botões do AlertDialog (metades da largura).
 
-- [x] Botões e controles (Button, Switch, segmentado, slider, stepper).
-- [ ] Listas, barras e navegação.
-- [ ] Texto e entrada; avisos e painéis; seletores; visuais e layout.
+**Testes (SELF):** `make -C system/framework/cpp test` (x86_64), compilação ARM64, fotos da vitrine em 720x1280.
+NOT RUN: QEMU, aparelho, `.osb`.
 
-Ele também ainda não relatou o que funciona na vitrine no aparelho.
+**Visto nas fotos, não corrigido:** número do SeekBar fica fora da tela na vitrine (já ficava); ImageButton sem imagem
+mostra quadrado.
+
+**Próxima ação:** o proprietário abrir a vitrine no aparelho e julgar; depois E2, quando ele mandar.
+Grupos ainda não mostrados a ele: texto e entrada; avisos e painéis; seletores; visuais e layout.
 
 **Recomendação do projeto:** R-009.
