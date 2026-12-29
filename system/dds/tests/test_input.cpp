@@ -105,8 +105,8 @@ struct Client {
 };
 
 // HELLO, CREATE_WINDOW w x h; mapeia os 3 buffers.
-static bool open_window(Ddsd& d, Client* c, int w, int h) {
-    if (!send_msg(c->fd, mk(kMsgHello, {2, 0}))) return false;
+static bool open_window(Ddsd& d, Client* c, int w, int h, bool hello = true) {
+    if (hello && !send_msg(c->fd, mk(kMsgHello, {2, 0}))) return false;
     if (!send_msg(c->fd, mk(kMsgCreateWindow, {w, h, 0}))) return false;
     run(d, 2);
     Msg m;
@@ -129,7 +129,7 @@ static bool open_window(Ddsd& d, Client* c, int w, int h) {
             }
         }
     }
-    return welcome && got;
+    return (welcome || !hello) && got;
 }
 static void close_client(Client* c) {
     for (auto& p : c->map)
@@ -220,6 +220,22 @@ static int input_pair(Ddsd& d, uint32_t uid, bool* accepted) {
     *accepted = d.server().add_input(sv[0]);
     if (!*accepted) { close(sv[1]); return -1; }
     return sv[1];
+}
+
+// So as mensagens do teclado na tela, mais TOUCH (o resto e ignorado).
+static std::vector<Msg> drain_text(int fd) {
+    std::vector<Msg> out;
+    for (int i = 0; i < 4096; i++) {
+        Msg m;
+        int fds[3], nf = 0;
+        if (recv_msg(fd, &m, fds, &nf) <= 0) break;
+        for (int k = 0; k < nf; k++) close(fds[k]);
+        if (m.type == kMsgText || m.type == kMsgKeyboard || m.type == kMsgTextShow || m.type == kMsgError) out.push_back(m);
+    }
+    return out;
+}
+static bool is_msg(const std::vector<Msg>& v, uint32_t type, int64_t a, int64_t b = 0) {
+    return v.size() == 1 && v[0].type == type && v[0].v[0] == a && v[0].v[1] == b;
 }
 
 int main() {
@@ -584,6 +600,64 @@ int main() {
             close(in6);
             close_client(&sy);
             close_client(&ap);
+        }
+        {   // ---- teclado na tela (ADR-0003) ----
+            run(d, 3);  // o DDS ve o inputd anterior cair
+            bool ok8 = false;
+            const int in7 = input_pair(d, kDefaultInputdUid, &ok8);
+            int cs[2] = {-1, -1};
+            const bool pair = socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, cs) == 0;
+            g_uid = kDefaultAppsdUid;
+            check("teclado-prepara", ok8 && pair && d.server().add_ctl(cs[0]));
+            Client kb, ap;
+            kb.fd = connect_as(d, kKeyboardUid);
+            ap.fd = connect_as(d, 10004);
+            check("teclado-app-abre", open_window(d, &ap, int(W), int(H)) && commit_full(d, ap, int(W), int(H), 0xFF202020u));
+            send_msg(kb.fd, mk(kMsgHello, {2, 0}));  // o teclado real conecta antes de ter janela
+            run(d, 3);
+            drain_text(kb.fd);
+            send_msg(ap.fd, mk(kMsgTextFocus, {int64_t(ap.win), 1}));
+            run(d, 3);
+            check("campo-em-foco-chama-o-teclado", is_msg(drain_text(kb.fd), kMsgTextShow, 1) && drain_text(ap.fd).empty());
+            check("teclado-abre-janela", open_window(d, &kb, int(W), 16, false));
+            send_msg(kb.fd, mk(kMsgMove, {int64_t(kb.win), 0, int64_t(H) - 16}));
+            check("teclado-mostra", commit_full(d, kb, int(W), 16, 0xFF808080u));
+            run(d, 3);
+            check("app-sabe-a-altura-coberta", is_msg(drain_text(ap.fd), kMsgKeyboard, ap.win, 16));
+            touch(in7, 0, kTouchDown, 5, 5);
+            touch(in7, 0, kTouchUp, 5, 5);
+            run(d, 3);
+            touch(in7, 0, kTouchDown, 5, int(H) - 4);
+            run(d, 3);
+            check("tocar-no-teclado-nao-rouba-o-foco", d.router().captured(0) == kb.win && d.router().focus() == ap.win);
+            touch(in7, 0, kTouchUp, 5, int(H) - 4);
+            drain_text(kb.fd);
+            send_msg(kb.fd, mk(kMsgTextInput, {0xE7}));
+            run(d, 3);
+            check("texto-chega-ao-app", is_msg(drain_text(ap.fd), kMsgText, ap.win, 0xE7));
+            check("foreground-ctl", send_ctl(cs[1], mk(kCtlBackground, {int64_t(ap.win)})));
+            run(d, 4);
+            std::vector<Msg> mk2 = drain_text(kb.fd);
+            check("app-no-fundo-dispensa-o-teclado", is_msg(mk2, kMsgTextShow, 0));
+            drain_text(ap.fd);
+            send_msg(kb.fd, mk(kMsgTextInput, {'x'}));
+            run(d, 3);
+            check("sem-campo-na-frente-o-texto-se-perde", drain_text(ap.fd).empty() && drain_text(kb.fd).empty());
+            Client intruso;
+            intruso.fd = connect_as(d, 10005);
+            send_msg(intruso.fd, mk(kMsgHello, {2, 0}));
+            run(d, 3);
+            drain_text(intruso.fd);
+            send_msg(intruso.fd, mk(kMsgTextInput, {'x'}));
+            run(d, 3);
+            const std::vector<Msg> er = drain_text(intruso.fd);
+            check("app-nao-pode-digitar-nos-outros", er.size() == 1 && er[0].type == kMsgError && er[0].v[0] == kErrNotYours);
+            close(in7);
+            close(cs[1]);
+            close_client(&intruso);
+            close_client(&ap);
+            close_client(&kb);
+            run(d, 2);
         }
     }
     rmdir(g_dir);

@@ -180,6 +180,8 @@ int Ddsd::step(int max_wait_ms) {
         }
         server_.run_actions();  // BUFFER_RELEASED e o que o nucleo gerou dentro do quadro
     }
+    router_.sync_text();  // teclado na tela: depois dos eventos e do quadro deste turno
+    server_.run_actions();
     watch_windows();
     return handled;
 }

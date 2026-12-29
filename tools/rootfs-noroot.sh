@@ -25,6 +25,13 @@ if [ -f $OS/output/inputd-build/inputd ]; then
   mkdir -p $S/system/inputd
   install -m 0755 $OS/output/inputd-build/inputd $S/system/inputd/inputd
 fi
+# teclado na tela -> /system/teclado/teclado (etc/services; docs/teclado.md)
+if [ -f $OS/output/teclado-build/teclado ]; then
+  mkdir -p $S/system/teclado
+  install -m 0755 $OS/output/teclado-build/teclado $S/system/teclado/teclado
+else
+  echo "aviso: $OS/output/teclado-build/teclado nao existe (rode tools/build.sh); o init vai pular o teclado" >&2
+fi
 if [ -f $OS/output/ddsd-build/ddsdemo ]; then
   mkdir -p $S/bin
   install -m 0755 $OS/output/ddsd-build/ddsdemo $S/bin/ddsdemo
@@ -106,6 +113,9 @@ if [ "${WITH_DEMO_APPS:-0}" = "1" ]; then
   for nome in Relogio Calculadora Notas Camera Galeria Musica Mapas Contatos Agenda Arquivos Clima Ajustes; do
     id=br.foss.demo.$(echo $nome | tr 'A-Z' 'a-z')
     $T/testapp-install -n $nome $S $id $n $DEMO
+    # a fonte liga o campo de texto do demoapp (prova do teclado)
+    mkdir -p $S/apps/$id/current/share
+    install -m 0644 $OS/system/fonts/DejaVuSans.ttf $S/apps/$id/current/share/DejaVuSans.ttf
     n=$((n+1))
   done
 fi

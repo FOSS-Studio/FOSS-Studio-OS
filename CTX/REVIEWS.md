@@ -172,7 +172,17 @@ mostrar um quadro ou por 5 s; só quando não há outra por baixo; janela segura
 0143 no aparelho: sem tela preta, inclusive com dez apps abertos de uma vez (relato e console). FSOS-001 (desenho da
 CTX) e FSOS-002 (aparência do app e diferenças do desenho) aprovados. Não cobre revisão de código.
 
+### REV-025 — Teclado na tela (patch 0149) · SELF-REVIEW · 28/12 · APROVADO COM PENDÊNCIAS
+Testes: ver `WORK/ACTIVE/FSOS-004/HANDOFF.md`. NOT RUN: QEMU, aparelho. Falta CROSS-REVIEW.
+
 ## Achados
+
+### F-021 · MEDIUM · RESOLVIDO (patch 0149)
+As suítes de `launcher` e `demoapp` não ligavam no `main`
+- Evidência: `make -C system/launcher test` em `c14113c`: `undefined reference to Drmdev` (falta `drmout.o` no Makefile)
+- Impacto: duas suítes sem rodar desde a saída DRM
+- Regra violada: `RULES.md` 11.5 (commit só depois dos testes)
+- Recomendação: incluir `drmout.o` · Pode seguir: sim
 
 ### F-001 · MEDIUM · ABERTO → R-004
 A imagem leva pastas que são só do repositório

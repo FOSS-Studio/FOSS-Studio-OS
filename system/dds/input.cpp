@@ -84,7 +84,7 @@ void InputRouter::on_touch(uint32_t id, uint32_t phase, uint32_t nx, uint32_t ny
         c.win = win;
         c.x = x;
         c.y = y;
-        focus_ = win;
+        if (core_.uid_of(win) != kKeyboardUid) focus_ = win;  // o teclado nao rouba o foco
         (void)send_touch(win, id, kTouchDown, lx, ly, t, false);
         return;
     }
@@ -142,6 +142,53 @@ void InputRouter::on_key(uint32_t code, uint32_t state, uint64_t t) {
     m.v[kKeyMods] = mods_;
     m.v[kKeyTime] = int64_t(t > uint64_t(INT64_MAX) ? uint64_t(INT64_MAX) : t);
     (void)core_.deliver(win, m);
+}
+
+void InputRouter::sync_text() {
+    uint32_t target = 0, top = 0;
+    if (focus_ && scene_.touchable(focus_) && core_.text_wanted(focus_)) target = focus_;
+    else if (scene_.top_visible(kAppBand, &top) && core_.text_wanted(top)) target = top;
+    core_.set_text_target(target);
+
+    uint32_t h = 0, kwin = 0;
+    Rect r{};
+    if (target && scene_.top_visible(kKeyboardBand, &kwin) && scene_.bounds_of(kwin, &r) && r.y0 >= 0 && uint32_t(r.y0) < scene_.height())
+        h = scene_.height() - uint32_t(r.y0);
+
+    const auto tell = [this](uint32_t win, uint32_t height) {
+        Msg m;
+        memset(&m, 0, sizeof m);
+        m.type = kMsgKeyboard;
+        m.v[0] = win;
+        m.v[1] = height;
+        (void)core_.deliver(win, m);
+    };
+    if (text_h_ && text_win_ != target) {  // o campo anterior deixa de estar coberto
+        tell(text_win_, 0);
+        text_h_ = 0;
+    }
+    if (target && h != text_h_) {
+        tell(target, h);
+        text_win_ = target;
+        text_h_ = h;
+    }
+
+    const int kbd = core_.keyboard_client();
+    if (kbd < 0) {
+        kbd_shown_ = false;
+        return;
+    }
+    if (kbd_epoch_ != core_.keyboard_epoch()) {  // teclado novo: nao sabe de nada
+        kbd_epoch_ = core_.keyboard_epoch();
+        kbd_shown_ = false;
+    }
+    if (kbd_shown_ == (target != 0)) return;
+    kbd_shown_ = target != 0;
+    Msg m;
+    memset(&m, 0, sizeof m);
+    m.type = kMsgTextShow;
+    m.v[0] = kbd_shown_ ? 1 : 0;
+    core_.send(kbd, m);
 }
 
 void InputRouter::on_closed() {

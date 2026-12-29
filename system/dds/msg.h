@@ -10,6 +10,8 @@ constexpr uint32_t kMsgMaxSize = 256;
 constexpr uint32_t kMsgMaxFields = 8;
 constexpr uint32_t kMaxWindowsPerUid = 8;
 constexpr int64_t kMaxDim = 16384;
+constexpr uint32_t kKeyboardUid = 1008;  // "teclado" em etc/uids: o unico que manda TEXT_INPUT
+constexpr uint32_t kTextBackspace = 8, kTextEnter = 10;  // os dois controles que TEXT aceita
 
 enum class Dir : uint8_t { ToServer, ToClient };
 // Canal de controle (dds-ctl, so o appsd): tabela propria, mesmo cabecalho de 8 bytes.
@@ -36,9 +38,11 @@ enum MsgType : uint32_t {
     kMsgHello = 1, kMsgCreateWindow = 2, kMsgResize = 3, kMsgTxnBegin = 4, kMsgTxnEnd = 5,
     kMsgCommit = 6, kMsgMove = 7, kMsgSetOpacity = 8, kMsgAnimate = 9,
     kMsgRequestFrame = 10, kMsgDestroyWindow = 12,
+    kMsgTextFocus = 13, kMsgTextInput = 14,  // teclado na tela (ADR-0003)
     kMsgWelcome = 101, kMsgWindowBuffers = 102, kMsgBufferReleased = 103, kMsgFrame = 104,
     kMsgError = 106, kMsgScreenChanged = 107, kMsgTrim = 108, kMsgBuffersReclaimed = 109,
     kMsgTouch = 110, kMsgKey = 111,
+    kMsgText = 112, kMsgKeyboard = 113, kMsgTextShow = 114,
 };
 
 // Canal de controle. Os numeros repetem os do canal dos apps de proposito (tabelas

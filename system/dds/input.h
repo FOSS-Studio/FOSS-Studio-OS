@@ -14,6 +14,7 @@
 //    descartados por isso.
 //  - Teclado: vai para a janela em foco (a do ultimo DOWN); sem foco valido, para a de cima da
 //    faixa dos apps (300).
+//  - Tocar no teclado na tela (ADR-0003) nao muda o foco.
 //  - Se o inputd cai, os toques em andamento viram CANCEL e os modificadores zeram.
 #pragma once
 #include "core.h"
@@ -28,6 +29,7 @@ public:
 
 constexpr uint32_t kInputDropAt = 16;  // com tanto na fila, MOVE e repeticao sao descartados
 constexpr uint32_t kAppBand = 300;     // faixa onde mora o app em primeiro plano (core_band_for)
+constexpr uint32_t kKeyboardBand = 400;
 
 class InputRouter {
 public:
@@ -36,6 +38,9 @@ public:
     void on_touch(uint32_t id, uint32_t phase, uint32_t nx, uint32_t ny, uint64_t t_ns);
     void on_key(uint32_t code, uint32_t state, uint64_t t_ns);
     void on_closed();  // o inputd desconectou
+    // Teclado na tela: escolhe o campo de texto na frente, pede ou dispensa o teclado e diz ao app a
+    // altura que ficou coberta. Chamar a cada turno; so manda algo quando muda. Depois, run_actions().
+    void sync_text();
 
     // Envia os MOVE guardados se ja passou um periodo da tela desde o ultimo envio.
     void flush(uint64_t now_ns);
@@ -71,6 +76,9 @@ private:
     Pend pend_[kMaxTouchIds];
     uint32_t npend_;
     uint32_t focus_, mods_;
+    uint32_t text_win_ = 0, text_h_ = 0;    // o ultimo que recebeu KEYBOARD com altura > 0
+    uint32_t kbd_epoch_ = 0;                // teclado que ja foi avisado
+    bool kbd_shown_ = false;
     uint64_t last_flush_ns_;
     bool flushed_;
 };

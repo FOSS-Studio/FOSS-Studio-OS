@@ -1,6 +1,6 @@
 # Trabalho atual
 
-Atualizado em 27/12, base `10260a8`. Último patch entregue: **0148** (o próximo é 0149).
+Atualizado em 28/12, base `c14113c`. Último patch entregue: **0149** (o próximo é 0150).
 
 ## Onde parou
 
@@ -10,9 +10,10 @@ Publicado até a base (0127 a 0143), conferido no aparelho por relato: saída DR
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
+| FSOS-004 teclado | validação | provar no aparelho (campo nos apps de demonstração) |
 | Lentidão (F-020, R-009) | em andamento | tempo de criar o processo do app |
 
-FSOS-001 e FSOS-002 foram aprovadas em 27/12. Nenhum outro trabalho novo está aprovado. Um "continue" sem outra
+FSOS-004 (teclado, etapas 1 e 2) aprovada em 28/12. O proprietário quer o necessário antes da IDE (P-001). Nenhum outro trabalho novo está aprovado. Um "continue" sem outra
 instrução não autoriza começar uma recomendação: pergunte.
 
 **Em discussão (27/12):** ferramenta para criar apps, `PROPOSALS/P-001-ferramenta-de-apps.md`. Registrar lá o que for

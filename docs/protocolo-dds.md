@@ -77,6 +77,19 @@ carregador de PNG (converte e pré-multiplica uma vez, ao carregar) [P].
 | 110 | TOUCH | u32 janela, u32 dedo (0 a 9), u32 fase, i32 x, i32 y, u64 tempo_ns | toque na janela; x e y em pixels da janela, podem sair dela [P] |
 | 111 | KEY | u32 janela, u32 código (1 a 767), u32 estado, u32 modificadores, u64 tempo_ns | tecla na janela em foco [P] |
 
+## Texto e teclado na tela (ADR-0003)
+
+| Tipo | Nome | Sentido | Corpo |
+|---|---|---|---|
+| 13 | TEXT_FOCUS | app → DDS | u32 janela, u32 ligado (0 ou 1) |
+| 14 | TEXT_INPUT | teclado → DDS | u32 codepoint (só o uid 1008) |
+| 112 | TEXT | DDS → app | u32 janela, u32 codepoint |
+| 113 | KEYBOARD | DDS → app | u32 janela, u32 altura coberta (0 = sem teclado) |
+| 114 | TEXT_SHOW | DDS → teclado | u32 mostrar (0 ou 1) |
+
+Codepoint: 8 (apagar), 10 (enter) ou um caractere; outros controles e substitutos são recusados. Ver
+`docs/teclado.md`. A versão do protocolo continua 2 (só há mensagens novas).
+
 ## Buffers [D]
 
 - 3 por janela (triple buffering). O DDS cria os `memfd`, define o tamanho

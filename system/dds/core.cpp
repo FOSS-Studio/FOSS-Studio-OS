@@ -25,6 +25,8 @@ const StateRule kRules[] = {
     {kMsgAnimate, kBitActive, true},
     {kMsgRequestFrame, kBitActive, false},
     {kMsgDestroyWindow, kBitActive, false},
+    {kMsgTextFocus, kBitActive, false},
+    {kMsgTextInput, kBitActive, false},
 };
 
 const StateRule* find_rule(uint32_t type) {
@@ -35,7 +37,10 @@ const StateRule* find_rule(uint32_t type) {
 
 bool is_system(uint32_t uid) { return uid < kSystemUidLimit; }
 
-uint32_t band_for(uint32_t uid) { return is_system(uid) ? 500 : 300; }  // provisorio [P]
+uint32_t band_for(uint32_t uid) {  // provisorio [P]
+    if (uid == kKeyboardUid) return 400;
+    return is_system(uid) ? 500 : 300;
+}
 
 }  // namespace
 
@@ -180,6 +185,29 @@ bool Core::win_state(uint32_t id, uint32_t* gen, int* pending, int* shown, uint8
     *shown = w.shown;
     for (uint32_t k = 0; k < kBuffers; k++) owner[k] = w.owner[k];
     return true;
+}
+
+bool Core::text_wanted(uint32_t win) const {
+    const int wi = find_by_id(win);
+    return wi >= 0 && wins_[wi].text && wins_[wi].wstate == kWinLive;
+}
+
+uint32_t Core::uid_of(uint32_t win) const {
+    const int wi = find_by_id(win);
+    return wi < 0 ? 0 : wins_[wi].uid;
+}
+
+int Core::keyboard_client() const {
+    for (uint32_t i = 0; i < kMaxConns; i++)
+        if (slots_[i].st == CState::Active && slots_[i].uid == kKeyboardUid) return int(i);
+    return -1;
+}
+
+void Core::send(int c, const Msg& m) {
+    if (state(c) != CState::Active) return;
+    Action a = blank(ActionKind::Send, c, slots_[c].uid);
+    a.msg = m;
+    push(a);
 }
 
 void Core::push(const Action& a) {
@@ -614,6 +642,7 @@ void Core::on_message(int c, const Msg& m, uint64_t now) {
     case kMsgHello: {
         if (m.v[0] != kProtocolVersion) return fail(c, kErrVersion);
         s.st = CState::Active;
+        if (s.uid == kKeyboardUid) kbd_epoch_++;
         Action a = blank(ActionKind::Send, c, s.uid);
         a.msg.type = kMsgWelcome;
         a.msg.v[0] = kProtocolVersion;
@@ -696,6 +725,23 @@ void Core::on_message(int c, const Msg& m, uint64_t now) {
         a.win = wins_[wi].id;
         push(a);
         free_win(wins_[wi]);
+        return;
+    }
+    case kMsgTextFocus: {
+        const int wi = find_win(c, uint32_t(m.v[0]));
+        if (wi < 0) return fail(c, kErrNotYours);
+        wins_[wi].text = m.v[1] != 0;
+        return;
+    }
+    case kMsgTextInput: {
+        if (s.uid != kKeyboardUid) return fail(c, kErrNotYours);
+        if (!text_wanted(text_target_)) return;  // o campo ja saiu da frente: o texto se perde
+        Msg t;
+        memset(&t, 0, sizeof t);
+        t.type = kMsgText;
+        t.v[0] = text_target_;
+        t.v[1] = m.v[0];
+        (void)deliver(text_target_, t);
         return;
     }
     case kMsgRequestFrame: {

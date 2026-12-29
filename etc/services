@@ -13,6 +13,9 @@ dds dev=/dev/fb0,/dev/dri/card0 -- /system/dds/dds /dev/dri/card0,/dev/fb0 /dev/
 # tem dono (lista aberta em docs/inputd.md).
 inputd dev=/dev/input/event0,/dev/input/event1,/dev/input/event2,/dev/input/event3 -- /system/inputd/inputd /dev/input /dev/socket/dds-input
 
+# Teclado na tela (docs/teclado.md): app de sistema, janela na faixa 400, so quando ha campo de texto.
+teclado -- /system/teclado/teclado /dev/socket/dds /system/fonts/DejaVuSans.ttf
+
 # Gerente dos apps. Argumentos: raiz (registro de apps), socket dos apps, socket do spawnd e canal
 # de controle do DDS. Sobe sem o spawnd ou sem o DDS e reconecta sozinho quando aparecerem.
 appsd -- /system/appsd/appsd / /dev/socket/appsd /dev/socket/spawnd /dev/socket/dds-ctl

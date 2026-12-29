@@ -7,7 +7,7 @@ CXXFLAGS := -std=c++17 -O2 -g -fno-exceptions -fno-rtti -Wall -Wextra -Werror -M
 # msg.h existe no dds e no appsd: cada objeto e compilado do proprio diretorio, com nome diferente
 OBJ := $(BUILD)/grid.o $(BUILD)/gesture.o $(BUILD)/text.o $(BUILD)/view.o $(BUILD)/applink.o
 DDS_OBJ := $(BUILD)/dds_client.o $(BUILD)/dds_msg.o
-DDSD_OBJ := $(addprefix $(BUILD)/dds_,core.o ctl.o uidtab.o memfd_alloc.o server.o scene.o mapped_alloc.o compositor.o fbout.o ddsd.o input.o)
+DDSD_OBJ := $(addprefix $(BUILD)/dds_,core.o ctl.o uidtab.o memfd_alloc.o server.o scene.o mapped_alloc.o compositor.o fbout.o drmout.o ddsd.o input.o)
 APPSD_OBJ := $(BUILD)/appsd_msg.o
 UNIT := $(BUILD)/test_grid $(BUILD)/test_gesture $(BUILD)/test_text $(BUILD)/test_view $(BUILD)/test_applink
 TESTS := $(UNIT) $(BUILD)/test_e2e

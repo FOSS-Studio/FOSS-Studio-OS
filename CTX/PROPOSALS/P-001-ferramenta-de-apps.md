@@ -27,6 +27,12 @@ não rodam nele. Não há um kit de interface pronto para quem for criar um app.
 4. Primeiro resultado que conta como pronto.
 5. ~~Tem editor visual de telas?~~ Sim: a programação é visual (ver "Visão do proprietário").
 
+## Decisões de 28/12 (proprietário)
+
+- Item 3: o Root-IDE é descarte; começar do zero.
+- Deve ser fácil fazer apps bonitos (referência: iOS).
+- Primeiro o necessário antes da IDE, como o teclado (P-002).
+
 ## Como continuar
 
 Perguntar ao proprietário um item de "A decidir" por vez, começando pelo 1, e anotar a resposta abaixo. Antes de

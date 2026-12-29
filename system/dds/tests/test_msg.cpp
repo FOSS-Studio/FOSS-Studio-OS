@@ -103,6 +103,11 @@ int main() {
     add(kMsgBuffersReclaimed, {1});
     add(kMsgTouch, {1, 3, 1, -100, 2000, 5000000000ll});
     add(kMsgKey, {1, 30, 1, 2, 123456789});
+    add(kMsgTextFocus, {1, 1});
+    add(kMsgTextInput, {0xE7});
+    add(kMsgText, {1, 0x1F600});
+    add(kMsgKeyboard, {1, 320});
+    add(kMsgTextShow, {1});
 
     // ---- a tabela ----
     {
@@ -116,7 +121,10 @@ int main() {
             for (uint32_t k = 0; k < s->nfields; k++) ok = ok && s->f[k].min <= s->f[k].max;
         }
         check("tabela-consistente", ok);
-        check("21-tipos", msg_spec_count() == 21 && NS == 21);
+        check("26-tipos", msg_spec_count() == 26 && NS == 26);
+        check("texto-recusa-controle-e-substituto", !msg_check(mk(kMsgTextInput, {9}), Dir::ToServer) && !msg_check(mk(kMsgTextInput, {127}), Dir::ToServer) &&
+                                                      !msg_check(mk(kMsgTextInput, {0xD800}), Dir::ToServer) && !msg_check(mk(kMsgText, {1, 31}), Dir::ToClient) &&
+                                                      msg_check(mk(kMsgTextInput, {kTextEnter}), Dir::ToServer));
         bool all = true;
         for (size_t i = 0; i < NS; i++) all = all && msg_spec(S[i].m.type, S[i].d) != nullptr;
         check("todo-tipo-tem-exemplo", all);
@@ -183,7 +191,7 @@ int main() {
         check("tamanho-acima-do-maximo", dec(big, kMsgMaxSize + 8, 0, Dir::ToServer) == DecodeError::BadLength);
 
         uint8_t h[8];
-        const uint32_t unknown[] = {0, 11, 13, 14, 100, 105, 112, 200, 0xFFFFFFFFu};
+        const uint32_t unknown[] = {0, 11, 15, 16, 100, 105, 115, 200, 0xFFFFFFFFu};
         bool ok = true;
         for (uint32_t t : unknown) {
             patch32(h, 0, t);

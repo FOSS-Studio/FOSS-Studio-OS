@@ -42,6 +42,7 @@ nelas, [?]]. O desenho aqui segue a primeira metade; o resto é nosso.
 - **Teclado.** Vai para a janela em foco: a do último `DOWN`. Sem foco válido (a janela sumiu, foi
   para o fundo), para a janela de cima da faixa 300. Sem nenhuma, vai para a janela de cima de qualquer faixa (assim um programa de sistema sozinho, como o ddsdemo, recebe teclas); sem janela visível, a tecla se perde. Os modificadores
   (shift, ctrl, alt, meta) acompanham cada `KEY`.
+- **Teclado na tela.** O toque nele não muda o foco (`docs/teclado.md`).
 - **inputd cai.** Os toques em andamento viram `CANCEL` e os modificadores zeram. O canal aceita
   uma conexão só, e só do uid 1001 (`SO_PEERCRED`); mensagem fora do formato derruba o canal.
 
@@ -93,8 +94,8 @@ O formato dos comandos QMP (`input-send-event`, eixos `abs` de 0 a 32767, botão
 
 - Mouse e touchpad (movimento relativo), ponteiro na tela.
 - Multitoque protocolo A; propriedade `INPUT_PROP_DIRECT` para separar tela de toque de touchpad.
-- Teclas de energia e volume (vão para o systemui, não para o app em foco); texto composto (o
-  teclado do sistema, uid 1008); layout de teclado.
+- Teclas de energia e volume (vão para o systemui, não para o app em foco); texto composto de teclado físico
+  (o teclado na tela já manda texto, `docs/teclado.md`); layout de teclado.
 - Hotplug com permissão (`ueventd` ou equivalente) e mais de 4 nós no `dev=`.
 - Foco de teclado pelo `FOREGROUND` do appsd, em vez do último toque.
 - Detecção de app travado pela entrada (`UNRESPONSIVE`): agora há evento que o app deve consumir; o

@@ -164,7 +164,7 @@ int main() {
             const MsgSpec* s = msg_spec_at(i);
             ok = ok && (core_has_rule(s->type) == (s->dir == Dir::ToServer));
         }
-        check("tabela-cobre-todo-tipo-do-servidor", ok && core_rule_count() == 11);
+        check("tabela-cobre-todo-tipo-do-servidor", ok && core_rule_count() == 13);
     }
 
     // ---- conexoes ----

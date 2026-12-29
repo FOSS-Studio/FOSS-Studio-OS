@@ -115,6 +115,13 @@ public:
     int client_of(uint32_t win) const;
     // Pressao de memoria: avisa o cliente (TRIM).
     void on_trim(int client);
+    // Teclado na tela (ADR-0003). text_wanted: a janela viva tem um campo de texto em foco.
+    bool text_wanted(uint32_t win) const;
+    uint32_t uid_of(uint32_t win) const;           // 0 se nao existe
+    void set_text_target(uint32_t win) { text_target_ = win; }  // quem recebe o TEXT_INPUT
+    int keyboard_client() const;                   // conexao ativa do uid do teclado, ou -1
+    uint32_t keyboard_epoch() const { return kbd_epoch_; }  // muda a cada HELLO do teclado
+    void send(int client, const Msg& m);           // para um cliente ativo
 
     size_t action_count() const { return nq_; }
     const Action& action(size_t i) const { return q_[i]; }
@@ -165,6 +172,7 @@ private:
         uint8_t wstate;
         bool fg_pending;
         bool frame_req;  // REQUEST_FRAME pendente (so em janela viva)
+        bool text;       // TEXT_FOCUS ligado
         uint64_t snap, snap_bytes;
         bool dl_on, dl_warned;
         uint64_t dl_start;
@@ -194,6 +202,7 @@ private:
     Win wins_[kMaxWindows];
     uint32_t nconns_;
     uint32_t next_win_, next_group_, frame_seq_;
+    uint32_t text_target_ = 0, kbd_epoch_ = 0;
     Action q_[kMaxActions];
     size_t nq_;
     bool overflow_;

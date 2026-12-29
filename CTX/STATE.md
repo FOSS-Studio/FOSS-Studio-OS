@@ -18,7 +18,7 @@ não se repete. "Testado aqui" = suíte no computador (REV-001). "No QEMU" = rel
 | `tools/osbview` | tela do QEMU por VNC | sim | tela sim, toque não provado | R-009 | `docs/emulador.md` |
 | `android/`, `tools/apk.sh`, `qemu-libs.sh` | app emulador com o QEMU dentro do APK | sim (núcleo e script) | liga até o launcher no celular, com toque (relato, `f0395d5`) | FSOS-002, F-011, R-002 | `docs/apk.md`, `SPECS/app-emulador-telas.md` |
 
-**Não existe no código:** `systemui`, `notifd`, `othinstalld`, `configuracoes`, teclado na tela, rede, áudio,
+**Não existe no código:** `systemui`, `notifd`, `othinstalld`, `configuracoes`, rede, áudio,
 `userdata.img`, verificador de PIN, licença.
 
 ## Desde 24/12 (vale sobre a tabela)
@@ -36,3 +36,8 @@ não se repete. "Testado aqui" = suíte no computador (REV-001). "No QEMU" = rel
 | Abrir app | de cerca de 1 s a poucos segundos; dez de uma vez, cerca de 11 s (aparelho) | `REVIEWS.md` |
 
 Todo o código dos patches 0129 a 0143 tem só SELF-REVIEW.
+
+## Patch 0149 (28/12)
+
+Teclado na tela (`system/teclado`, `docs/teclado.md`, ADR-0003): testado no computador; **não provado** no QEMU nem no
+aparelho.

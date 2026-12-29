@@ -64,6 +64,14 @@ public:
     uint32_t owned_mask(uint32_t win) const;  // bit i = o app tem o buffer i
 
     bool request_frame(uint32_t win);
+    // Teclado na tela (ADR-0003). text_focus: a janela ganhou (ou perdeu) um campo de texto; o texto
+    // chega por take_input (text = true, a = codepoint; kTextBackspace e kTextEnter inclusive).
+    bool text_focus(uint32_t win, bool on);
+    uint32_t keyboard_height(uint32_t win) const;  // pixels cobertos embaixo (0 = sem teclado)
+    bool take_keyboard_changed(uint32_t win);
+    // So para o teclado (uid 1008).
+    bool type_text(uint32_t codepoint);
+    bool take_text_show(bool* show);
     bool move(uint32_t win, int32_t x, int32_t y);
     bool set_opacity(uint32_t win, uint32_t o);  // 0 a 255
     bool animate(uint32_t win, uint32_t prop, int32_t x, int32_t y, uint32_t ms, uint32_t curve);
@@ -89,6 +97,7 @@ public:
         uint32_t win, a, b, mods;
         int32_t x, y;
         uint64_t t_ns;
+        bool text;  // texto do teclado na tela (entao key = false e a = codepoint)
     };
     bool take_input(InputEvent* out);
     uint32_t input_pending() const { return in_n_; }
@@ -109,6 +118,8 @@ private:
         bool used, reclaimed, frame;
         uint32_t id, gen, w, h, stride, own, seq;
         uint64_t target;
+        uint32_t kbd_h;
+        bool kbd_changed;
         uint8_t* map[3];
         size_t len;
     };
@@ -126,6 +137,7 @@ private:
     uint32_t created_, want_created_;  // janelas que ja chegaram; create_window espera created_ chegar a want_created_
     uint32_t last_id_;
     bool trim_, screen_changed_, welcomed_;
+    bool show_ = false, show_changed_ = false;
     uint32_t err_;
     static constexpr uint32_t kInputQueue = 128;
     InputEvent in_q_[kInputQueue];

@@ -47,6 +47,7 @@ const DdsClient::Win* DdsClient::find(uint32_t win) const {
 }
 
 void DdsClient::close_conn() {
+    show_ = show_changed_ = false;
     for (Win& w : wins_) {
         unmap(&w);
         w = Win{};
@@ -175,6 +176,35 @@ static Msg win_msg(uint32_t type, uint32_t win) {
 }
 
 bool DdsClient::request_frame(uint32_t win) { return find(win) && send_msg(win_msg(kMsgRequestFrame, win)); }
+bool DdsClient::text_focus(uint32_t win, bool on) {
+    if (!find(win)) return false;
+    Msg m = win_msg(kMsgTextFocus, win);
+    m.v[1] = on ? 1 : 0;
+    return send_msg(m);
+}
+uint32_t DdsClient::keyboard_height(uint32_t win) const {
+    const Win* w = find(win);
+    return w ? w->kbd_h : 0;
+}
+bool DdsClient::take_keyboard_changed(uint32_t win) {
+    Win* w = find(win);
+    if (!w || !w->kbd_changed) return false;
+    w->kbd_changed = false;
+    return true;
+}
+bool DdsClient::type_text(uint32_t cp) {
+    Msg m;
+    memset(&m, 0, sizeof m);
+    m.type = kMsgTextInput;
+    m.v[0] = cp;
+    return msg_check(m, Dir::ToServer) && send_msg(m);
+}
+bool DdsClient::take_text_show(bool* show) {
+    if (!show_changed_) return false;
+    show_changed_ = false;
+    if (show) *show = show_;
+    return true;
+}
 bool DdsClient::move(uint32_t win, int32_t x, int32_t y) {
     if (!find(win)) return false;
     Msg m = win_msg(kMsgMove, win);
@@ -331,6 +361,8 @@ void DdsClient::handle(const Msg& m, const int* fds, int nfds) {
             w->used = true;
             w->id = id;
             w->frame = false;
+            w->kbd_h = 0;
+            w->kbd_changed = false;
             created_++;
             last_id_ = id;
         }
@@ -391,6 +423,27 @@ void DdsClient::handle(const Msg& m, const int* fds, int nfds) {
             e.t_ns = uint64_t(m.v[kKeyTime]);
             push_input(e);
         }
+        break;
+    case kMsgText:
+        if (find(uint32_t(m.v[0]))) {
+            InputEvent e{};
+            e.text = true;
+            e.win = uint32_t(m.v[0]);
+            e.a = uint32_t(m.v[1]);
+            push_input(e);
+        }
+        break;
+    case kMsgKeyboard: {
+        Win* w = find(uint32_t(m.v[0]));
+        if (w) {
+            w->kbd_h = uint32_t(m.v[1]);
+            w->kbd_changed = true;
+        }
+        break;
+    }
+    case kMsgTextShow:
+        show_ = m.v[0] != 0;
+        show_changed_ = true;
         break;
     case kMsgError:
         err_ = uint32_t(m.v[0]);

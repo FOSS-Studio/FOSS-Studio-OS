@@ -27,6 +27,8 @@ const MsgSpec kSpecs[] = {
      {W(), U(1, 3), I(-kPos, kPos), I(-kPos, kPos), U(1, 60000), U(0, 1)}},
     {kMsgRequestFrame, "REQUEST_FRAME", Dir::ToServer, 1, {W()}},
     {kMsgDestroyWindow, "DESTROY_WINDOW", Dir::ToServer, 1, {W()}},
+    {kMsgTextFocus, "TEXT_FOCUS", Dir::ToServer, 2, {W(), U(0, 1)}},
+    {kMsgTextInput, "TEXT_INPUT", Dir::ToServer, 1, {U(8, 0x10FFFF)}},
     {kMsgWelcome, "WELCOME", Dir::ToClient, 7,
      {U(0, kAny), U(0, 0), U(1, kMaxDim), U(1, kMaxDim), U(1, 1000000), U(0, 900), U(1, 3)}},
     {kMsgWindowBuffers, "WINDOW_BUFFERS", Dir::ToClient, 6,
@@ -42,6 +44,10 @@ const MsgSpec kSpecs[] = {
     // onde comecou). tempo em ns, CLOCK_MONOTONIC.
     {kMsgTouch, "TOUCH", Dir::ToClient, 6, {W(), U(0, kMaxTouchIds - 1), U(0, 3), I(-kPos, kPos), I(-kPos, kPos), Q()}},
     {kMsgKey, "KEY", Dir::ToClient, 5, {W(), U(1, kKeyCodeMax), U(0, 2), U(0, 15), Q()}},
+    // Texto do teclado na tela: um codepoint por mensagem.
+    {kMsgText, "TEXT", Dir::ToClient, 2, {W(), U(8, 0x10FFFF)}},
+    {kMsgKeyboard, "KEYBOARD", Dir::ToClient, 2, {W(), U(0, kMaxDim)}},
+    {kMsgTextShow, "TEXT_SHOW", Dir::ToClient, 1, {U(0, 1)}},
 };
 
 // Canal de controle (dds-ctl). Ver CtlType em msg.h.
@@ -122,6 +128,13 @@ size_t msg_body_size(const MsgSpec& s) {
     return n;
 }
 
+// Codepoint que pode ir num campo de texto: apagar, enter ou um caractere (sem controles nem substitutos).
+static bool text_ok(int64_t cp) {
+    if (cp == kTextBackspace || cp == kTextEnter) return true;
+    if (cp < 32 || (cp >= 127 && cp <= 159)) return false;
+    return cp < 0xD800 || cp > 0xDFFF;
+}
+
 bool msg_check(Chan ch, const Msg& m, Dir dir) {
     const MsgSpec* s = msg_spec(ch, m.type, dir);
     if (!s) return false;
@@ -132,6 +145,12 @@ bool msg_check(Chan ch, const Msg& m, Dir dir) {
     if (ch != Chan::App) return true;
 
     switch (m.type) {
+    case kMsgTextInput:
+        if (!text_ok(m.v[0])) return false;
+        break;
+    case kMsgText:
+        if (!text_ok(m.v[1])) return false;
+        break;
     case kMsgCommit:
         if (m.v[kCommitX] + m.v[kCommitW] > kMaxDim) return false;
         if (m.v[kCommitY] + m.v[kCommitH] > kMaxDim) return false;
