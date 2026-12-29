@@ -178,6 +178,9 @@ Testes: ver `WORK/ACTIVE/FSOS-004/HANDOFF.md`. NOT RUN: QEMU, aparelho. Falta CR
 ### REV-026 — Botões Voltar e Início (patch 0150) · SELF-REVIEW · 29/12 · APROVADO COM PENDÊNCIAS
 Testes: `WORK/ACTIVE/FSOS-005/HANDOFF.md`. NOT RUN: QEMU, aparelho. Falta CROSS-REVIEW.
 
+### REV-030 — Vitrine dos componentes (patch 0156) · SELF-REVIEW · 29/12 · APROVADO COM PENDÊNCIAS
+Teste e fotos no computador; defeitos no HANDOFF da FSOS-006. NOT RUN: ARM64 e aparelho.
+
 ### REV-029 — `.osb` com nome único (patch 0155) · SELF-REVIEW · 29/12 · APROVADO
 `bash tools/test_dev.sh` passou. NOT RUN: no celular.
 

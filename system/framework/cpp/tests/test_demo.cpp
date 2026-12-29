@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
-// O app de prova (binario em C + libcomponents.so) contra um DDS em processo.
+// A vitrine (binario em C + libcomponents.so) contra um DDS em processo: abre, troca de pagina e fecha.
 #include "../../../dds/client.h"
 #include "../../../dds/ddsd.h"
 #include "../../../launcher/tests/check.h"
@@ -58,12 +58,15 @@ int main() {
         until([] { return false; }, 80);
     };
 
-    // botao: de y 180 a 220 e de x 30 a 210 numa tela de 240x400
-    check("fundo-azul", until([&] { return px(5, 5) == 0x2557D6; }, 5000));
-    check("botao-branco", px(35, 200) == 0xFFFFFF);
-    touch(kTouchDown, 100, 200);
-    touch(kTouchUp, 100, 200);
-    check("toque-troca-a-cor", until([&] { return px(5, 5) == 0x2E7D32; }, 3000));
+    // pagina 1: o Button azul comeca em y 111; o ">" fica no canto de cima, a direita
+    check("primeira-pagina", until([&] { return px(200, 115) == 0x2557D6; }, 5000));
+    check("fundo-claro", px(2, 390) == 0xF5F6F8);
+    touch(kTouchDown, 204, 40);
+    touch(kTouchUp, 204, 40);
+    check("troca-de-pagina", until([&] { return px(200, 115) != 0x2557D6; }, 3000));
+    touch(kTouchDown, 36, 40);
+    touch(kTouchUp, 36, 40);
+    check("volta-a-pagina", until([&] { return px(200, 115) == 0x2557D6; }, 3000));
 
     int st = 0;
     bool gone = false;

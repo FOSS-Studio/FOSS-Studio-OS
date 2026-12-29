@@ -1,6 +1,6 @@
 # Trabalho atual
 
-Atualizado em 29/12, base `34b1e1a`. Último patch entregue: **0155** (o próximo é 0156).
+Atualizado em 29/12, base `34b1e1a`. Último patch entregue: **0156** (o próximo é 0157).
 
 ## Onde parou
 
@@ -11,7 +11,7 @@ Provado no aparelho por relato do proprietário (29/12): teclado na tela (0149) 
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
-| FSOS-006 framework | VALIDATION | provar o app "Componentes" no aparelho |
+| FSOS-006 framework | VALIDATION | ver a vitrine no aparelho e escolher o que corrigir |
 | Lentidão (F-020, R-009) | em andamento | tempo de criar o processo do app |
 
 FSOS-004 (teclado) e FSOS-005 (botões) estão concluídas. O proprietário quer o necessário antes da IDE (P-001). Nenhum outro trabalho novo está aprovado. Um "continue" sem outra

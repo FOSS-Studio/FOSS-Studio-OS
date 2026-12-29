@@ -14,4 +14,12 @@ filtro (por comparação dos nomes). `tools/rootfs-noroot.sh` montou a imagem co
 **Próxima ação:** o proprietário gera o `.osb`, abre o app "Componentes", toca no botão e usa Voltar. Se passar:
 título e campo de texto (teclado) na interface.
 
+**Patch 0156 (29/12):** o proprietário provou no aparelho o app de prova do 0154 (a cor alterna ao toque e o
+Voltar fecha). O app "Componentes" virou a vitrine dos 45, em 11 páginas. Fotos no computador (720x1280)
+mostraram: texto interno pequeno e fora do centro; ícones emoji viram quadrado (a fonte não os tem);
+AlertDialog e BottomSheet escurecem só parte da tela; visual mistura claro e escuro. Nada disso foi corrigido.
+
+**Próxima ação (vale sobre a anterior):** o proprietário ver a vitrine no aparelho e escolher o que corrigir
+primeiro.
+
 **Recomendação do projeto:** R-009.

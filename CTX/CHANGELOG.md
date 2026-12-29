@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.9 — Vitrine (patch 0156)
+
+- Prova da `libcomponents` no aparelho registrada; defeitos vistos na vitrine no HANDOFF da FSOS-006.
+
 ## 1.8 — Nome do pacote (patch 0155)
 
 - `dev.sh` copia o `.osb` com nome único; `REPO-MAP.md` atualizado com a `libcomponents`.
