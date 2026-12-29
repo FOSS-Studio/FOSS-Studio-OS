@@ -1,6 +1,6 @@
 # FSOS-005 — Handoff
 
-**Estado:** VALIDATION (patch 0150, base `dcb9c30`). Provado pelo proprietário em 29/12 ("ta funcionando"; itens não conferidos um a um).
+**Estado:** DONE (patch 0150, base `dcb9c30`). Provado pelo proprietário em 29/12 ("ta funcionando"; itens não conferidos um a um).
 
 **Feito:** `system/systemui`, `NAV_BACK`, faixa reservada, `OPEN` 0, Voltar no `demoapp`, serviço, build e rootfs.
 

@@ -3,7 +3,7 @@
 - **Status:** PROPOSED | SPECIFICATION | DESIGN_APPROVAL | IN_PROGRESS | BLOCKED | VALIDATION | DONE
 - **Created:** YYYY-MM-DD
 - **Requested by:** proprietário
-- **Branch:** ai/FSOS-NNN
+- **Branch:** main (local `master`; ver `PATCH_PROTOCOL.md`)
 - **Base commit:** SHA completo
 
 ## 1. Pedido original

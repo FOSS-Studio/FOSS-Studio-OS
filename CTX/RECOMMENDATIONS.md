@@ -46,7 +46,7 @@ Depende de / Conflita com / Substitui: ...
 | R-005 | Testes automáticos no GitHub Actions | ABERTA | média | — |
 | R-006 | Desligamento limpo pedido de fora | ABERTA | média | — |
 | R-007 | userdata.img, cota e verificador de PIN | ABERTA | média | — |
-| R-008 | systemui mínimo (barra, voltar, início) | EM CURSO (FSOS-005: botões) | média | desenho aprovado |
+| R-008 | systemui mínimo (barra, voltar, início) | ABERTA (botões feitos: FSOS-005) | média | desenho aprovado |
 | R-009 | Medir tela e toque no emulador | ABERTA | média | — |
 | R-010 | Binários e artefatos versionados | ABERTA | baixa | — |
 | R-011 | Aposentar o estado-do-projeto.md antigo | ABERTA | baixa | FSOS-001 aprovada |
@@ -144,6 +144,8 @@ ABERTA · Área: interface · média · confiança média · 7f0523ed7e2f7a05d5f
 - Benefício: dá para usar mais de um app sem reiniciar.
 - Pronto quando: de dentro de um app, um toque volta ao launcher no QEMU.
 - Histórico: 24/12 — criada.
+  29/12 — Voltar e Início feitos (FSOS-005, `66a16c4`, ADR-0004). Problema e evidência acima são de 24/12.
+  Seguem abertos, sem aprovação: barra de estado e avisos.
 
 ### R-009 — Medir tela e toque no emulador
 ABERTA · Área: emulador, desempenho · média · confiança baixa sobre a causa · 7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b

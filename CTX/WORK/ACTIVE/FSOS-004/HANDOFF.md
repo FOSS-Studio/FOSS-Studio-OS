@@ -1,6 +1,6 @@
 # FSOS-004 — Handoff
 
-**Estado:** VALIDATION (patch 0149, base `c14113c`). Provado pelo proprietário em 29/12 ("teclado tá ok").
+**Estado:** DONE (patch 0149, base `c14113c`). Provado pelo proprietário em 29/12 ("teclado tá ok").
 
 **Feito:** mensagens 13, 14 e 112 a 114; `InputRouter::sync_text`; foco que o teclado não rouba; `system/teclado`;
 campo de prova no `demoapp` (só nos apps de demonstração); serviço, build e rootfs.

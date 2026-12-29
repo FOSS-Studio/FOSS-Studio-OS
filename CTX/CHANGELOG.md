@@ -1,5 +1,10 @@
 # Changelog da CTX
 
+## 1.5 — Estados de tarefa e recomendação (patch 0152)
+
+- FSOS-004 e FSOS-005 como `DONE` no índice e nos handoffs; R-008 igual no índice e na entrada; modelo de
+  tarefa sem a branch `ai/`, que não é usada.
+
 ## 1.4 — Depois dos patches 0149 e 0150
 
 - Provas no aparelho registradas; proposta P-003 (framework); nome novo para cada `.osb`.
