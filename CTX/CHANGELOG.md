@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.4 — Depois dos patches 0149 e 0150
+
+- Provas no aparelho registradas; proposta P-003 (framework); nome novo para cada `.osb`.
+
 ## 1.3 — Atualização após os patches 0127 a 0145
 
 - `STATE.md` ganha "Desde 24/12"; `ENVIRONMENT.md` ganha a GPU; aprovações de 27/12 refletidas; proposta P-001.

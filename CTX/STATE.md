@@ -46,3 +46,8 @@ aparelho.
 
 Teclado (0149) provado pelo proprietário. Barra com Voltar e Início (`system/systemui`, `docs/systemui.md`,
 ADR-0004): testada no computador; **não provada** no QEMU nem no aparelho.
+
+## Patch 0151 (29/12, só CTX)
+
+Barra (0150) e teclado (0149) provados pelo proprietário no aparelho; isso substitui o "não provado" acima.
+Framework: não adaptado ao DDS atual, sem uso por apps (P-003).

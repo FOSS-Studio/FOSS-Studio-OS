@@ -11,7 +11,7 @@ Uma tarefa ativa não deve ser substituída por uma abordagem nova sem registrar
 | FSOS-002 | App Android do emulador | ARCHIVED | `main` | `e329c76` | — |
 | FSOS-003 | QEMU dentro do APK | ARCHIVED | `main` | `f0395d5` | — |
 | FSOS-004 | Teclado na tela, etapas 1 e 2 | COMPLETE | `main` | `dcb9c30` | provado pelo proprietário em 29/12 |
-| FSOS-005 | Botões Voltar e Início | VALIDATION | `main` | patch 0150 | provar no aparelho |
+| FSOS-005 | Botões Voltar e Início | COMPLETE | `main` | `66a16c4` | provado pelo proprietário em 29/12 |
 
 ## Estados de tarefa
 

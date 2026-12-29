@@ -1,27 +1,28 @@
 # Trabalho atual
 
-Atualizado em 29/12, base `dcb9c30`. Último patch entregue: **0150** (o próximo é 0151).
+Atualizado em 29/12, base `66a16c4`. Último patch entregue: **0151**, só CTX (o próximo é 0152).
 
 ## Onde parou
 
-Publicado até a base (0127 a 0143), conferido no aparelho por relato: saída DRM; QEMU com a GPU do celular no APK;
-`gltest` na Mali; DDS na GPU sem ganho claro (desligado, `fsos.gl=1`); troca de app sem tela preta, confirmada em
-27/12, com dez apps abertos de uma vez (o último em cerca de 11 s).
+Provado no aparelho por relato do proprietário (29/12): teclado na tela (0149) e, depois, a barra Voltar e Início
+(0150, "ta funcionando"). Antes: DRM, QEMU com GPU no APK e troca de app sem tela preta (27/12).
+
+**Agora:** o proprietário quer apps bonitos, e o framework é o que já existe (`system/framework/cpp`): "é ele".
+Plano em `PROPOSALS/P-003-framework.md`, **aguardando aprovação**. Não criar um kit novo no lugar dele.
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
-| FSOS-005 botões Voltar e Início | validação | provar no aparelho |
+| P-003 framework | proposta | proprietário aprovar as etapas 1 a 4 |
 | Lentidão (F-020, R-009) | em andamento | tempo de criar o processo do app |
 
-FSOS-004 (teclado, etapas 1 e 2) aprovada em 28/12. O proprietário quer o necessário antes da IDE (P-001). Nenhum outro trabalho novo está aprovado. Um "continue" sem outra
+FSOS-004 (teclado) e FSOS-005 (botões) estão concluídas. O proprietário quer o necessário antes da IDE (P-001). Nenhum outro trabalho novo está aprovado. Um "continue" sem outra
 instrução não autoriza começar uma recomendação: pergunte.
 
 **Em discussão (27/12):** ferramenta para criar apps, `PROPOSALS/P-001-ferramenta-de-apps.md`. Registrar lá o que for
 falado; nada aprovado para implementar.
 
-**Próxima recomendação do projeto:** R-008 (início e voltar): falta o proprietário escolher barra ou gestos. Depois,
-processo de app pronto antes do toque e ignorar toques enquanto um app abre (sugeridos, não aprovados). A licença
-(R-002) ele mandou pular por enquanto.
+**Próxima recomendação do projeto:** R-009 (lentidão): medir o tempo de criar o processo do app. R-008 segue só no que
+falta (barra de estado, avisos). A licença (R-002) ele mandou pular por enquanto.
 
 ## Pistas sobre a lentidão (`INFERRED`, não medidas)
 
