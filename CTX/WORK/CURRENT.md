@@ -1,17 +1,17 @@
 # Trabalho atual
 
-Atualizado em 29/12, base `34b1e1a`. Último patch entregue: **0157** (o próximo é 0158).
+Atualizado em 29/12, base `1c8cd95`. Último patch entregue: **0158** (o próximo é 0159).
 
 ## Onde parou
 
 Provado no aparelho por relato do proprietário (29/12): teclado na tela (0149) e, depois, a barra Voltar e Início
 (0150, "ta funcionando"). Antes: DRM, QEMU com GPU no APK e troca de app sem tela preta (27/12).
 
-**Agora:** FSOS-006, framework como biblioteca dos apps (ADR-0005). `libcomponents.so.1` no patch 0154.
+**Agora:** FSOS-007, componentes no estilo do iOS: vendo os componentes com o proprietário, antes de programar.
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
-| FSOS-007 estilo iOS (**foco**) | plano pronto | E1; ver o HANDOFF dela |
+| FSOS-007 estilo iOS (**foco**) | plano pronto | mostrar o grupo "listas, barras e navegação"; ver o HANDOFF dela |
 | FSOS-006 framework | VALIDATION | ver a vitrine no aparelho e escolher o que corrigir |
 | Lentidão (F-020, R-009) | em andamento | tempo de criar o processo do app |
 

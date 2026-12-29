@@ -22,6 +22,14 @@
    contra um DDS em processo, de cuja tela na memória dá para salvar fotos.
 4. Entregar patch para `git am` e atualizar este arquivo, marcando a etapa.
 
-**Próxima ação:** começar a E1.
+**Próxima ação (antes da E1):** o proprietário quer ver como é cada componente do iOS ("bora ver antes naqueles
+sites, como sao cada coisa, cada componente", 29/12). Mostrar **um grupo por vez**, em resposta curta, com imagens,
+comparando com o nosso, e esperar. **Não programar a E1 antes de ele mandar.**
+
+- [x] Botões e controles (Button, Switch, segmentado, slider, stepper).
+- [ ] Listas, barras e navegação.
+- [ ] Texto e entrada; avisos e painéis; seletores; visuais e layout.
+
+Ele também ainda não relatou o que funciona na vitrine no aparelho.
 
 **Recomendação do projeto:** R-009.
