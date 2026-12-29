@@ -1,15 +1,17 @@
 # FSOS-006 — Handoff
 
-**Estado:** IN_PROGRESS (patch 0153, base `b533e02`). Etapas 1 e 2 feitas; 3 e 4 não começaram.
+**Estado:** VALIDATION (patch 0154, base `34b1e1a`). Etapas 1 a 3 feitas; da etapa 4 há um app de prova com botão,
+sem título nem campo de texto.
 
-**Feito:** `Window.hpp` sobre o `DdsClient`; `render.c` em BGRA pré-multiplicado; `DDSClient.hpp` removido;
-`system/framework/cpp/Makefile` e `tests/`.
+**Feito:** `libcomponents.so.1` (ADR-0006), `WindowCAPI`, cabeçalhos legíveis por C, `system/framework/demo`,
+instalação na imagem, Landlock, `cpp/build/` fora do Git. `docs/componentes.md`.
 
-**Testes (x86_64, SELF):** `make -C system/framework/cpp test` (canvas e janela contra o DDS em processo; os 46
-`*CAPI.cpp` compilam), também com ASan e UBSan. Aviso antigo de `-Wformat-truncation` em `TextClock.hpp`.
-**NOT RUN:** aarch64, QEMU, aparelho, `tools/build.sh`. Troca de tamanho da janela sem teste.
+**Testes (SELF):** `make -C system/framework/cpp test` (x86_64); app de prova ARM64 no `qemu-aarch64` com o
+carregador e as bibliotecas de `lib/` e `lib64/`, contra o DDS em processo: passou; chamadas de sistema dentro do
+filtro (por comparação dos nomes). `tools/rootfs-noroot.sh` montou a imagem com a biblioteca e o app.
+`system/spawnd` passou. **NOT RUN:** QEMU do sistema, aparelho, `tools/build.sh` inteiro, Landlock real com o app.
 
-**Próxima ação:** etapa 3: gerar `libfoss.so` ARM64 (framework, render e cliente DDS, com libpng) em
-`/system/framework/`, e tirar `cpp/build/` do Git. Depois a etapa 4 (o campo de texto ainda não existe).
+**Próxima ação:** o proprietário gera o `.osb`, abre o app "Componentes", toca no botão e usa Voltar. Se passar:
+título e campo de texto (teclado) na interface.
 
 **Recomendação do projeto:** R-009.

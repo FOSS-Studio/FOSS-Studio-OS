@@ -1,0 +1,5 @@
+stb_image.h
+URL:     https://github.com/nothings/stb (stb_image.h)
+Commit:  21866938dc8288aec83f31bb02e655a0d3847cd7
+SHA-256: dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020
+Licença: domínio público ou MIT (fim do arquivo)

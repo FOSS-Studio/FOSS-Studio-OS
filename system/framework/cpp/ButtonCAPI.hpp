@@ -16,13 +16,17 @@
 
 #pragma once
 
-#include <cstdint>
+#include <stdint.h>
 
+#ifdef __cplusplus
 extern "C" {
+#endif
 
 uint64_t button_create();
 
 void button_set_text(uint64_t handle, const char* text);
 void button_set_text_color(uint64_t handle, int32_t r, int32_t g, int32_t b);
 
-} // extern "C"
+#ifdef __cplusplus
+}
+#endif

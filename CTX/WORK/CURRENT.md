@@ -1,17 +1,17 @@
 # Trabalho atual
 
-Atualizado em 29/12, base `b533e02`. Último patch entregue: **0153** (o próximo é 0154).
+Atualizado em 29/12, base `34b1e1a`. Último patch entregue: **0154** (o próximo é 0155).
 
 ## Onde parou
 
 Provado no aparelho por relato do proprietário (29/12): teclado na tela (0149) e, depois, a barra Voltar e Início
 (0150, "ta funcionando"). Antes: DRM, QEMU com GPU no APK e troca de app sem tela preta (27/12).
 
-**Agora:** FSOS-006, framework como biblioteca dos apps (ADR-0005). Etapas 1 e 2 no patch 0153.
+**Agora:** FSOS-006, framework como biblioteca dos apps (ADR-0005). `libcomponents.so.1` no patch 0154.
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
-| FSOS-006 framework | etapas 1 e 2 feitas | etapa 3: `libfoss.so` ARM64 |
+| FSOS-006 framework | VALIDATION | provar o app "Componentes" no aparelho |
 | Lentidão (F-020, R-009) | em andamento | tempo de criar o processo do app |
 
 FSOS-004 (teclado) e FSOS-005 (botões) estão concluídas. O proprietário quer o necessário antes da IDE (P-001). Nenhum outro trabalho novo está aprovado. Um "continue" sem outra

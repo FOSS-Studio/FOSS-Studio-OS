@@ -174,6 +174,7 @@ ABERTA · Área: repositório · baixa · confiança alta · 7f0523ed7e2f7a05d5f
 - Alternativas: manter os binários e só registrar origem e hash.
 - Pronto quando: só o que é fonte está no Git, e cada binário restante tem origem e hash anotados.
 - Histórico: 24/12 — criada.
+- Histórico: 29/12 — os `.o` de `cpp/build/` saíram (patch 0154); restam o `.pyc` e as bibliotecas de `lib/`.
 
 ### R-011 — Aposentar o estado-do-projeto.md antigo
 ABERTA · Área: documentação · baixa · confiança alta · 7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b

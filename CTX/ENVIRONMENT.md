@@ -15,7 +15,7 @@ Comandos para repetir o que a CTX afirma e para entregar ao proprietário. As ob
 | Parte | Comando (na raiz do repositório) |
 |---|---|
 | `system/{dds,appsd,spawnd,init,inputd,installd,launcher,demoapp}` | `make -C system/<nome> test BUILD=b_g` |
-| `system/framework/cpp` | `make -C system/framework/cpp test` (precisa de `libpng-dev`) |
+| `system/framework/cpp` | `make -C system/framework/cpp test` (inclui a conferência da interface) |
 | `sdk/app` | `make -C sdk/app test`; no celular, **só dentro do Debian** (no Termux a ligação falha; se misturar, `rm -rf sdk/app/build`) |
 | `tools/osbview` | `make -C tools/osbview test` |
 | Ferramentas | `python3 -B tools/test_osb.py`; `python3 -B tools/test_selftest.py`; `bash tools/test_dev.sh` |

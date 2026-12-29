@@ -1,3 +1,9 @@
 #pragma once
-#include <cstdint>
-extern "C" { uint64_t space_create(); }
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+uint64_t space_create(void);
+#ifdef __cplusplus
+}
+#endif

@@ -11,6 +11,7 @@ Este índice lista ADRs formalmente aceitos. A existência de um arquivo em `PRO
 | ADR-0003 | Teclado na tela como serviço, texto pelo DDS | ACCEPTED | 28/12 | — | `system/dds`, `system/teclado` |
 | ADR-0004 | Navegação por botões (systemui mínimo) | ACCEPTED | 29/12 | — | `system/systemui`, `system/dds`, `system/appsd` |
 | ADR-0005 | Framework existente como biblioteca dos apps | ACCEPTED | 29/12 | — | `system/framework`, `system/render` |
+| ADR-0006 | libcomponents.so.1, interface em C que só cresce | ACCEPTED | 29/12 | — | `system/framework`, `system/spawnd` |
 
 ## Decisões registradas fora da CTX
 

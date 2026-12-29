@@ -178,6 +178,9 @@ Testes: ver `WORK/ACTIVE/FSOS-004/HANDOFF.md`. NOT RUN: QEMU, aparelho. Falta CR
 ### REV-026 — Botões Voltar e Início (patch 0150) · SELF-REVIEW · 29/12 · APROVADO COM PENDÊNCIAS
 Testes: `WORK/ACTIVE/FSOS-005/HANDOFF.md`. NOT RUN: QEMU, aparelho. Falta CROSS-REVIEW.
 
+### REV-028 — libcomponents (patch 0154) · SELF-REVIEW · 29/12 · APROVADO COM PENDÊNCIAS
+Toca o isolamento dos apps (`spawnd`). Testes e limites no HANDOFF da FSOS-006. Falta CROSS-REVIEW.
+
 ### REV-027 — Framework no DDS atual (patch 0153) · SELF-REVIEW · 29/12 · APROVADO COM PENDÊNCIAS
 Testes e limites: `WORK/ACTIVE/FSOS-006/HANDOFF.md`. NOT RUN: aarch64, QEMU, aparelho. Falta CROSS-REVIEW.
 

@@ -5,9 +5,11 @@
 
 #pragma once
 
-#include <cstdint>
+#include <stdint.h>
 
+#ifdef __cplusplus
 extern "C" {
+#endif
 
 uint64_t textview_create();
 
@@ -17,4 +19,6 @@ void textview_set_text_size(uint64_t handle, float size);
 void textview_set_bold(uint64_t handle, int32_t bold); // 0/1 - not yet wired to rendering, see TextView.hpp
 void textview_set_gravity(uint64_t handle, const char* gravity); // not yet wired to layout, see TextView.hpp
 
-} // extern "C"
+#ifdef __cplusplus
+}
+#endif

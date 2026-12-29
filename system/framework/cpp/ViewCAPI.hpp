@@ -32,9 +32,11 @@
 
 #pragma once
 
-#include <cstdint>
+#include <stdint.h>
 
+#ifdef __cplusplus
 extern "C" {
+#endif
 
 // ----------------------------------------------------------------
 // Base construction (a plain, undecorated View - rarely used
@@ -121,4 +123,6 @@ void view_dispatch_click_at(uint64_t handle, int32_t localX, int32_t localY);
 uint64_t view_hit_test_local(uint64_t rootHandle, int32_t x, int32_t y,
                               int32_t* outLocalX, int32_t* outLocalY);
 
-} // extern "C"
+#ifdef __cplusplus
+}
+#endif

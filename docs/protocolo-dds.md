@@ -186,7 +186,7 @@ Codepoint: 8 (apagar), 10 (enter) ou um caractere; outros controles e substituto
 `system/framework/cpp/Window.hpp` usa o `DdsClient` (`system/dds/client.h`): janela opaca do tamanho da tela,
 toque vira clique, Voltar chama `setOnBack` (sem ele, fecha). O canvas (`system/render/render.c`) é BGRA
 pré-multiplicado e é copiado inteiro para o buffer livre a cada quadro. Testes: `make -C system/framework/cpp test`
-(precisa de `libpng-dev`). Falta: campo de texto, rolagem por arrasto, área suja e desenho direto no buffer.
+(ver `componentes.md`). Falta: campo de texto, rolagem por arrasto, área suja e desenho direto no buffer.
 
 ## Identificador de janela [D]
 

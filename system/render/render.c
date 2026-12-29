@@ -32,8 +32,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
-#include <setjmp.h>
-#include <png.h>
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
+#include "stb_image.h"
 
 // --- Carregamento de imagem (PNG via libpng) ---------------------------
 // Padrão Android/iOS: decodifica uma vez pra RGBA8888 em memória
@@ -41,9 +42,7 @@
 // (canvas_draw_image). Sem isso, cada frame reabriria e redecodificaria
 // o PNG do disco - inviável mesmo num app simples.
 //
-// Só PNG por enquanto (decisão de escopo) - já é dependência existente
-// do projeto (splash.png/png2header), sem custo de lib nova. JPEG/WebP
-// ficam de fora até haver necessidade real.
+// So PNG por enquanto (decisao de escopo).
 
 // Máximo de níveis de recorte aninhado - 32 é generoso pra qualquer
 // árvore de View real (ScrollView dentro de ScrollView dentro de
@@ -562,91 +561,26 @@ typedef struct {
     int height;
 } ImageBuffer;
 
-// Carrega um PNG do disco e decodifica pra RGBA8888 em memória.
-// Retorna 0 (handle inválido) em qualquer falha - arquivo inexistente,
-// não é PNG, corrompido, ou sem memória - nunca crasha.
+// Carrega um PNG do disco e decodifica pra RGBA8888 em memoria (stb_image, para a biblioteca nao
+// depender de libpng). Retorna 0 em qualquer falha - arquivo inexistente, nao e PNG, corrompido ou
+// sem memoria.
 uint64_t canvas_load_image(const char* path) {
     if (!path) return 0;
-    FILE *fp = fopen(path, "rb");
-    if (!fp) return 0;
-
-    unsigned char sig[8];
-    if (fread(sig, 1, 8, fp) != 8 || png_sig_cmp(sig, 0, 8) != 0) {
-        fclose(fp);
-        return 0;
-    }
-
-    png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
-    if (!png) { fclose(fp); return 0; }
-    png_infop info = png_create_info_struct(png);
-    if (!info) { png_destroy_read_struct(&png, NULL, NULL); fclose(fp); return 0; }
-
-    unsigned char **rows = NULL;
-    unsigned char *pixels = NULL;
-
-    // setjmp/png_jmpbuf: é assim que libpng sinaliza erro (longjmp lá
-    // de dentro, em vez de retornar código de erro) - qualquer falha
-    // durante a decodificação (PNG corrompido no meio, out-of-memory
-    // interno da lib) cai aqui em vez de propagar exceção C++ ou
-    // crashar. rows/pixels são liberados se já tiverem sido alocados.
-    if (setjmp(png_jmpbuf(png))) {
-        png_destroy_read_struct(&png, &info, NULL);
-        free(rows);
-        free(pixels);
-        fclose(fp);
-        return 0;
-    }
-
-    png_init_io(png, fp);
-    png_set_sig_bytes(png, 8);
-    png_read_info(png, info);
-
-    png_uint_32 width = png_get_image_width(png, info);
-    png_uint_32 height = png_get_image_height(png, info);
-    int colorType = png_get_color_type(png, info);
-    int bitDepth = png_get_bit_depth(png, info);
-
-    // Normalização pra RGBA8888, cobrindo todo tipo de PNG de entrada:
-    if (bitDepth == 16) png_set_strip_16(png);
-    if (colorType == PNG_COLOR_TYPE_PALETTE) png_set_palette_to_rgb(png);
-    if (colorType == PNG_COLOR_TYPE_GRAY && bitDepth < 8) png_set_expand_gray_1_2_4_to_8(png);
-    if (png_get_valid(png, info, PNG_INFO_tRNS)) png_set_tRNS_to_alpha(png);
-    if (colorType == PNG_COLOR_TYPE_GRAY || colorType == PNG_COLOR_TYPE_GRAY_ALPHA)
-        png_set_gray_to_rgb(png);
-    if (colorType == PNG_COLOR_TYPE_RGB || colorType == PNG_COLOR_TYPE_GRAY ||
-        colorType == PNG_COLOR_TYPE_PALETTE)
-        png_set_filler(png, 0xFF, PNG_FILLER_AFTER);
-
-    png_read_update_info(png, info);
-
-    pixels = (unsigned char*)malloc((size_t)width * (size_t)height * 4);
-    if (!pixels) longjmp(png_jmpbuf(png), 1);
-
-    rows = (unsigned char**)malloc(sizeof(unsigned char*) * height);
-    if (!rows) longjmp(png_jmpbuf(png), 1);
-
-    for (png_uint_32 i = 0; i < height; i++) {
-        rows[i] = pixels + (size_t)i * width * 4;
-    }
-
-    png_read_image(png, rows);
-
-    free(rows);
-    png_destroy_read_struct(&png, &info, NULL);
-    fclose(fp);
-
+    int width = 0, height = 0, channels = 0;
+    unsigned char *pixels = stbi_load(path, &width, &height, &channels, 4);
+    if (!pixels) return 0;
     ImageBuffer *img = (ImageBuffer*)malloc(sizeof(ImageBuffer));
-    if (!img) { free(pixels); return 0; }
+    if (!img) { stbi_image_free(pixels); return 0; }
     img->data = pixels;
-    img->width = (int)width;
-    img->height = (int)height;
+    img->width = width;
+    img->height = height;
     return (uint64_t)(intptr_t)img;
 }
 
 void canvas_destroy_image(uint64_t handle) {
     ImageBuffer *img = (ImageBuffer*)(intptr_t)handle;
     if (img) {
-        free(img->data);
+        stbi_image_free(img->data);
         free(img);
     }
 }

@@ -33,15 +33,6 @@ OUTPUT=$OS_DIR/output
 TOOLS=$OS_DIR/tools
 RAMDISK=$OS_DIR/ramdisk
 
-# C++ framework (View/ViewCAPI/45 components) - separate from the Java
-# framework above. Source lives in framework/cpp, render.c lives in
-# system/render (moved out of framework/render - see BUILD_CPP_FRAMEWORK
-# section below for why).
-CPP_FRAMEWORK_SRC=$OS_DIR/system/framework/cpp
-RENDER_SRC=$OS_DIR/system/render/render.c
-CPP_FRAMEWORK_OUT=$OS_DIR/output/cpp_framework
-CPP_FRAMEWORK_LIB=$OS_DIR/output/libcppframework.a
-
 EXCLUDE="sdk output tools ramdisk lost+found"
 
 # ── Load config ────────────────────────────────────────────────────
@@ -157,86 +148,15 @@ if [ "${BUILD_DDSD:-true}" = "true" ]; then
 fi
 
 # ══════════════════════════════════════════════════════════════════
-# CPP FRAMEWORK (View/ViewCAPI/Button/45 componentes)
+# LIBCOMPONENTS (interface dos apps, ADR-0006)
 # ══════════════════════════════════════════════════════════════════
-# Compiles render.c (plain C, no JNI) + every *CAPI.cpp facade into a
-# single static library, libcppframework.a, cross-compiled for the
-# device's real architecture (aarch64) - same toolchain the DDS
-# step above already uses. This is what RootC links against.
-if [ "$BUILD_CPP_FRAMEWORK" = "true" ]; then
-    step "C++ Framework"
-
-    [ -f "$RENDER_SRC" ] || err "render.c not found at $RENDER_SRC"
-    [ -d "$CPP_FRAMEWORK_SRC" ] || err "C++ framework source not found: $CPP_FRAMEWORK_SRC"
-
-    mkdir -p $CPP_FRAMEWORK_OUT
-    cd $CPP_FRAMEWORK_OUT
-
-    # render.c now uses libpng (canvas_load_image/canvas_draw_image) - it
-    # needs an aarch64-targeted <png.h> to compile, and whoever links
-    # libcppframework.a into a final executable will need aarch64 -lpng/-lz
-    # at THAT point (this step only archives .o files with `ar`, which
-    # doesn't resolve symbols, so it can't fail here even if libpng isn't
-    # set up - the failure would show up downstream, at the real link).
-    #
-    # KNOWN GAP (resolvido - ver build_aarch64_libpng_sysroot.sh): não
-    # existe pacote aarch64-linux-gnu-libpng oficial no Arch (confirmado -
-    # nem repo oficial nem AUR, diferente de gcc/binutils/glibc que TÊM
-    # pacote cross oficial). Rode build_aarch64_libpng_sysroot.sh uma vez
-    # (builda zlib+libpng do zero, cross-compilados, testado de ponta a
-    # ponta). Mesma classe de problema que já tinha pego o init.c
-    # (BUILD_INIT) antes desta mudança - não é novo.
-    #
-    # Auto-detect: se CROSS_SYSROOT_INCLUDE/LIB não foram exportados à
-    # mão, procura no local padrão que build_aarch64_libpng_sysroot.sh
-    # usa (~/aarch64-sysroot) antes de desistir. Export manual sempre
-    # tem prioridade, pra quem tiver o sysroot em outro lugar.
-    DEFAULT_SYSROOT="$HOME/aarch64-sysroot"
-    if [ -z "${CROSS_SYSROOT_INCLUDE:-}" ] && [ -f "$DEFAULT_SYSROOT/include/png.h" ]; then
-        CROSS_SYSROOT_INCLUDE="$DEFAULT_SYSROOT/include"
-    fi
-    if [ -z "${CROSS_SYSROOT_LIB:-}" ] && [ -f "$DEFAULT_SYSROOT/lib/libpng.a" ]; then
-        CROSS_SYSROOT_LIB="$DEFAULT_SYSROOT/lib"
-    fi
-    CROSS_SYSROOT_INCLUDE=${CROSS_SYSROOT_INCLUDE:-}
-    CROSS_SYSROOT_LIB=${CROSS_SYSROOT_LIB:-}
-    PNG_CROSS_CFLAGS=""
-    [ -n "$CROSS_SYSROOT_INCLUDE" ] && PNG_CROSS_CFLAGS="-I$CROSS_SYSROOT_INCLUDE"
-
-    if [ -n "$CROSS_SYSROOT_INCLUDE" ]; then
-        info "Sysroot aarch64 encontrado: $CROSS_SYSROOT_INCLUDE"
-    else
-        warn "Sysroot aarch64 não encontrado (nem em \$CROSS_SYSROOT_INCLUDE, nem em $DEFAULT_SYSROOT) - render.c pode falhar por falta de <png.h>. Rode build_aarch64_libpng_sysroot.sh primeiro."
-    fi
-
-    info "Compiling render.c (aarch64)..."
-    aarch64-linux-gnu-gcc -c -O2 -Wall \
-        -I$(dirname $RENDER_SRC) \
-        $PNG_CROSS_CFLAGS \
-        $RENDER_SRC -o render.o \
-        || err "render.c failed to compile for aarch64 - if this is a missing <png.h>, see the KNOWN GAP note above this step in build.sh"
-    ok "render.o"
-
-    CPP_OBJS="render.o"
-    CAPI_COUNT=0
-    for src in $CPP_FRAMEWORK_SRC/*CAPI.cpp; do
-        name=$(basename "$src" .cpp)
-        info "Compiling $name.cpp (aarch64)..."
-        aarch64-linux-gnu-g++ -std=c++17 -c -O2 -Wall \
-            -I$CPP_FRAMEWORK_SRC \
-            "$src" -o "$name.o"
-        CPP_OBJS="$CPP_OBJS $name.o"
-        CAPI_COUNT=$((CAPI_COUNT + 1))
-    done
-    ok "$CAPI_COUNT *CAPI.cpp compiled"
-
-    info "Packaging libcppframework.a..."
-    aarch64-linux-gnu-ar rcs $CPP_FRAMEWORK_LIB $CPP_OBJS
-
-    SIZE=$(du -sh $CPP_FRAMEWORK_LIB | cut -f1)
-    ok "libcppframework.a ($SIZE) — $((CAPI_COUNT + 1)) objects"
-    info "Nota: quem linkar libcppframework.a num executável final vai precisar de -lpng -lz (aarch64) nesse link - não é feito aqui, esta etapa só arquiva."
-    cd $OS_DIR
+# libcomponents.so.1 e o app de prova. O rootfs instala a biblioteca e a fonte em /system/framework.
+if [ "${BUILD_CPP_FRAMEWORK:-true}" = "true" ]; then
+    step "libcomponents"
+    make -C $OS_DIR/system/framework/cpp all BUILD=$OUTPUT/components-build \
+        CXX="aarch64-linux-gnu-g++" CC="aarch64-linux-gnu-gcc" || err "libcomponents: compilacao falhou"
+    aarch64-linux-gnu-strip $OUTPUT/components-build/libcomponents.so.1
+    ok "libcomponents compiled"
 fi
 
 # ══════════════════════════════════════════════════════════════════
@@ -338,14 +258,11 @@ if [ "$BUILD_ROOTFS" = "true" ]; then
         sudo install -D -m 0755 $OUTPUT/installd-build/instctl /tmp/rootfs_mount/bin/instctl
     fi
 
-    # libcppframework.a → /system/framework/ too, alongside framework.jar -
-    # RootC binaries link against this at their own build time (not
-    # something the rootfs itself needs to "run", but installing it here
-    # keeps every framework artifact in one place for RootC app builds
-    # that happen on-device or reference this path).
-    if [ -f "$CPP_FRAMEWORK_LIB" ]; then
-        info "  installing libcppframework.a..."
-        sudo cp $CPP_FRAMEWORK_LIB /tmp/rootfs_mount/system/framework/
+    # interface dos apps (ADR-0006)
+    if [ -f "$OUTPUT/components-build/libcomponents.so.1" ]; then
+        info "  installing libcomponents..."
+        sudo install -D -m 0755 $OUTPUT/components-build/libcomponents.so.1 /tmp/rootfs_mount/system/framework/libcomponents.so.1
+        sudo install -m 0644 $OS_DIR/system/fonts/DejaVuSans.ttf /tmp/rootfs_mount/system/framework/DejaVuSans.ttf
     fi
 
     # /dt/apps/ — empty, reserved for user apps

@@ -1,6 +1,8 @@
 #pragma once
-#include <cstdint>
+#include <stdint.h>
+#ifdef __cplusplus
 extern "C" {
+#endif
 uint64_t radiobutton_create();
 void radiobutton_set_checked(uint64_t handle, int32_t checked);
 int32_t radiobutton_is_checked(uint64_t handle);
@@ -15,4 +17,6 @@ int32_t radiobutton_is_exclusive(uint64_t handle);
 void radiobutton_select_exclusive(uint64_t handle); // real group-exclusive select, regardless of the exclusive flag
 typedef void (*RadioButtonChangeCallback)(void* context);
 void radiobutton_set_on_changed_callback(uint64_t handle, RadioButtonChangeCallback callback, void* context);
+#ifdef __cplusplus
 }
+#endif

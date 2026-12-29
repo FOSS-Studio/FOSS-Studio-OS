@@ -8,6 +8,14 @@ for d in $OS/*/; do
   cp -a "$d" $S/
 done
 mkdir -p $S/dt/apps
+# libcomponents (ADR-0006) e a fonte dela: os apps leem so /lib, /lib64 e /system/framework
+if [ -f $OS/output/components-build/libcomponents.so.1 ]; then
+  mkdir -p $S/system/framework
+  install -m 0755 $OS/output/components-build/libcomponents.so.1 $S/system/framework/libcomponents.so.1
+  install -m 0644 $OS/system/fonts/DejaVuSans.ttf $S/system/framework/DejaVuSans.ttf
+else
+  echo "aviso: $OS/output/components-build/libcomponents.so.1 nao existe (rode tools/build.sh)" >&2
+fi
 # spawnd (tools/build.sh, passo Spawnd) vai para /system/spawnd/spawnd, o caminho do etc/services
 if [ -f $OS/output/spawnd-build/spawnd ]; then
   mkdir -p $S/system/spawnd
@@ -125,6 +133,10 @@ if [ "${WITH_DEMO_APPS:-0}" = "1" ]; then
     install -m 0644 $OS/system/fonts/DejaVuSans.ttf $S/apps/$id/current/share/DejaVuSans.ttf
     n=$((n+1))
   done
+  # app de prova da libcomponents (system/framework/demo)
+  if [ -f $OS/output/components-build/components-demo ]; then
+    $T/testapp-install -n Componentes $S br.foss.demo.componentes $n $OS/output/components-build/components-demo
+  fi
 fi
 # Pacote de TESTE do installd, so com WITH_INSTALL_TEST=1: empacota o demoapp como br.foss.instalado com uma
 # chave descartavel (output/installtest/key, nunca vai para o repositorio) e deixa em /test/demo.app.

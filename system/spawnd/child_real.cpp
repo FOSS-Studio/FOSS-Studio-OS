@@ -264,6 +264,8 @@ int RealChildOps::landlock(const LaunchPlan& plan) {
     if (e == 0) e = ll_allow(rs, plan.home, ~uint64_t(0), handled, true);  // tudo: e a pasta do proprio app
     if (e == 0) e = ll_allow(rs, "/lib", kRX, handled, false);
     if (e == 0) e = ll_allow(rs, "/lib64", kRX, handled, false);
+    // bibliotecas do sistema para os apps (libcomponents, ADR-0006): so ler e executar
+    if (e == 0) e = ll_allow(rs, "/system/framework", kRX, handled, false);
     if (e == 0) e = ll_allow(rs, "/dev/null", kRW, handled, false);
     for (int i = 0; e == 0 && i < extra_n_; i++) e = ll_allow(rs, extra_[i], kRX, handled, false);
     if (e == 0 && syscall(__NR_landlock_restrict_self, rs, 0u) != 0) e = errno;

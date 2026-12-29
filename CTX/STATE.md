@@ -56,3 +56,8 @@ Framework: não adaptado ao DDS atual, sem uso por apps (P-003).
 
 Framework adaptado ao DDS atual e canvas em BGRA (FSOS-006, etapas 1 e 2): testado no computador; **não provado**
 no QEMU nem no aparelho; ainda sem uso por apps e fora da imagem.
+
+## Patch 0154 (29/12)
+
+`libcomponents.so.1` entra na imagem com o app "Componentes" (só com os apps de demonstração); os apps passam a
+ler `/system/framework`. Testado no computador; **não provado** no QEMU do sistema nem no aparelho.

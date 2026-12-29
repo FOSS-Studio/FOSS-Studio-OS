@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.7 — libcomponents (patch 0154)
+
+- ADR-0006; FSOS-006 em validação; teste de interface no `ENVIRONMENT.md`.
+
 ## 1.6 — Framework (patch 0153)
 
 - ADR-0005, FSOS-006 e P-003 (etapas 1 a 4 aprovadas); teste do framework no `ENVIRONMENT.md`.
