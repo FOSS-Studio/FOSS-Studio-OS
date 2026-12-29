@@ -181,14 +181,12 @@ Codepoint: 8 (apagar), 10 (enter) ou um caractere; outros controles e substituto
   Roda no Debian com ASan e UBSan. Invariantes: não cai, não vaza, continua
   atendendo os outros clientes.
 
-## Adaptação do framework [P]
+## Framework sobre o DDS
 
-- `DDSClient`: connect (HELLO/WELCOME), createWindow (recebe os buffers e os
-  mapeia), commit, requestFrame, move, animate. A API antiga
-  `sendFrame(x, y, z, l, a, pixels, tamanho)` vira "copia no buffer livre e
-  COMMIT", só como ponte; z-order deixa de existir.
-- `Window.hpp:54`: troca a chamada. `zOrder_` sai.
-- `Canvas.hpp:199`: o canvas passa a desenhar direto no buffer compartilhado.
+`system/framework/cpp/Window.hpp` usa o `DdsClient` (`system/dds/client.h`): janela opaca do tamanho da tela,
+toque vira clique, Voltar chama `setOnBack` (sem ele, fecha). O canvas (`system/render/render.c`) é BGRA
+pré-multiplicado e é copiado inteiro para o buffer livre a cada quadro. Testes: `make -C system/framework/cpp test`
+(precisa de `libpng-dev`). Falta: campo de texto, rolagem por arrasto, área suja e desenho direto no buffer.
 
 ## Identificador de janela [D]
 

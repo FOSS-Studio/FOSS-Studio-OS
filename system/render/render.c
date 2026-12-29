@@ -18,11 +18,9 @@
 //   - malloc/calloc failures now return a 0 handle instead of
 //     crashing (matches the 0-is-invalid convention already used by
 //     ViewCAPI.cpp's toView()/toHandle()).
-//   - Everything else (alpha blending math, font loading/rasterizing
-//     via stb_truetype) is intentionally UNCHANGED, including the
-//     known quirk that canvas_draw_rect always writes output alpha
-//     as 255 regardless of the input alpha - carried over as-is,
-//     not "fixed", since we don't know if dds.c depends on that.
+//   - The canvas is premultiplied BGRA (what the DDS takes). Colors passed in
+//     are straight alpha; blend_px() is the only place that writes pixels.
+//     Loaded images stay straight RGBA and are converted when drawn.
 //
 // STILL NOT TESTED END-TO-END: canvas_load_font/canvas_draw_text need
 // a real .ttf on disk to verify - same limitation as before this
@@ -52,7 +50,7 @@
 // TabView etc. nunca deve chegar nem perto disso).
 #define MAX_CLIP_DEPTH 32
 
-// buffer de pixels RGBA, agora com pilha de clip-rect embutida.
+// buffer de pixels BGRA pre-multiplicado, com pilha de clip-rect embutida.
 // Cada nível guarda um retângulo JÁ INTERSECTADO com o nível anterior
 // (ver canvas_push_clip) - então checar visibilidade nunca precisa
 // olhar mais que o topo da pilha.
@@ -297,6 +295,24 @@ static int box_maybe_visible(RenderBuffer *buf, int32_t x, int32_t y, int32_t w,
     return 1;
 }
 
+// Mistura "source over" de uma cor de alpha reto (r,g,b,a) sobre um pixel do canvas, que fica em
+// BGRA pre-multiplicado, o formato do DDS (docs/protocolo-dds.md).
+static void blend_px(unsigned char *p, int32_t r, int32_t g, int32_t b, int32_t a) {
+    if (a <= 0) return;
+    if (a >= 255) {
+        p[0] = (unsigned char)b;
+        p[1] = (unsigned char)g;
+        p[2] = (unsigned char)r;
+        p[3] = 255;
+        return;
+    }
+    int32_t inv = 255 - a;
+    p[0] = (unsigned char)((b * a + p[0] * inv + 127) / 255);
+    p[1] = (unsigned char)((g * a + p[1] * inv + 127) / 255);
+    p[2] = (unsigned char)((r * a + p[2] * inv + 127) / 255);
+    p[3] = (unsigned char)(a + (p[3] * inv + 127) / 255);
+}
+
 void canvas_draw_rect(uint64_t handle, int32_t x, int32_t y, int32_t w, int32_t h,
                        int32_t r, int32_t g, int32_t b, int32_t a) {
     RenderBuffer *buf = (RenderBuffer*)(intptr_t)handle;
@@ -307,24 +323,7 @@ void canvas_draw_rect(uint64_t handle, int32_t x, int32_t y, int32_t w, int32_t 
         for (int32_t px = x; px < x + w; px++) {
             if (!pixel_visible(buf, px, py)) continue;
             int32_t idx = (py * buf->width + px) * 4;
-            if (a == 255) {
-                // caminho rápido: com sa=255,da=0 a matemática de blend
-                // abaixo simplifica exatamente pra (r,g,b,255), sem
-                // perda de arredondamento - só pula a conta.
-                buf->data[idx+0] = (unsigned char)r;
-                buf->data[idx+1] = (unsigned char)g;
-                buf->data[idx+2] = (unsigned char)b;
-                buf->data[idx+3] = 255;
-            } else {
-                // alpha blending - mesma matemática do JNI original,
-                // incluindo o alpha de saída fixo em 255 (ver nota no topo).
-                int32_t sa = a;
-                int32_t da = 255 - sa;
-                buf->data[idx+0] = (unsigned char)((r * sa + buf->data[idx+0] * da) / 255);
-                buf->data[idx+1] = (unsigned char)((g * sa + buf->data[idx+1] * da) / 255);
-                buf->data[idx+2] = (unsigned char)((b * sa + buf->data[idx+2] * da) / 255);
-                buf->data[idx+3] = 255;
-            }
+            blend_px(buf->data + idx, r, g, b, a);
         }
     }
 }
@@ -372,18 +371,7 @@ void canvas_draw_round_rect(uint64_t handle, int32_t x, int32_t y, int32_t w, in
             if (!point_in_round_rect(px - x, py - y, w, h, radius)) continue;
 
             int32_t idx = (py * buf->width + px) * 4;
-            if (a == 255) {
-                buf->data[idx+0] = (unsigned char)r;
-                buf->data[idx+1] = (unsigned char)g;
-                buf->data[idx+2] = (unsigned char)b;
-                buf->data[idx+3] = 255;
-            } else {
-                int32_t sa = a, da = 255 - sa;
-                buf->data[idx+0] = (unsigned char)((r * sa + buf->data[idx+0] * da) / 255);
-                buf->data[idx+1] = (unsigned char)((g * sa + buf->data[idx+1] * da) / 255);
-                buf->data[idx+2] = (unsigned char)((b * sa + buf->data[idx+2] * da) / 255);
-                buf->data[idx+3] = 255;
-            }
+            blend_px(buf->data + idx, r, g, b, a);
         }
     }
 }
@@ -423,11 +411,7 @@ void canvas_draw_round_rect_stroke(uint64_t handle, int32_t x, int32_t y, int32_
             // das "3 de preenchimento sólido" (rect/round_rect/circle)
             // que a otimização visa.
             int32_t idx = (py * buf->width + px) * 4;
-            int32_t sa = a, da = 255 - sa;
-            buf->data[idx+0] = (unsigned char)((r * sa + buf->data[idx+0] * da) / 255);
-            buf->data[idx+1] = (unsigned char)((g * sa + buf->data[idx+1] * da) / 255);
-            buf->data[idx+2] = (unsigned char)((b * sa + buf->data[idx+2] * da) / 255);
-            buf->data[idx+3] = 255;
+            blend_px(buf->data + idx, r, g, b, a);
         }
     }
 }
@@ -449,18 +433,7 @@ void canvas_draw_circle(uint64_t handle, int32_t cx, int32_t cy, int32_t radius,
             if (dx*dx + dy*dy > radius*radius) continue;
 
             int32_t idx = (py * buf->width + px) * 4;
-            if (a == 255) {
-                buf->data[idx+0] = (unsigned char)r;
-                buf->data[idx+1] = (unsigned char)g;
-                buf->data[idx+2] = (unsigned char)b;
-                buf->data[idx+3] = 255;
-            } else {
-                int32_t sa = a, da = 255 - sa;
-                buf->data[idx+0] = (unsigned char)((r * sa + buf->data[idx+0] * da) / 255);
-                buf->data[idx+1] = (unsigned char)((g * sa + buf->data[idx+1] * da) / 255);
-                buf->data[idx+2] = (unsigned char)((b * sa + buf->data[idx+2] * da) / 255);
-                buf->data[idx+3] = 255;
-            }
+            blend_px(buf->data + idx, r, g, b, a);
         }
     }
 }
@@ -487,11 +460,7 @@ void canvas_draw_circle_stroke(uint64_t handle, int32_t cx, int32_t cy, int32_t 
 
             // sem fast-path: função de STROKE, fora do escopo da otimização.
             int32_t idx = (py * buf->width + px) * 4;
-            int32_t sa = a, da = 255 - sa;
-            buf->data[idx+0] = (unsigned char)((r * sa + buf->data[idx+0] * da) / 255);
-            buf->data[idx+1] = (unsigned char)((g * sa + buf->data[idx+1] * da) / 255);
-            buf->data[idx+2] = (unsigned char)((b * sa + buf->data[idx+2] * da) / 255);
-            buf->data[idx+3] = 255;
+            blend_px(buf->data + idx, r, g, b, a);
         }
     }
 }
@@ -575,10 +544,7 @@ void canvas_draw_text(uint64_t handle, const char* text,
                     int alpha = bitmap[py * bw + px];
                     if (alpha == 0) continue;
                     int idx = (fy * buf->width + fx) * 4;
-                    buf->data[idx+0] = (unsigned char)((r * alpha + buf->data[idx+0] * (255-alpha)) / 255);
-                    buf->data[idx+1] = (unsigned char)((g * alpha + buf->data[idx+1] * (255-alpha)) / 255);
-                    buf->data[idx+2] = (unsigned char)((b * alpha + buf->data[idx+2] * (255-alpha)) / 255);
-                    buf->data[idx+3] = 255;
+                    blend_px(buf->data + idx, r, g, b, alpha);
                 }
             }
             // NÃO faz free(bitmap) aqui - ou já era dono do cache (hit),
@@ -588,8 +554,8 @@ void canvas_draw_text(uint64_t handle, const char* text,
     }
 }
 
-// Imagem decodificada, sempre normalizada pra RGBA8888 - único formato
-// suportado em todo o pipeline (Canvas, dds.c, protocolo de wire).
+// Imagem decodificada, sempre normalizada pra RGBA8888 de alpha reto; a conversao para o formato
+// do canvas acontece em blend_px().
 typedef struct {
     unsigned char *data; // RGBA8888, width*height*4 bytes
     int width;
@@ -765,18 +731,7 @@ void canvas_draw_image(uint64_t canvasHandle, uint64_t imageHandle,
             if (sa == 0) continue; // totalmente transparente - nada a fazer
 
             int32_t idx = (py * buf->width + px) * 4;
-            if (sa == 255) {
-                buf->data[idx+0] = (unsigned char)sr;
-                buf->data[idx+1] = (unsigned char)sg;
-                buf->data[idx+2] = (unsigned char)sb;
-                buf->data[idx+3] = 255;
-            } else {
-                int32_t da = 255 - sa;
-                buf->data[idx+0] = (unsigned char)((sr * sa + buf->data[idx+0] * da) / 255);
-                buf->data[idx+1] = (unsigned char)((sg * sa + buf->data[idx+1] * da) / 255);
-                buf->data[idx+2] = (unsigned char)((sb * sa + buf->data[idx+2] * da) / 255);
-                buf->data[idx+3] = 255;
-            }
+            blend_px(buf->data + idx, sr, sg, sb, sa);
         }
     }
 

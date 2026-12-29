@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.6 — Framework (patch 0153)
+
+- ADR-0005, FSOS-006 e P-003 (etapas 1 a 4 aprovadas); teste do framework no `ENVIRONMENT.md`.
+
 ## 1.5 — Estados de tarefa e recomendação (patch 0152)
 
 - FSOS-004 e FSOS-005 como `DONE` no índice e nos handoffs; R-008 igual no índice e na entrada; modelo de

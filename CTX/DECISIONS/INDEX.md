@@ -10,6 +10,7 @@ Este índice lista ADRs formalmente aceitos. A existência de um arquivo em `PRO
 | ADR-0002 | Desenho por GL com um SO só; ajustes apenas no emulador | ACCEPTED | 26/12 | — | `tools/qemu-gl.sh`, futuro `system/dds` |
 | ADR-0003 | Teclado na tela como serviço, texto pelo DDS | ACCEPTED | 28/12 | — | `system/dds`, `system/teclado` |
 | ADR-0004 | Navegação por botões (systemui mínimo) | ACCEPTED | 29/12 | — | `system/systemui`, `system/dds`, `system/appsd` |
+| ADR-0005 | Framework existente como biblioteca dos apps | ACCEPTED | 29/12 | — | `system/framework`, `system/render` |
 
 ## Decisões registradas fora da CTX
 

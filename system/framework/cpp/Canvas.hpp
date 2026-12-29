@@ -196,9 +196,8 @@ public:
         canvas_draw_image(handle_, img.handle(), x, y, w, h, static_cast<int32_t>(scaleMode));
     }
 
-    // Direct access to the raw RGBA buffer, used by DDSClient to send
-    // this canvas's contents to the compositor. outSize receives the
-    // buffer size in bytes (width * height * 4).
+    // Acesso direto ao buffer: BGRA pre-multiplicado, width * 4 bytes por linha (o formato do DDS).
+    // outSize recebe o tamanho em bytes.
     unsigned char* rawPixels(int32_t* outSize) {
         return canvas_get_pixels(handle_, outSize);
     }

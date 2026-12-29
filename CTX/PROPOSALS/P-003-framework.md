@@ -1,6 +1,6 @@
 # P-003 — Aproveitar o framework existente como biblioteca do sistema
 
-**Estado:** aguardando aprovação (29/12). O proprietário disse que o framework é `system/framework/cpp` ("é ele") e
+**Estado:** etapas 1 a 4 APPROVED em 29/12 (ADR-0005, FSOS-006); 5 pendente. Aberta em 29/12. O proprietário disse que o framework é `system/framework/cpp` ("é ele") e
 quer que os apps fiquem bonitos. Uma IA tinha proposto um kit novo; ele corrigiu.
 
 **Como está:**

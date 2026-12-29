@@ -51,3 +51,8 @@ ADR-0004): testada no computador; **não provada** no QEMU nem no aparelho.
 
 Barra (0150) e teclado (0149) provados pelo proprietário no aparelho; isso substitui o "não provado" acima.
 Framework: não adaptado ao DDS atual, sem uso por apps (P-003).
+
+## Patch 0153 (29/12)
+
+Framework adaptado ao DDS atual e canvas em BGRA (FSOS-006, etapas 1 e 2): testado no computador; **não provado**
+no QEMU nem no aparelho; ainda sem uso por apps e fora da imagem.
