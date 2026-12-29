@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.10 — Plano dos componentes (patch 0157)
+
+- `SPECS/componentes-ios.md` e FSOS-007.
+
 ## 1.9 — Vitrine (patch 0156)
 
 - Prova da `libcomponents` no aparelho registrada; defeitos vistos na vitrine no HANDOFF da FSOS-006.
