@@ -62,6 +62,10 @@ no QEMU nem no aparelho; ainda sem uso por apps e fora da imagem.
 `libcomponents.so.1` carrega, desenha, responde ao toque e o Voltar fecha o app (relato do proprietário). Os 45
 componentes ainda **não** foram provados; a vitrine (patch 0156) serve para isso.
 
+## Patch 0160 (29/12)
+
+E2 do estilo iOS: Button, Switch, ListView e BottomNavigationBar. **Não provado** no QEMU nem no aparelho.
+
 ## Patch 0159 (29/12)
 
 Componentes, E1 do estilo iOS: tema claro, escala em pontos, texto centralizado e bordas suaves. Testado no

@@ -22,15 +22,16 @@ public:
     void onClick() override { toggle(); View::onClick(); }
 
     float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
+    // Com rotulo, como uma linha do iOS: texto a esquerda e a chave no canto direito.
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
-        int32_t tw=pt(51), th=pt(31), ty = absY + (height()-th)/2;
-        if (on_) canvas.fillRoundRect(absX, ty, tw, th, th/2, onR_,onG_,onB_,255);
-        else     canvas.fillRoundRect(absX, ty, tw, th, th/2, offR_,offG_,offB_,255);
-        int32_t tx = on_ ? (absX + tw - th) : absX;
-        canvas.fillCircle(tx + th/2, ty + th/2, th/2 - pt(2), 255,255,255,255);
-        if (!text_.empty()) {
-                        textAt(canvas, text_, absX + tw + pt(10), absY, height(), ts(), {txR_, txG_, txB_});
-        }
+        const int32_t tw = pt(51), th = pt(31), m = pt(2), r = th/2 - m;
+        const int32_t x = text_.empty() ? absX : absX + width() - tw, y = absY + (height() - th)/2;
+        if (on_) canvas.fillRoundRect(x, y, tw, th, th/2, onR_,onG_,onB_,255);
+        else     canvas.fillRoundRect(x, y, tw, th, th/2, offR_,offG_,offB_,255);
+        const int32_t cx = on_ ? x + tw - th/2 : x + th/2, cy = y + th/2;
+        canvas.fillCircle(cx, cy + m, r, 0,0,0,40);
+        canvas.fillCircle(cx, cy, r, 255,255,255,255);
+        if (!text_.empty()) textAt(canvas, text_, absX, absY, height(), ts(), {txR_, txG_, txB_});
     }
 private:
     bool on_ = false;

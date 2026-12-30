@@ -59,14 +59,14 @@ int main() {
     };
 
     // pagina 1: o Button azul comeca em y 111; o ">" fica no canto de cima, a direita
-    check("primeira-pagina", until([&] { return px(200, 115) == 0x2557D6; }, 5000));
+    check("primeira-pagina", until([&] { return px(200, 115) == 0x007AFF; }, 5000));
     check("fundo-claro", px(2, 390) == 0xF5F6F8);
     touch(kTouchDown, 204, 40);
     touch(kTouchUp, 204, 40);
-    check("troca-de-pagina", until([&] { return px(200, 115) != 0x2557D6; }, 3000));
+    check("troca-de-pagina", until([&] { return px(200, 115) != 0x007AFF; }, 3000));
     touch(kTouchDown, 36, 40);
     touch(kTouchUp, 36, 40);
-    check("volta-a-pagina", until([&] { return px(200, 115) == 0x2557D6; }, 3000));
+    check("volta-a-pagina", until([&] { return px(200, 115) == 0x007AFF; }, 3000));
 
     int st = 0;
     bool gone = false;

@@ -7,7 +7,7 @@
 - [x] **E1. Base.** Escala em pontos nas medidas internas; `canvas_measure_text`; texto centralizado; bordas
   suaves em retângulo arredondado e círculo (`render.c`); um `Theme.hpp` claro (cores, cantos, espaços);
   `window_scale()`; corrigir o fundo do AlertDialog.
-- [ ] **E2. Quatro modelos no estilo novo:** Button, Switch, ListView, BottomNavigationBar. O proprietário julga
+- [x] **E2. Quatro modelos no estilo novo:** Button, Switch, ListView, BottomNavigationBar. O proprietário julga
   no aparelho antes de seguir.
 - [ ] **E3. Arrasto:** `Window` entrega descer, mover e soltar; ScrollView, ListView e SeekBar arrastam.
 - [ ] **E4. Texto:** EditText e SearchView com o teclado na tela (ver `system/demoapp` e `docs/teclado.md`).
@@ -33,7 +33,16 @@ NOT RUN: QEMU, aparelho, `.osb`.
 **Visto nas fotos, não corrigido:** número do SeekBar fica fora da tela na vitrine (já ficava); ImageButton sem imagem
 mostra quadrado.
 
-**Próxima ação:** o proprietário abrir a vitrine no aparelho e julgar; depois E2, quando ele mandar.
+**E1 no aparelho:** o proprietário respondeu "tá ok" e "bora" à pergunta se tinha visto a vitrine no celular.
+
+**E2 (patch 0160, base `627c1dc`):** Button azul cheio com realce no toque (texto preto/branco conforme o fundo se o
+app não definir); Switch com a chave à direita quando há rótulo; ListView em cartão, com `listview_set_header` e
+`listview_set_show_chevron` (novas, só acrescentam na `.so.1`) e realce só enquanto o dedo está em cima;
+BottomNavigationBar com ícone e rótulo ajustados. `View::showsPress` e a Window guardam o toque.
+Testes (SELF): suíte x86_64, compilação ARM64, fotos em 720x1280. NOT RUN: QEMU, aparelho.
+
+**Próxima ação:** o proprietário julgar a E2 no aparelho; só então o resto (CTX/SPECS/componentes-ios.md).
+
 Grupos ainda não mostrados a ele: texto e entrada; avisos e painéis; seletores; visuais e layout.
 
 **Recomendação do projeto:** R-009.

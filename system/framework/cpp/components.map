@@ -113,8 +113,10 @@ global:
     listview_clear_items;
     listview_create;
     listview_get_selected;
+    listview_set_header;
     listview_set_item_height;
     listview_set_on_item_click_callback;
+    listview_set_show_chevron;
     navigationdrawer_add_menu_item;
     navigationdrawer_create;
     navigationdrawer_get_selected;

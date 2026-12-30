@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 // O canvas sai em BGRA pre-multiplicado, o formato do DDS.
 #include "../Canvas.hpp"
+#include "../ListView.hpp"
 #include "../../../launcher/tests/check.h"
 
 #include <string.h>
@@ -30,5 +31,15 @@ int main() {
     check("contorno", px(c, 20, 10, 30, 20, 10, 255) && px(c, 30, 10, 0, 0, 0, 0));
     c.fillCircle(30, 30, 5, 10, 20, 30, 255);
     check("circulo", px(c, 30, 30, 30, 20, 10, 255));
+    // lista com titulo: tocar no titulo nao escolhe linha
+    rootos::ListView list;
+    list.setSize(100, 200);
+    list.setHeader("S");
+    list.addItem("a");
+    list.addItem("b");
+    list.onClickAt(5, 5);
+    check("titulo-nao-escolhe", list.getSelected() == -1);
+    list.onClickAt(5, list.headerHeight() + 50);
+    check("segunda-linha", list.getSelected() == 1);
     return done();
 }

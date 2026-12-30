@@ -193,6 +193,10 @@ Testes e limites: `WORK/ACTIVE/FSOS-006/HANDOFF.md`. NOT RUN: aarch64, QEMU, apa
 ### REV-031 — Componentes, E1 (patch 0159) · SELF-REVIEW · 29/12 · APROVADO COM PENDÊNCIAS
 `make -C system/framework/cpp test`; compilação ARM64; fotos da vitrine. NOT RUN: QEMU, aparelho. Falta CROSS-REVIEW.
 
+### REV-032 — Componentes, E2 (patch 0160) · SELF-REVIEW · 29/12 · APROVADO COM PENDÊNCIAS
+Suíte x86_64 com `titulo-nao-escolhe` e `segunda-linha`; ARM64; fotos, inclusive com o dedo parado. NOT RUN: QEMU,
+aparelho. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-021 · MEDIUM · RESOLVIDO (patch 0149)

@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.12 — E2 dos componentes (patch 0160)
+
+- Estado, tarefa, índice e REV-032.
+
 ## 1.11 — E1 dos componentes (patch 0159)
 
 - Estado, tarefa, índice e REV-031.

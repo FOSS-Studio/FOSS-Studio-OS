@@ -61,8 +61,6 @@ static void page_buttons(void) {
     const uint64_t p = new_page("Botoes");
     uint64_t v = button_create();
     button_set_text(v, "Button");
-    button_set_text_color(v, 255, 255, 255);
-    view_set_background_color(v, 0xFF2557D6u);
     item(p, v, "Button", 8, 44);
     v = togglebutton_create();
     togglebutton_set_text_on(v, "Ligado");
@@ -181,22 +179,23 @@ static void page_lists(void) {
     listview_add_item(v, "Item um");
     listview_add_item(v, "Item dois");
     listview_add_item(v, "Item tres");
-    listview_set_item_height(v, 36 * U);
-    item(p, v, "ListView", 8, 112);
+    listview_set_header(v, "SECAO");
+    listview_set_show_chevron(v, 1);
+    item(p, v, "ListView", 8, 150);
     v = gridview_create();
     for (int i = 0; i < 6; i++) gridview_add_item(v, "Item");
     gridview_set_columns(v, 3);
-    item(p, v, "GridView", 144, 100);
+    item(p, v, "GridView", 188, 100);
     v = scrollview_create();
     view_set_background_color(v, 0xFFE3E6EBu);
-    item(p, v, "ScrollView (ainda nao arrasta)", 268, 50);
+    item(p, v, "ScrollView (ainda nao arrasta)", 316, 30);
     v = horizontalscrollview_create();
     view_set_background_color(v, 0xFFE3E6EBu);
-    item(p, v, "HorizontalScrollView (ainda nao arrasta)", 342, 50);
+    item(p, v, "HorizontalScrollView (ainda nao arrasta)", 374, 30);
     v = viewpager_create();
     viewpager_add_page(v, "Pagina A");
     viewpager_add_page(v, "Pagina B");
-    item(p, v, "ViewPager", 416, 80);
+    item(p, v, "ViewPager", 432, 60);
 }
 
 static void page_navigation(void) {
@@ -214,9 +213,9 @@ static void page_navigation(void) {
     tabview_add_tab(v, "Dois");
     item(p, v, "TabView", 144, 44);
     v = bottomnavigationbar_create();
-    bottomnavigationbar_add_item(v, "A", "Inicio");
-    bottomnavigationbar_add_item(v, "B", "Busca");
-    item(p, v, "BottomNavigationBar", 214, 60);
+    bottomnavigationbar_add_item(v, "\xE2\x8C\x82", "Inicio");
+    bottomnavigationbar_add_item(v, "\xE2\x9A\x99", "Ajustes");
+    item(p, v, "BottomNavigationBar", 214, 49);
     v = navigationdrawer_create();
     navigationdrawer_set_header(v, "NavigationDrawer");
     navigationdrawer_add_menu_item(v, "Inicio");

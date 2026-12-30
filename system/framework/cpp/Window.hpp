@@ -148,14 +148,27 @@ private:
         // Um dedo por vez: clica quem recebeu o toque e a soltura.
         if (ev.b == kTouchDown && !pressed_) {
             finger_ = ev.a;
-            pressed_ = root_.hitTest(ev.x, ev.y);
+            int32_t lx = 0, ly = 0;
+            pressed_ = root_.hitTestLocal(ev.x, ev.y, &lx, &ly);
+            if (pressed_ && pressed_->showsPress()) {
+                pressed_->setPressed(ly);
+                invalidate();
+            }
         } else if (pressed_ && ev.a == finger_ && ev.b == kTouchUp) {
             const bool same = root_.hitTest(ev.x, ev.y) == pressed_;
             pressed_ = nullptr;
+            releasePress();
             if (same) dispatchClick(ev.x, ev.y);
         } else if (ev.a == finger_ && ev.b == kTouchCancel) {
             pressed_ = nullptr;
+            releasePress();
         }
+    }
+
+    // Pela arvore, e nao por pressed_: a View pode ter sido destruida enquanto o dedo estava nela.
+    void releasePress() {
+        root_.clearPressed();
+        invalidate();
     }
 
     DdsClient dds_;

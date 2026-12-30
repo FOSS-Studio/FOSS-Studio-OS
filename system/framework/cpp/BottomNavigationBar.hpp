@@ -34,7 +34,7 @@ public:
             int32_t ix = absX+i*iw;
             bool active = (i==selected_);
             uint8_t r = active?acR_:inR_, g = active?acG_:inG_, b = active?acB_:inB_;
-                        textCenter(canvas, items_[i].icon, ix, absY+pt(4), iw, pt(28), float(pt(22)), {r,g,b});
+                        textCenter(canvas, items_[i].icon, ix, absY+pt(3), iw, pt(29), float(pt(25)), {r,g,b});
             const std::string& label = items_[i].label;
             textCenter(canvas, label, ix, absY+pt(32), iw, pt(14), float(pt(theme::kCaption)), {r,g,b});
         }

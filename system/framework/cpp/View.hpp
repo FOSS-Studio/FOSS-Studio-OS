@@ -288,7 +288,17 @@ public:
         onClickCtx_ = context;
     }
 
+    // Realce enquanto o dedo esta em cima; so quem tem showsPress() redesenha por isso.
+    virtual bool showsPress() const { return false; }
+    void setPressed(int32_t localY) { pressedY_ = localY; }
+    void clearPressed() {
+        pressedY_ = -1;
+        for (View* child : children_) child->clearPressed();
+    }
+
 protected:
+    int32_t pressedY_ = -1;  // y local do toque, ou -1
+
     // Extra offset applied ONLY when recursing into children (never to
     // this view's own draw() position) - lets a scrolling container
     // shift where its children appear/get hit-tested without
