@@ -15,7 +15,7 @@ alcança os arquivos do Termux), aparelho com páginas de 16 KB, CROSS-REVIEW.
 
 ## Problemas
 
-F-015 a F-017 seguem abertos. Não distribuir o APK sem resolver R-002.
+F-015 a F-017 ficaram abertos nesta tarefa e foram resolvidos depois (`12da217`, `REVIEWS.md`). Não distribuir o APK sem resolver R-002.
 
 ## Próxima ação exata
 

@@ -1,5 +1,10 @@
 # Changelog da CTX
 
+## 1.19 — trechos desatualizados (patch 0167)
+
+- Inter, arrasto e texto em `SPECS/componentes-ios.md`; E3 (parcial) e E4 na FSOS-007; F-015 a F-017 na FSOS-003;
+  R-007 ligada à FSOS-008; `WORK/CURRENT.md`; REV-038.
+
 ## 1.18 — userdata, especificação (patch 0166)
 
 - `SPECS/userdata.md` (DRAFT), FSOS-008, prova do 0165.

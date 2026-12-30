@@ -1,13 +1,13 @@
 # Trabalho atual
 
-Atualizado em 29/12, base `627c1dc`. Último patch entregue: **0166** (o próximo é 0167).
+Atualizado em 30/12, base `a75e21f`. Último patch entregue: **0167** (o próximo é 0168).
 
 ## Onde parou
 
 Provado no aparelho por relato do proprietário (29/12): teclado na tela (0149) e, depois, a barra Voltar e Início
 (0150, "ta funcionando"). Antes: DRM, QEMU com GPU no APK e troca de app sem tela preta (27/12).
 
-**Agora:** FSOS-007, FSOS-008 (userdata): aprovar `SPECS/userdata.md`. Até o 0165 provado no aparelho.
+**Agora:** FSOS-008 (userdata): aprovar `SPECS/userdata.md`. FSOS-007 parada; até o 0165 provado no aparelho.
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|

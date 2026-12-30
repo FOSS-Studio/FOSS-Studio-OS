@@ -9,8 +9,10 @@
   `window_scale()`; corrigir o fundo do AlertDialog.
 - [x] **E2. Quatro modelos no estilo novo:** Button, Switch, ListView, BottomNavigationBar. O proprietário julga
   no aparelho antes de seguir.
-- [ ] **E3. Arrasto:** `Window` entrega descer, mover e soltar; ScrollView, ListView e SeekBar arrastam.
-- [ ] **E4. Texto:** EditText e SearchView com o teclado na tela (ver `system/demoapp` e `docs/teclado.md`).
+- [ ] **E3. Arrasto** (parcial, 0162): `Window` entrega descer, mover e soltar; ScrollView, HorizontalScrollView e
+  ListView rolam. **Falta:** o SeekBar arrastar.
+- [x] **E4. Texto** (0163): EditText, SearchView e AutoCompleteTextView com o teclado na tela (ver `system/demoapp` e
+  `docs/teclado.md`).
 - [ ] **E5.** Os outros componentes, por página da vitrine.
 - [ ] **E6.** Os que faltam (lista na spec).
 

@@ -30,7 +30,7 @@ prioridade.
 | Parte | Coberta até | Como |
 |---|---|---|
 | Suítes de teste | `04ffa1f497102f8aa4c1d43767a837019288f62a` | AUTOMATED (REV-001) |
-| `CTX/` | `7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b` | REV-002, REV-004 |
+| `CTX/` | `a75e21fd37992cf9ef14ab1a16a847e822cf2b8d` | REV-002, REV-004, REV-038 |
 | Código C++ e Python, linha a linha | **nunca** | sem revisão registrada |
 | `android/`, `tools/apk.sh` | `e329c76` | SELF-REVIEW (REV-003); CROSS-REVIEW (REV-005) |
 
@@ -212,6 +212,12 @@ Suíte x86_64; navegação nas três telas; ARM64. NOT RUN: QEMU, aparelho. Falt
 
 ### REV-037 — Ajustes, segunda rodada (patch 0165) · SELF-REVIEW · 30/12 · APROVADO COM PENDÊNCIAS
 Suíte x86_64; telas e transição; ARM64. NOT RUN: QEMU, aparelho. Falta CROSS-REVIEW.
+
+### REV-038 — CTX inteira (`a75e21f`) · CROSS-REVIEW · 30/12 · APROVADO COM PENDÊNCIAS
+Lidos todos os arquivos de `CTX/`; no código, só o necessário para conferir arrasto e texto em
+`system/framework/cpp`. Corrigidos no patch 0167 os trechos desatualizados (ver `CHANGELOG.md`). Pendente: o SeekBar
+não arrasta (E3); `RULES.md` e `PATCH_PROTOCOL.md` seguem DRAFT, à espera do proprietário; a tabela de `STATE.md`
+é de `7f0523e`. NOT RUN: suítes, QEMU, aparelho.
 
 ## Achados
 

@@ -45,7 +45,7 @@ Depende de / Conflita com / Substitui: ...
 | R-004 | Lista explícita do que entra na imagem | ABERTA | média | — |
 | R-005 | Testes automáticos no GitHub Actions | ABERTA | média | — |
 | R-006 | Desligamento limpo pedido de fora | ABERTA | média | — |
-| R-007 | userdata.img, cota e verificador de PIN | ABERTA | média | — |
+| R-007 | userdata.img, cota e verificador de PIN | ABERTA (partição de dados: FSOS-008) | média | — |
 | R-008 | systemui mínimo (barra, voltar, início) | ABERTA (botões feitos: FSOS-005) | média | desenho aprovado |
 | R-009 | Medir tela e toque no emulador | ABERTA | média | — |
 | R-010 | Binários e artefatos versionados | ABERTA | baixa | — |
@@ -132,6 +132,7 @@ ABERTA · Área: armazenamento, segurança · média · confiança média · 7f0
 - Benefício: atualizar o sistema mantendo os dados; downgrade protegido.
 - Pronto quando: trocar o `rootfs.img` mantém os apps instalados.
 - Histórico: 24/12 — criada (vem do roteiro de `estado-do-projeto.md`).
+  30/12 — a partição de dados virou a FSOS-008 (`SPECS/userdata.md`, DRAFT). Cota e PIN ficam fora dela.
 
 ### R-008 — systemui mínimo
 ABERTA · Área: interface · média · confiança média · 7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b

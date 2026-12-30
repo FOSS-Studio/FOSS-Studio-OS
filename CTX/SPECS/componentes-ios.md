@@ -9,7 +9,8 @@ interrompa, outra consiga continuar". Tarefa: `WORK/ACTIVE/FSOS-007`.
   definidos pelo app continuam em **pixels**. A escala vale para as medidas **internas** dos componentes; para o
   app converter, acrescentar `window_scale()`.
 - Seguir o estilo, sem copiar recursos da Apple: SF Pro e SF Symbols só são licenciados para as plataformas dela.
-  Inter e Lucide são **propostas**, ainda não aprovadas; até lá, DejaVuSans.
+  A Inter (OFL) foi aprovada pelo proprietário ("ok, inter") e entrou na
+  `libcomponents` no patch 0161, com DejaVu de reserva. Lucide segue **proposta**, não aprovada.
 
 ## Medidas (pontos; escala = largura da tela / 390)
 
@@ -20,7 +21,10 @@ Visual clássico (sem vidro translúcido): recomendação, **não confirmada** p
 
 ## Como cada componente funciona hoje (lido no código em `7a175b4`)
 
-A `Window` só entrega **toque** (soltar no mesmo lugar). Não há arrasto, texto digitado nem animação.
+Retrato de `7a175b4`, antes das mudanças: a `Window` só entregava **toque** (soltar no mesmo lugar), sem arrasto
+nem texto digitado. Desde então há rolagem por arrasto em ScrollView, HorizontalScrollView e ListView (0162) e
+texto em EditText, SearchView e AutoCompleteTextView (0163). O SeekBar segue só com toque. A tabela abaixo não foi
+refeita.
 Todo componente chama o callback de clique da `View`; a coluna diz o que ele faz por conta própria.
 
 | Situação | Componentes |
