@@ -1,7 +1,6 @@
 # Disco de dados (userdata) — FSOS-COMP-003
 
-**Estado:** DRAFT. Pedido pelo proprietário em 30/12 ("bora userdata"); respondeu "otimo" à tabela de decisões. Falta
-aprovar este texto antes de programar. Origem: R-007 (só a partição de dados; PIN e criptografia ficam fora).
+**Estado:** APPROVED em 30/12 ("ok, pode ir"), com UD-10 a UD-12. Pedido pelo proprietário em 30/12 ("bora userdata"); respondeu "otimo" à tabela de decisões. Origem: R-007 (só a partição de dados; PIN e criptografia ficam fora).
 
 ## Hoje (AS-IS)
 Sistema e dados no mesmo disco: `rootfs.img` em `/dev/vda`, com um `disk.qcow2` por aparelho (`tools/osb.py`,
@@ -18,6 +17,9 @@ antigo. Apps em `/apps`; registro em `/data/system`.
 - **UD-07** Disco com erro nunca é apagado sozinho: o OS avisa e a pessoa decide.
 - **UD-08** Voltar para um sistema mais antigo avisa que os dados podem não abrir e pede confirmação.
 - **UD-09** Aparelhos existentes continuam como estão; não há migração.
+- **UD-10** Apps de sistema (launcher e Ajustes) ficam na parte do sistema e não podem ser removidos.
+- **UD-11** App de sistema não é atualizado sozinho, só com o OS.
+- **UD-12** Instalar um app com o mesmo id de um app de sistema é recusado.
 
 Fora: cota por app, PIN, tela de bloqueio, criptografia.
 

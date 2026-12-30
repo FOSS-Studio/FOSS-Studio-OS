@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.20 — userdata, desenho (patch 0168)
+
+- Especificação aprovada (UD-10 a UD-12), `REQUEST.md`, `DESIGN.md`, F-022 e REV-039.
+
 ## 1.19 — trechos desatualizados (patch 0167)
 
 - Inter, arrasto e texto em `SPECS/componentes-ios.md`; E3 (parcial) e E4 na FSOS-007; F-015 a F-017 na FSOS-003;

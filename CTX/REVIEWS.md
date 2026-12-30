@@ -219,7 +219,20 @@ Lidos todos os arquivos de `CTX/`; no código, só o necessário para conferir a
 não arrasta (E3); `RULES.md` e `PATCH_PROTOCOL.md` seguem DRAFT, à espera do proprietário; a tabela de `STATE.md`
 é de `7f0523e`. NOT RUN: suítes, QEMU, aparelho.
 
+### REV-039 — Código que a FSOS-008 toca (`a5d6458`) · CROSS-REVIEW · 30/12 · APROVADO COM PENDÊNCIAS
+Leitura **parcial**: `system/init/boot.cpp` (montagens), `etc/services`, regras de `own=`, `sdk/app/lib/install.cpp`
+(instalação e limpeza), leitores de registro em `spawnd` e `appsd`, `tools/osb.py`, `Devices`, `QemuCommand`, `Osb`,
+`Manifest`, `rootfs-noroot.sh`. Executado: `mke2fs -j` do `bin/busybox` sob `qemu-aarch64-static` em arquivo de 2 GB.
+NOT RUN: suítes, QEMU do sistema, aparelho. Achado: F-022.
+
 ## Achados
+
+### F-022 · MEDIUM · ABERTO → FSOS-008
+O `mke2fs` da imagem não cria journal
+- Evidência: depois de `busybox mke2fs -F -j`, `dumpe2fs -h` mostra só `dir_index filetype sparse_super`
+- Impacto: dados do usuário podem corromper se o aparelho desligar sem desmontar (R-006)
+- Regra violada: nenhuma
+- Recomendação: `mke2fs` do e2fsprogs ou modelo ext4 do build · Pode seguir: não para a formatação, até a escolha
 
 ### F-021 · MEDIUM · RESOLVIDO (patch 0149)
 As suítes de `launcher` e `demoapp` não ligavam no `main`

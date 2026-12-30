@@ -8,7 +8,7 @@ As especificações são incrementais e vinculadas a componentes identificados n
 |---|---|---|---|---|---|
 | FSOS-COMP-001 | Telas do app do emulador | `app-emulador-telas.md` | PARTIALLY_IMPLEMENTED | `android/app/` | — |
 | FSOS-COMP-002 | Componentes no estilo do iOS | `componentes-ios.md` | PARTIALLY_IMPLEMENTED | `system/framework/cpp` | ADR-0006 |
-| FSOS-COMP-003 | Disco de dados | `userdata.md` | DRAFT | `system/init`, `tools/osb.py`, `android/` | — |
+| FSOS-COMP-003 | Disco de dados | `userdata.md` | APPROVED | `system/init`, `tools/osb.py`, `android/` | — |
 
 Enquanto não houver especificação aprovada, os documentos de `docs/` citados em `STATE.md` são a melhor descrição
 de cada componente (não aprovada como especificação).
