@@ -11,35 +11,42 @@
 #pragma once
 #include <cstdint>
 #include <algorithm>
+#include "Theme.hpp"
 #include "View.hpp"
 #include "Canvas.hpp"
 namespace rootos {
 class ScrollView : public View {
 public:
     ScrollView() { setBackgroundColor(0); }
-    void scrollTo(int32_t y) {
-        int32_t maxScroll = contentHeight_ - height();
-        if (maxScroll < 0) maxScroll = 0;
-        scrollY_ = y < 0 ? 0 : (y > maxScroll ? maxScroll : y);
-    }
+    void scrollTo(int32_t y) { scrollY_ = std::clamp(y, 0, maxScroll()); }
     int32_t getScrollY() const { return scrollY_; }
-    // Call after view_add_child to keep contentHeight_ accurate,
-    // matching the original's addChild: contentHeight=max(contentHeight,v.y+v.height).
+    // Opcional: o conteudo tambem e medido pelos filhos visiveis.
     void noteChildBounds(int32_t childY, int32_t childHeight) {
-        contentHeight_ = std::max(contentHeight_, childY + childHeight);
+        noted_ = std::max(noted_, childY + childHeight);
     }
-    void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
-        View::draw(canvas, absX, absY);
-        if (contentHeight_ > height()) {
-            int32_t sbh = (int32_t)((float)height()/contentHeight_*height());
-            int32_t sby = absY + (int32_t)((float)scrollY_/contentHeight_*height());
-            canvas.fillRect(absX+width()-4, sby, 4, sbh, 80,80,100,255);
-        }
+    bool canScroll(bool vertical) const override { return vertical && maxScroll() > 0; }
+    bool scrollBy(int32_t, int32_t dy) override {
+        const int32_t before = scrollY_;
+        scrollTo(scrollY_ + dy);
+        return scrollY_ != before;
     }
 protected:
     int32_t childOffsetY() const override { return -scrollY_; }
+    bool clipsChildren() const override { return true; }
+    void drawOverlay(Canvas& canvas, int32_t absX, int32_t absY) override {
+        const int32_t content = contentHeight();
+        if (content <= height()) return;
+        const int32_t h = height()*height()/content, y = absY + scrollY_*height()/content;
+        canvas.fillRoundRect(absX+width()-pt(5), y, pt(3), h, pt(2), 0,0,0,70);
+    }
 private:
-    int32_t contentHeight_ = 0;
+    int32_t contentHeight() const {
+        int32_t h = noted_;
+        for (const View* c : children()) if (c->isVisible()) h = std::max(h, c->y() + c->height());
+        return h;
+    }
+    int32_t maxScroll() const { return std::max(0, contentHeight() - height()); }
+    int32_t noted_ = 0;
     int32_t scrollY_ = 0;
 };
 }

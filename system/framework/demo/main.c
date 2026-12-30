@@ -177,6 +177,11 @@ static void page_lists(void) {
     listview_add_item(v, "Item um");
     listview_add_item(v, "Item dois");
     listview_add_item(v, "Item tres");
+    for (int i = 4; i <= 20; i++) {
+        char n[16];
+        snprintf(n, sizeof n, "Item %d", i);
+        listview_add_item(v, n);
+    }
     listview_set_header(v, "SEÇÃO");
     listview_set_show_chevron(v, 1);
     item(p, v, "ListView", 8, 150);
@@ -186,10 +191,16 @@ static void page_lists(void) {
     item(p, v, "GridView", 188, 100);
     v = scrollview_create();
     view_set_background_color(v, 0xFFE3E6EBu);
-    item(p, v, "ScrollView (ainda não arrasta)", 316, 30);
+    item(p, v, "ScrollView (arraste)", 316, 30);
+    for (int i = 0; i < 6; i++) label(v, 8, 4 + i * 22, 300, i % 2 ? "outra linha" : "uma linha", 12);
     v = horizontalscrollview_create();
     view_set_background_color(v, 0xFFE3E6EBu);
-    item(p, v, "HorizontalScrollView (ainda não arrasta)", 374, 30);
+    item(p, v, "HorizontalScrollView (arraste)", 374, 30);
+    for (int i = 0; i < 12; i++) {
+        const uint64_t box = view_create();
+        view_set_background_color(box, i % 2 ? 0xFF007AFFu : 0xFF34C759u);
+        place(v, box, 4 + i * 48, 4, 40, 22);
+    }
     v = viewpager_create();
     viewpager_add_page(v, "Pagina A");
     viewpager_add_page(v, "Pagina B");

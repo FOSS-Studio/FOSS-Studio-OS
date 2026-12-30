@@ -1,6 +1,7 @@
 // ListView.hpp - ported from ListView.java.
 #pragma once
 #include <cstdint>
+#include <algorithm>
 #include <string>
 #include <vector>
 #include "View.hpp"
@@ -11,7 +12,7 @@ class ListView : public View {
 public:
     ListView() { setBackgroundColor(0xFFFFFFFF); } // Paint.rgb(28,28,35)
     void addItem(const std::string& item) { items_.push_back(item); }
-    void clearItems() { items_.clear(); selected_ = -1; }
+    void clearItems() { items_.clear(); scrollY_ = 0; selected_ = -1; }
     int32_t getSelected() const { return selected_; }
     std::string getSelectedItem() const { return (selected_>=0 && selected_<(int32_t)items_.size()) ? items_[selected_] : ""; }
     void setTextColor(uint8_t r,uint8_t g,uint8_t b) { txR_=r;txG_=g;txB_=b; }
@@ -22,6 +23,12 @@ public:
     void setShowChevron(bool c) { chevron_ = c; }
     int32_t headerHeight() const { return header_.empty() ? 0 : pt(32); }
     bool showsPress() const override { return true; }
+    bool canScroll(bool vertical) const override { return vertical && maxScroll() > 0; }
+    bool scrollBy(int32_t, int32_t dy) override {
+        const int32_t before = scrollY_;
+        scrollY_ = std::clamp(scrollY_ + dy, 0, maxScroll());
+        return scrollY_ != before;
+    }
     using ClickCallback = void(*)(void*);
     void setOnItemClickCallback(ClickCallback cb, void* ctx) { onItemClickFn_=cb; onItemClickCtx_=ctx; }
 
@@ -35,15 +42,15 @@ public:
     // Lista agrupada do iOS: um cartao; o realce aparece so com o dedo em cima.
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         const int32_t rh = row(), head = headerHeight(), m = pt(theme::kMargin), n = (int32_t)items_.size();
-        const int32_t top = absY + head, cardH = std::min(height() - head, n * rh), radius = pt(theme::kRadius);
+        const int32_t top = absY + head, cardH = std::min(height() - head, n * rh - scrollY_), radius = pt(theme::kRadius);
         if (head) textAt(canvas, header_, absX+m, absY, head, (fpt(13)), theme::kSecondary);
         if (cardH <= 0) return;
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
         canvas.fillRoundRect(absX, top, width(), cardH, radius, br,bg,bb,ba);
         ScopedClip clip(canvas, absX, top, width(), cardH);
         const int32_t press = pressedY_ < 0 ? -1 : indexAt(pressedY_);
-        for (int32_t i = 0; i < n && i*rh < cardH; i++) {
-            const int32_t iy = top + i*rh;
+        for (int32_t i = scrollY_/rh; i < n && i*rh - scrollY_ < cardH; i++) {
+            const int32_t iy = top + i*rh - scrollY_;
             if (i == press) {
                 // o realce acompanha os cantos do cartao na primeira e na ultima linha
                 ScopedClip line(canvas, absX, iy, width(), rh);
@@ -56,10 +63,13 @@ public:
         }
     }
 private:
+    int32_t maxScroll() const {
+        return std::max(0, (int32_t)items_.size()*row() - (height() - headerHeight()));
+    }
+    int32_t scrollY_ = 0;
     int32_t indexAt(int32_t localY) const {
-        const int32_t y = localY - headerHeight();
-        if (y < 0) return -1;
-        const int32_t i = y / row();
+        if (localY < headerHeight()) return -1;
+        const int32_t i = (localY - headerHeight() + scrollY_) / row();
         return i < (int32_t)items_.size() ? i : -1;
     }
     std::string header_;

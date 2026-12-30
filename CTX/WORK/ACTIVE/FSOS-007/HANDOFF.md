@@ -48,7 +48,15 @@ antes e depois, respondeu "melhorou muito!". Inter normal e semibold, avanço fr
 reserva DejaVu, tamanhos do tema pelo corpo da letra, topo da vitrine com a Toolbar. Testes (SELF): suíte x86_64,
 compilação ARM64, fotos. NOT RUN: QEMU, aparelho. Teclado, launcher e systemui seguem com DejaVu.
 
-**Próxima ação:** o proprietário ver o 0161 no aparelho; depois o resto dos componentes, quando ele mandar.
+**0161 no aparelho:** provado por relato do proprietário ("tá ok, testei").
+
+**Rolagem (patch 0162, base `889bb58`), pedida por ele ("arrastar, rolar"):** ScrollView, HorizontalScrollView e
+ListView rolam e deslizam ao soltar; ScrollView e HorizontalScrollView recortam o conteúdo. `View::canScroll` e
+`scrollBy`; a Window decide entre toque e arrasto (limite de 8 pontos) sem guardar ponteiro da View. Testes (SELF):
+suíte x86_64 com os casos de rolagem, gesto simulado na vitrine em 720x1280, compilação ARM64. NOT RUN: QEMU,
+aparelho (inclusive a fluidez; ver F-020). Fora: GridView, ViewPager por arrasto, rolagem aninhada.
+
+**Próxima ação:** o proprietário arrastar na página Listas e dizer se está fluido.
 
 Grupos ainda não mostrados a ele: texto e entrada; avisos e painéis; seletores; visuais e layout.
 

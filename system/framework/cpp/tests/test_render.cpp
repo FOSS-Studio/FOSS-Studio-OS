@@ -2,6 +2,7 @@
 // O canvas sai em BGRA pre-multiplicado, o formato do DDS.
 #include "../Canvas.hpp"
 #include "../ListView.hpp"
+#include "../ScrollView.hpp"
 #include "../../../launcher/tests/check.h"
 
 #include <string.h>
@@ -41,5 +42,22 @@ int main() {
     check("titulo-nao-escolhe", list.getSelected() == -1);
     list.onClickAt(5, list.headerHeight() + 50);
     check("segunda-linha", list.getSelected() == 1);
+    // rolagem: para nas pontas, e o toque acha a linha que esta na tela
+    check("lista-nao-rola-se-cabe", !list.canScroll(true));
+    for (int i = 0; i < 20; i++) list.addItem("x");
+    check("lista-rola", list.canScroll(true) && list.scrollBy(0, 44));
+    list.onClickAt(5, list.headerHeight() + 1);
+    check("linha-rolada", list.getSelected() == 1);
+    rootos::ScrollView sv;
+    sv.setSize(50, 100);
+    rootos::View child;
+    child.setSize(50, 300);
+    sv.addChild(&child);
+    check("mede-pelos-filhos", sv.canScroll(true));
+    sv.scrollBy(0, 1000);
+    check("para-no-fim", sv.getScrollY() == 200);
+    sv.scrollBy(0, -1000);
+    check("para-no-comeco", sv.getScrollY() == 0 && !sv.scrollBy(0, -1));
+    sv.removeChild(&child);
     return done();
 }

@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.14 — rolagem (patch 0162)
+
+- Estado, tarefa, índice e REV-034; prova do 0161.
+
 ## 1.13 — fonte Inter (patch 0161)
 
 - Estado, tarefa, índice e REV-033.

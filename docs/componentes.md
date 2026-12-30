@@ -27,6 +27,10 @@ para símbolos. Tema claro em `Theme.hpp`; bordas suaves em `system/render`. As 
 posição, tamanho e `*_set_text_size` do app seguem em pixels. `window_scale()` converte. `listview_set_header` e `listview_set_show_chevron` dão o título de seção e a seta. Crie as Views depois de
 `window_connect`: antes dele a escala é 1.
 
+## Rolagem
+
+`ScrollView`, `HorizontalScrollView` e `ListView` rolam com o dedo e deslizam ao soltar; arrastar não clica.
+
 ## Falta
 
-Campo de texto com teclado e rolagem por arrasto.
+Campo de texto com teclado; rolagem no GridView e troca de página por arrasto no ViewPager.

@@ -288,6 +288,11 @@ public:
         onClickCtx_ = context;
     }
 
+    // Rolagem por arrasto: quem rola move o conteudo (dx, dy em pixels, como o dedo ao contrario) e
+    // responde true se saiu do lugar. canScroll diz se ha o que rolar naquele eixo.
+    virtual bool canScroll(bool vertical) const { (void)vertical; return false; }
+    virtual bool scrollBy(int32_t dx, int32_t dy) { (void)dx; (void)dy; return false; }
+
     // Realce enquanto o dedo esta em cima; so quem tem showsPress() redesenha por isso.
     virtual bool showsPress() const { return false; }
     void setPressed(int32_t localY) { pressedY_ = localY; }
@@ -307,6 +312,9 @@ protected:
     // explicitly overrides these (see ScrollView/HorizontalScrollView).
     virtual int32_t childOffsetX() const { return 0; }
     virtual int32_t childOffsetY() const { return 0; }
+    virtual bool clipsChildren() const { return false; }
+    // Desenhado depois dos filhos (barra de rolagem).
+    virtual void drawOverlay(Canvas& canvas, int32_t absX, int32_t absY) { (void)canvas; (void)absX; (void)absY; }
 
 public:
 
@@ -333,9 +341,13 @@ private:
         draw(canvas, absX, absY);
         int32_t childBaseX = absX + childOffsetX();
         int32_t childBaseY = absY + childOffsetY();
-        for (View* child : children_) {
-            child->drawTreeAt(canvas, childBaseX, childBaseY);
+        if (clipsChildren()) {
+            ScopedClip clip(canvas, absX, absY, width_, height_);
+            for (View* child : children_) child->drawTreeAt(canvas, childBaseX, childBaseY);
+        } else {
+            for (View* child : children_) child->drawTreeAt(canvas, childBaseX, childBaseY);
         }
+        drawOverlay(canvas, absX, absY);
     }
 
     int32_t x_      = 0;

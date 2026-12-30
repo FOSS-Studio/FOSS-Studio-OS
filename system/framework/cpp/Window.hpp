@@ -13,6 +13,9 @@
 #pragma once
 
 #include <cstdint>
+#include <chrono>
+#include <cstdlib>
+#include <cmath>
 #include <cstring>
 #include <functional>
 #include <memory>
@@ -96,6 +99,7 @@ public:
     bool step(int timeoutMs) {
         if (!isOpen()) return false;
         const bool waitingBuffer = dirty_ && !render();
+        if (fling_ != 0 && timeoutMs > 16) timeoutMs = 16;
         if (dds_.pump(waitingBuffer ? 5 : timeoutMs) < 0) {
             close();
             return false;
@@ -103,6 +107,7 @@ public:
         if (dds_.generation(win_) != generation_) adoptSize();  // buffers novos: redesenhar
         DdsClient::InputEvent ev;
         while (isOpen() && dds_.take_input(&ev)) handle(ev);
+        stepFling();
         if (isOpen() && dirty_) render();
         return isOpen();
     }
@@ -130,6 +135,8 @@ private:
         g_uiScale = float(w) / 390.0f;
         root_.setSize(w, h);
         pressed_ = nullptr;
+        dragging_ = false;
+        fling_ = 0;
         invalidate();
     }
 
@@ -145,15 +152,26 @@ private:
             }
             return;
         }
-        // Um dedo por vez: clica quem recebeu o toque e a soltura.
-        if (ev.b == kTouchDown && !pressed_) {
+        // Um dedo por vez: clica quem recebeu o toque e a soltura; se arrastar, rola e nao clica.
+        if (ev.b == kTouchDown && !pressed_ && !dragging_) {
             finger_ = ev.a;
+            fling_ = 0;
+            speed_ = 0;
+            startX_ = lastX_ = ev.x;
+            startY_ = lastY_ = ev.y;
+            lastMs_ = nowMs();
             int32_t lx = 0, ly = 0;
             pressed_ = root_.hitTestLocal(ev.x, ev.y, &lx, &ly);
             if (pressed_ && pressed_->showsPress()) {
                 pressed_->setPressed(ly);
                 invalidate();
             }
+        } else if (ev.a == finger_ && ev.b == kTouchMove && (pressed_ || dragging_)) {
+            drag(ev.x, ev.y);
+        } else if (dragging_ && ev.a == finger_ && (ev.b == kTouchUp || ev.b == kTouchCancel)) {
+            dragging_ = false;
+            // soltou em movimento: continua deslizando
+            if (ev.b == kTouchUp && nowMs() - lastMs_ < 100 && std::abs(speed_) > pt(1) / 8.0f) fling_ = speed_;
         } else if (pressed_ && ev.a == finger_ && ev.b == kTouchUp) {
             const bool same = root_.hitTest(ev.x, ev.y) == pressed_;
             pressed_ = nullptr;
@@ -163,6 +181,56 @@ private:
             pressed_ = nullptr;
             releasePress();
         }
+    }
+
+    static int64_t nowMs() {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+
+    // Quem rola embaixo do ponto onde o dedo encostou. Procurado de novo a cada passo: guardar o
+    // ponteiro seria perigoso se o app destruir a View no meio do arrasto.
+    View* scrollerAt(bool vertical) {
+        View* v = root_.hitTest(startX_, startY_);
+        while (v && !v->canScroll(vertical)) v = v->parent();
+        return v;
+    }
+
+    void drag(int32_t x, int32_t y) {
+        if (!dragging_) {
+            const int32_t dx = std::abs(x - startX_), dy = std::abs(y - startY_);
+            if (dx < pt(8) && dy < pt(8)) return;
+            vertical_ = dy >= dx;
+            if (!scrollerAt(vertical_)) return;  // nada para rolar: continua valendo como toque
+            dragging_ = true;
+            pressed_ = nullptr;
+            releasePress();
+        }
+        const int32_t delta = vertical_ ? lastY_ - y : lastX_ - x;
+        const int64_t now = nowMs();
+        if (now > lastMs_) speed_ = float(delta) / float(now - lastMs_);  // pixels por ms
+        lastX_ = x;
+        lastY_ = y;
+        lastMs_ = now;
+        scroll(delta);
+    }
+
+    bool scroll(int32_t delta) {
+        View* v = scrollerAt(vertical_);
+        if (!v || !v->scrollBy(vertical_ ? 0 : delta, vertical_ ? delta : 0)) return false;
+        invalidate();
+        return true;
+    }
+
+    void stepFling() {
+        if (fling_ == 0) return;
+        const int64_t now = nowMs();
+        const int32_t dt = int32_t(std::min<int64_t>(now - lastMs_, 100));
+        const int32_t delta = int32_t(fling_ * float(dt));
+        if (delta == 0 && dt < 16) return;
+        lastMs_ = now;
+        fling_ *= std::pow(0.996f, float(dt));
+        if (!scroll(delta) || std::abs(fling_) < 0.05f) fling_ = 0;
     }
 
     // Pela arvore, e nao por pressed_: a View pode ter sido destruida enquanto o dedo estava nela.
@@ -180,6 +248,10 @@ private:
     View root_;
     View* pressed_ = nullptr;  // so para comparar; nunca e usado para chamar
     uint32_t finger_ = 0;
+    int32_t startX_ = 0, startY_ = 0, lastX_ = 0, lastY_ = 0;
+    int64_t lastMs_ = 0;
+    float speed_ = 0, fling_ = 0;
+    bool dragging_ = false, vertical_ = true;
     std::function<void()> onBack_;
 };
 

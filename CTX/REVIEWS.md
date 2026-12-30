@@ -201,6 +201,9 @@ aparelho. Falta CROSS-REVIEW.
 Suíte x86_64; ARM64; fotos de antes e depois, aprovadas pelo proprietário. NOT RUN: QEMU, aparelho. Falta
 CROSS-REVIEW.
 
+### REV-034 — Rolagem por arrasto (patch 0162) · SELF-REVIEW · 30/12 · APROVADO COM PENDÊNCIAS
+Suíte x86_64; gesto simulado na vitrine; ARM64. NOT RUN: QEMU, aparelho. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-021 · MEDIUM · RESOLVIDO (patch 0149)
