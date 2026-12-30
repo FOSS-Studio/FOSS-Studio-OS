@@ -76,7 +76,10 @@ suíte x86_64, navegação no computador em 720x1280, ARM64. NOT RUN: QEMU, apar
 telas de Armazenamento e Memória com barra; transição deslizante de 260 ms. Testes (SELF): suíte x86_64, telas e
 transição no computador, ARM64. NOT RUN: QEMU, aparelho (inclusive a fluidez da transição).
 
-**Próxima ação:** o proprietário abrir o Ajustes e dizer se a transição engasga.
+**0165 no aparelho:** provado por relato do proprietário ("tá funcionando"); fluidez não foi descrita.
+
+**Próxima ação:** nenhuma aprovada. Falta o resto do visual (avisos, painéis, seletores, ImageButton, SeekBar) e a
+barra de status (R-008, sem aprovação).
 
 Grupos ainda não mostrados a ele: texto e entrada; avisos e painéis; seletores; visuais e layout.
 

@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.18 — userdata, especificação (patch 0166)
+
+- `SPECS/userdata.md` (DRAFT), FSOS-008, prova do 0165.
+
 ## 1.17 — Ajustes, segunda rodada (patch 0165)
 
 - Estado, tarefa, índices e REV-037; prova do 0164.

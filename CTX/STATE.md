@@ -62,6 +62,10 @@ no QEMU nem no aparelho; ainda sem uso por apps e fora da imagem.
 `libcomponents.so.1` carrega, desenha, responde ao toque e o Voltar fecha o app (relato do proprietário). Os 45
 componentes ainda **não** foram provados; a vitrine (patch 0156) serve para isso.
 
+## Patch 0166 (30/12)
+
+Só CTX: especificação do disco de dados. O 0165 foi provado no aparelho por relato do proprietário.
+
 ## Patch 0165 (30/12)
 
 Ajustes com ícones, armazenamento, memória e transição. **Não provado** no QEMU nem no aparelho. O 0164 foi provado no

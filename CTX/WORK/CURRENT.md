@@ -1,17 +1,18 @@
 # Trabalho atual
 
-Atualizado em 29/12, base `627c1dc`. Último patch entregue: **0165** (o próximo é 0166).
+Atualizado em 29/12, base `627c1dc`. Último patch entregue: **0166** (o próximo é 0167).
 
 ## Onde parou
 
 Provado no aparelho por relato do proprietário (29/12): teclado na tela (0149) e, depois, a barra Voltar e Início
 (0150, "ta funcionando"). Antes: DRM, QEMU com GPU no APK e troca de app sem tela preta (27/12).
 
-**Agora:** FSOS-007, 0161, 0163 e 0164 provados no aparelho; Ajustes novo (0165) por testar.
+**Agora:** FSOS-007, FSOS-008 (userdata): aprovar `SPECS/userdata.md`. Até o 0165 provado no aparelho.
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
-| FSOS-007 estilo iOS (**foco**) | Ajustes, segunda rodada | ver no aparelho |
+| FSOS-008 userdata (**foco**) | especificação DRAFT | o proprietário aprovar |
+| FSOS-007 estilo iOS | provado até o 0165 | nada aprovado |
 | FSOS-006 framework | VALIDATION | ver a vitrine no aparelho e escolher o que corrigir |
 | Lentidão (F-020, R-009) | em andamento | tempo de criar o processo do app |
 
