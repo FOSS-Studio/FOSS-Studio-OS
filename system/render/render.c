@@ -433,62 +433,102 @@ static int decode_utf8_codepoint(const unsigned char* s, int* i) {
     (*i)++; return c; // malformed - fall back to raw byte, don't crash
 }
 
-// Largura em pixels que canvas_draw_text ocupa.
-int32_t canvas_measure_text(const char* text, float size) {
-    if (!font_loaded || !text) return 0;
-    const float scale = stbtt_ScaleForPixelHeight(&font, size);
-    const unsigned char* u = (const unsigned char*)text;
-    int i = 0, width = 0;
-    while (u[i]) {
-        int advance, lsb;
-        stbtt_GetCodepointHMetrics(&font, decode_utf8_codepoint(u, &i), &advance, &lsb);
-        width += (int)(advance * scale);
-    }
-    return width;
+// Faces alem da principal: 1 = semibold, 2 = reserva para os simbolos que a principal nao tem.
+static stbtt_fontinfo extra[2];
+static unsigned char *extra_data[2] = {NULL, NULL};
+
+int32_t canvas_load_face(int32_t slot, const char* path) {
+    if (slot < 1 || slot > 2 || !path) return 0;
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    unsigned char *data = size > 0 ? (unsigned char*)malloc((size_t)size) : NULL;
+    int ok = data && fread(data, 1, (size_t)size, f) == (size_t)size;
+    fclose(f);
+    if (ok) ok = stbtt_InitFont(&extra[slot - 1], data, 0);
+    if (!ok) { free(data); return 0; }
+    free(extra_data[slot - 1]);
+    extra_data[slot - 1] = data;
+    clear_glyph_cache();
+    return 1;
 }
 
-void canvas_draw_text(uint64_t handle, const char* text,
-                       int32_t x, int32_t y, float size,
-                       int32_t r, int32_t g, int32_t b) {
+static const stbtt_fontinfo* pick_face(int codepoint, int bold, int *face) {
+    *face = bold && extra_data[0] ? 1 : 0;
+    const stbtt_fontinfo *f = *face ? &extra[0] : &font;
+    if (extra_data[1] && !stbtt_FindGlyphIndex(f, codepoint) && stbtt_FindGlyphIndex(&extra[1], codepoint)) {
+        *face = 2;
+        f = &extra[1];
+    }
+    return f;
+}
+
+// Anda a caneta em fracao de pixel, com kerning: arredondar letra por letra deixava o texto irregular.
+static float advance_of(const stbtt_fontinfo *f, int codepoint, int next, float size) {
+    int advance, lsb;
+    stbtt_GetCodepointHMetrics(f, codepoint, &advance, &lsb);
+    if (next) advance += stbtt_GetCodepointKernAdvance(f, codepoint, next);
+    return advance * stbtt_ScaleForPixelHeight(f, size);
+}
+
+static int peek(const unsigned char* u, int i) { return u[i] ? decode_utf8_codepoint(u, &i) : 0; }
+
+static int32_t measure(const char* text, float size, int bold) {
+    if (!font_loaded || !text) return 0;
+    const unsigned char* u = (const unsigned char*)text;
+    int i = 0, face;
+    float width = 0;
+    while (u[i]) {
+        const int cp = decode_utf8_codepoint(u, &i);
+        width += advance_of(pick_face(cp, bold, &face), cp, peek(u, i), size);
+    }
+    return (int32_t)(width + 0.5f);
+}
+
+static void draw_text(uint64_t handle, const char* text, int32_t x, int32_t y, float size,
+                      int32_t r, int32_t g, int32_t b, int bold) {
     if (!font_loaded) return;
     RenderBuffer *buf = (RenderBuffer*)(intptr_t)handle;
     if (!buf || !text) return;
 
-    float scale = stbtt_ScaleForPixelHeight(&font, size);
+    // a linha de base sai da fonte principal, para os simbolos da reserva nao pularem
     int ascent, descent, lineGap;
     stbtt_GetFontVMetrics(&font, &ascent, &descent, &lineGap);
-    int baseline = y + (int)(ascent * scale);
+    int baseline = y + (int)(ascent * stbtt_ScaleForPixelHeight(&font, size) + 0.5f);
     int sizeKey = (int)(size + 0.5f);
 
-    int cx = x;
+    float pen = (float)x;
     const unsigned char* utext = (const unsigned char*)text;
     int i = 0;
     while (utext[i]) {
-        int codepoint = decode_utf8_codepoint(utext, &i);
-
-        int advance, lsb;
-        stbtt_GetCodepointHMetrics(&font, codepoint, &advance, &lsb);
+        int codepoint = decode_utf8_codepoint(utext, &i), face;
+        const stbtt_fontinfo *f = pick_face(codepoint, bold, &face);
+        const float scale = stbtt_ScaleForPixelHeight(f, size);
+        const int key = codepoint | (face << 24);
+        const int cx = (int)(pen + 0.5f);
 
         int bx0, by0, bw, bh;
         unsigned char *bitmap;
 
-        GlyphCacheEntry *cached = find_glyph(codepoint, sizeKey);
+        GlyphCacheEntry *cached = find_glyph(key, sizeKey);
         if (cached) {
             bx0 = cached->bx0; by0 = cached->by0;
             bw = cached->bw; bh = cached->bh;
             bitmap = cached->bitmap;
         } else {
             int bx1, by1;
-            stbtt_GetCodepointBitmapBox(&font, codepoint, scale, scale, &bx0, &by0, &bx1, &by1);
+            stbtt_GetCodepointBitmapBox(f, codepoint, scale, scale, &bx0, &by0, &bx1, &by1);
             bw = bx1 - bx0;
             bh = by1 - by0;
             bitmap = NULL;
             if (bw > 0 && bh > 0) {
                 bitmap = (unsigned char*)calloc((size_t)bw * (size_t)bh, 1);
                 if (bitmap) {
-                    stbtt_MakeCodepointBitmap(&font, bitmap, bw, bh, bw, scale, scale, codepoint);
+                    stbtt_MakeCodepointBitmap(f, bitmap, bw, bh, bw, scale, scale, codepoint);
                     glyphCacheMisses++;
-                    cache_glyph(codepoint, sizeKey, bitmap, bw, bh, bx0, by0);
+                    cache_glyph(key, sizeKey, bitmap, bw, bh, bx0, by0);
                 }
             }
         }
@@ -508,8 +548,19 @@ void canvas_draw_text(uint64_t handle, const char* text,
             // NÃO faz free(bitmap) aqui - ou já era dono do cache (hit),
             // ou acabou de ser entregue ao cache via cache_glyph (miss).
         }
-        cx += (int)(advance * scale);
+        pen += advance_of(f, codepoint, peek(utext, i), size);
     }
+}
+
+int32_t canvas_measure_text(const char* text, float size) { return measure(text, size, 0); }
+int32_t canvas_measure_text_bold(const char* text, float size) { return measure(text, size, 1); }
+void canvas_draw_text(uint64_t handle, const char* text, int32_t x, int32_t y, float size,
+                      int32_t r, int32_t g, int32_t b) {
+    draw_text(handle, text, x, y, size, r, g, b, 0);
+}
+void canvas_draw_text_bold(uint64_t handle, const char* text, int32_t x, int32_t y, float size,
+                           int32_t r, int32_t g, int32_t b) {
+    draw_text(handle, text, x, y, size, r, g, b, 1);
 }
 
 // Imagem decodificada, sempre normalizada pra RGBA8888 de alpha reto; a conversao para o formato

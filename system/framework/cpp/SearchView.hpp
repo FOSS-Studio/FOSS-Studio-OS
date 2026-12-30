@@ -17,7 +17,7 @@ public:
     void setOnSearchCallback(SearchCallback cb, void* ctx) { onSearchFn_=cb; onSearchCtx_=ctx; }
     void onClick() override { if (onSearchFn_) onSearchFn_(onSearchCtx_); View::onClick(); }
 
-    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
+    float ts() const { return textSize_ > 0 ? textSize_ : (fpt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         const int32_t h = height();
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);

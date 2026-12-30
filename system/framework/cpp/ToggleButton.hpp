@@ -22,7 +22,7 @@ public:
     void setOnChangedCallback(ChangeCallback cb, void* ctx) { onChangedFn_=cb; onChangedCtx_=ctx; }
     void onClick() override { toggle(); View::onClick(); }
 
-    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
+    float ts() const { return textSize_ > 0 ? textSize_ : (fpt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         const int32_t r = pt(theme::kRadius);
         if (on_) canvas.fillRoundRect(absX, absY, width(), height(), r, onR_,onG_,onB_,255);

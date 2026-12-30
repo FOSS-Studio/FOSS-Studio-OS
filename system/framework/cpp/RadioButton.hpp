@@ -76,7 +76,7 @@ public:
         View::onClick();
     }
 
-    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
+    float ts() const { return textSize_ > 0 ? textSize_ : (fpt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         const int32_t r = pt(11), cx = absX + r, cy = absY + height()/2;
         canvas.strokeCircle(cx, cy, r, pt(1.5f), 198, 198, 200, 255);

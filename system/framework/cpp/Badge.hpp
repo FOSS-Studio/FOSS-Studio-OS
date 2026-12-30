@@ -12,7 +12,7 @@ public:
     void setText(const std::string& t) { text_ = t; }
     void setTextColor(uint8_t r,uint8_t g,uint8_t b) { txR_=r;txG_=g;txB_=b; }
     void setTextSize(float s) { textSize_ = s; }
-    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(13)); }
+    float ts() const { return textSize_ > 0 ? textSize_ : (fpt(13)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         int32_t r = (width() < height() ? width() : height()) / 2;
         int32_t cx = absX + width()/2, cy = absY + height()/2;

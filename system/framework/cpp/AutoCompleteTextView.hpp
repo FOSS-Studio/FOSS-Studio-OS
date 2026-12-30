@@ -17,12 +17,12 @@ public:
     const std::string& getText() const { return text_; }
     void setHint(const std::string& h) { hint_ = h; }
     void setSuggestions(const std::vector<std::string>& s) { suggestions_ = s; }
-    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
+    float ts() const { return textSize_ > 0 ? textSize_ : (fpt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
         canvas.fillRoundRect(absX, absY, width(), height(), pt(theme::kRadius), br,bg,bb,ba);
         textAt(canvas, text_.empty() ? hint_ : text_, absX+pt(10), absY, height(), ts(), text_.empty() ? theme::kPlaceholder : theme::kText);
-        textAt(canvas, "\xE2\x96\xBC", absX+width()-pt(24), absY, height(), float(pt(13)), theme::kPlaceholder);
+        textAt(canvas, "\xE2\x96\xBC", absX+width()-pt(24), absY, height(), (fpt(13)), theme::kPlaceholder);
     }
 private:
     std::string text_, hint_;

@@ -197,6 +197,10 @@ Testes e limites: `WORK/ACTIVE/FSOS-006/HANDOFF.md`. NOT RUN: aarch64, QEMU, apa
 Suíte x86_64 com `titulo-nao-escolhe` e `segunda-linha`; ARM64; fotos, inclusive com o dedo parado. NOT RUN: QEMU,
 aparelho. Falta CROSS-REVIEW.
 
+### REV-033 — Fonte Inter (patch 0161) · SELF-REVIEW · 29/12 · APROVADO COM PENDÊNCIAS
+Suíte x86_64; ARM64; fotos de antes e depois, aprovadas pelo proprietário. NOT RUN: QEMU, aparelho. Falta
+CROSS-REVIEW.
+
 ## Achados
 
 ### F-021 · MEDIUM · RESOLVIDO (patch 0149)

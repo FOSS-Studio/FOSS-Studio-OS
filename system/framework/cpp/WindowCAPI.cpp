@@ -22,7 +22,11 @@ void window_destroy(uint64_t h) {
 int32_t window_connect(uint64_t h, const char* socketPath) {
     Window* w = toWindow(h);
     if (!w) return 0;
-    Canvas::loadFont("/system/framework/DejaVuSans.ttf");
+    // Inter; a DejaVu fica de reserva para simbolos (e de principal se a Inter faltar).
+    if (!Canvas::loadFont("/system/framework/Inter-Regular.ttf"))
+        Canvas::loadFont("/system/framework/DejaVuSans.ttf");
+    Canvas::loadFace(1, "/system/framework/Inter-SemiBold.ttf");
+    Canvas::loadFace(2, "/system/framework/DejaVuSans.ttf");
     return w->connectToCompositor(socketPath ? socketPath : "/dev/socket/dds") ? 1 : 0;
 }
 void window_add_view(uint64_t h, uint64_t view) {

@@ -13,7 +13,7 @@ public:
     Tooltip() { setBackgroundColor(0xFF1E1E2D); } // Paint.rgb(30,30,45)
     void setText(const std::string& t) { text_ = t; }
     void setArrowDir(int32_t d) { arrowDir_ = d; }
-    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(13)); }
+    float ts() const { return textSize_ > 0 ? textSize_ : (fpt(13)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
         canvas.fillRoundRect(absX, absY, width(), height(), 6, br,bg,bb,ba);

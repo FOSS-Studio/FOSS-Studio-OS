@@ -29,15 +29,15 @@ public:
         else if (localX > width() - pt(theme::kRow)) increment();
     }
 
-    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(20)); }
+    float ts() const { return textSize_ > 0 ? textSize_ : (fpt(20)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         const int32_t bw = pt(theme::kRow);
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
         canvas.fillRoundRect(absX, absY, width(), height(), pt(theme::kRadius), br,bg,bb,ba);
         fill(canvas, absX+pt(2), absY+pt(2), bw, height()-pt(4), pt(8), theme::kFill);
         fill(canvas, absX+width()-bw-pt(2), absY+pt(2), bw, height()-pt(4), pt(8), theme::kFill);
-        textCenter(canvas, "-", absX+pt(2), absY, bw, height(), float(pt(22)), theme::kBlue);
-        textCenter(canvas, "+", absX+width()-bw-pt(2), absY, bw, height(), float(pt(22)), theme::kBlue);
+        textCenter(canvas, "-", absX+pt(2), absY, bw, height(), (fpt(22)), theme::kBlue);
+        textCenter(canvas, "+", absX+width()-bw-pt(2), absY, bw, height(), (fpt(22)), theme::kBlue);
         textCenter(canvas, std::to_string(value_), absX, absY, width(), height(), ts(), {txR_,txG_,txB_});
     }
 private:

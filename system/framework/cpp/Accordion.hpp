@@ -33,12 +33,12 @@ public:
         for (auto& it : items_) {
             canvas.fillRect(absX, cy, width(), headerH_, hR_,hG_,hB_,255);
             std::string label = (it.expanded ? "\xE2\x96\xBC " : "\xE2\x96\xB6 ") + it.title;
-            textAt(canvas, label, absX+pt(16), cy, headerH_, float(pt(17)), {txR_,txG_,txB_});
+            textAt(canvas, label, absX+pt(16), cy, headerH_, (fpt(17)), {txR_,txG_,txB_});
             canvas.fillRect(absX, cy+headerH_-1, width(), 1, 198,198,200,255);
             cy += headerH_;
             if (it.expanded) {
                 canvas.fillRect(absX, cy, width(), contentH_, cR_,cG_,cB_,255);
-                textAt(canvas, it.content, absX+pt(16), cy, contentH_, float(pt(15)), theme::kSecondary);
+                textAt(canvas, it.content, absX+pt(16), cy, contentH_, (fpt(15)), theme::kSecondary);
                 cy += contentH_;
             }
         }

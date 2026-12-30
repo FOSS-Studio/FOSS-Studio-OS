@@ -263,6 +263,9 @@ if [ "$BUILD_ROOTFS" = "true" ]; then
         info "  installing libcomponents..."
         sudo install -D -m 0755 $OUTPUT/components-build/libcomponents.so.1 /tmp/rootfs_mount/system/framework/libcomponents.so.1
         sudo install -m 0644 $OS_DIR/system/fonts/DejaVuSans.ttf /tmp/rootfs_mount/system/framework/DejaVuSans.ttf
+        for f in Inter-Regular.ttf Inter-SemiBold.ttf Inter-LICENSE.txt; do
+            sudo install -m 0644 $OS_DIR/system/fonts/$f /tmp/rootfs_mount/system/framework/$f
+        done
     fi
 
     # /dt/apps/ — empty, reserved for user apps

@@ -40,15 +40,15 @@ public:
         canvas.fillRect(0, 0, canvas.width(), canvas.height(), 0,0,0,100);
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
         canvas.fillRoundRect(absX, absY, width(), height(), pt(theme::kCardRadius), br,bg,bb,ba);
-        textCenter(canvas, title_, absX, absY+pt(16), width(), pt(22), float(pt(17)), theme::kText);
-        textCenter(canvas, message_, absX, absY+pt(46), width(), pt(20), float(pt(13)), theme::kSecondary);
+        textCenter(canvas, title_, absX, absY+pt(16), width(), pt(22), (fpt(17)), theme::kText, true);
+        textCenter(canvas, message_, absX, absY+pt(46), width(), pt(20), (fpt(13)), theme::kSecondary);
         const int32_t by = absY+height()-pt(theme::kRow), h = pt(theme::kRow);
         canvas.fillRect(absX, by, width(), 1, 198,198,200,255);
         const bool two = !positiveText_.empty() && !negativeText_.empty();
         const int32_t bw = two ? width()/2 : width();
         if (two) canvas.fillRect(absX+bw, by, 1, h, 198,198,200,255);
-        if (!negativeText_.empty()) textCenter(canvas, negativeText_, absX, by, bw, h, float(pt(17)), theme::kBlue);
-        if (!positiveText_.empty()) textCenter(canvas, positiveText_, absX+width()-bw, by, bw, h, float(pt(17)), {btnR_,btnG_,btnB_});
+        if (!negativeText_.empty()) textCenter(canvas, negativeText_, absX, by, bw, h, (fpt(17)), theme::kBlue);
+        if (!positiveText_.empty()) textCenter(canvas, positiveText_, absX+width()-bw, by, bw, h, (fpt(17)), {btnR_,btnG_,btnB_});
     }
 private:
     std::string title_, message_, positiveText_="OK", negativeText_;

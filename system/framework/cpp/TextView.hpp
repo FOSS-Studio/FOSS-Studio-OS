@@ -42,7 +42,7 @@ public:
     bool isBold() const { return bold_; }
     const std::string& getGravity() const { return gravity_; }
 
-    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
+    float ts() const { return textSize_ > 0 ? textSize_ : (fpt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         View::draw(canvas, absX, absY); // background, if set
         if (!text_.empty()) {

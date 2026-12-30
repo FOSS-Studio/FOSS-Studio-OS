@@ -33,7 +33,7 @@ public:
         canvas.fillRect(absX, absY, width(), height()-pt(30), 255,255,255,255);
         if (!pageTitles_.empty()) {
             const std::string& title = pageTitles_[currentPage_];
-            textCenter(canvas, title, absX, absY, width(), height()-pt(30), float(pt(17)), {txR_,txG_,txB_});
+            textCenter(canvas, title, absX, absY, width(), height()-pt(30), (fpt(17)), {txR_,txG_,txB_});
         }
         if (!pageTitles_.empty()) {
             int32_t total=(int32_t)pageTitles_.size(), spacing=pt(16);

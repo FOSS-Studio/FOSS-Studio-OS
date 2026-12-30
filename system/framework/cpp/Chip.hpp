@@ -17,13 +17,13 @@ public:
     void setCloseable(bool c) { closeable_ = c; }
     void setSelectedColor(uint8_t r,uint8_t g,uint8_t b) { selR_=r;selG_=g;selB_=b; }
     void setTextColor(uint8_t r,uint8_t g,uint8_t b) { txR_=r;txG_=g;txB_=b; }
-    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(15)); }
+    float ts() const { return textSize_ > 0 ? textSize_ : (fpt(15)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         int32_t h = height();
         if (selected_) canvas.fillRoundRect(absX, absY, width(), h, h/2, selR_,selG_,selB_,255);
         else { uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(),br,bg,bb,ba); canvas.fillRoundRect(absX, absY, width(), h, h/2, br,bg,bb,ba); }
                 textAt(canvas, text_, absX+pt(12), absY, h, ts(), {txR_,txG_,txB_});
-        if (closeable_) textAt(canvas, "\xE2\x9C\x95", absX+width()-pt(22), absY, h, float(pt(13)), theme::kSecondary);
+        if (closeable_) textAt(canvas, "\xE2\x9C\x95", absX+width()-pt(22), absY, h, (fpt(13)), theme::kSecondary);
     }
 private:
     std::string text_;

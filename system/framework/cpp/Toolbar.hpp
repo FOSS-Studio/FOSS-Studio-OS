@@ -26,17 +26,17 @@ public:
         View::draw(canvas, absX, absY);
         canvas.fillRect(absX, absY+height()-1, width(), 1, 198,198,200,255);
         const int32_t side = pt(theme::kRow), h = height();
-        if (showBack_) textCenter(canvas, "\xE2\x80\xB9", absX, absY, side, h, float(pt(30)), {icR_,icG_,icB_});
+        if (showBack_) textCenter(canvas, "\xE2\x80\xB9", absX, absY, side, h, (fpt(30)), {icR_,icG_,icB_});
         if (subtitle_.empty()) {
-            textCenter(canvas, title_, absX, absY, width(), h, float(pt(17)), {ttR_,ttG_,ttB_});
+            textCenter(canvas, title_, absX, absY, width(), h, (fpt(17)), {ttR_,ttG_,ttB_}, true);
         } else {
-            textCenter(canvas, title_, absX, absY, width(), h*3/5, float(pt(17)), {ttR_,ttG_,ttB_});
-            textCenter(canvas, subtitle_, absX, absY+h*3/5, width(), h*2/5, float(pt(12)), {stR_,stG_,stB_});
+            textCenter(canvas, title_, absX, absY, width(), h*3/5, (fpt(17)), {ttR_,ttG_,ttB_}, true);
+            textCenter(canvas, subtitle_, absX, absY+h*3/5, width(), h*2/5, (fpt(12)), {stR_,stG_,stB_});
         }
         int32_t ax = absX+width()-pt(4);
         for (int32_t i=(int32_t)actionIcons_.size()-1;i>=0;i--) {
             ax -= side;
-            textCenter(canvas, actionIcons_[i], ax, absY, side, h, float(pt(20)), {icR_,icG_,icB_});
+            textCenter(canvas, actionIcons_[i], ax, absY, side, h, (fpt(20)), {icR_,icG_,icB_});
         }
     }
 private:

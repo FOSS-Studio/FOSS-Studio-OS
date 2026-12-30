@@ -22,7 +22,8 @@ Não chame `window_destroy` de dentro de um callback.
 
 ## Visual e escala
 
-Tema claro em `Theme.hpp`; bordas suaves em `system/render`. As medidas internas são em pontos (largura da tela / 390);
+Fonte Inter normal e semibold (`system/fonts`, licença SIL OFL em `Inter-LICENSE.txt`), com a DejaVu de reserva
+para símbolos. Tema claro em `Theme.hpp`; bordas suaves em `system/render`. As medidas internas são em pontos (largura da tela / 390);
 posição, tamanho e `*_set_text_size` do app seguem em pixels. `window_scale()` converte. `listview_set_header` e `listview_set_show_chevron` dão o título de seção e a seta. Crie as Views depois de
 `window_connect`: antes dele a escala é 1.
 

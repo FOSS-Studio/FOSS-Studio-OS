@@ -23,10 +23,10 @@ public:
         char buf[24];
         snprintf(buf, sizeof(buf), "%02d:%02d%s", hour_, minute_, is24h_?"":(hour_<12?" AM":" PM"));
         std::string time(buf);
-        const float ts = textSize_ > 0 ? textSize_ : float(pt(28));
+        const float ts = textSize_ > 0 ? textSize_ : (fpt(28));
         textCenter(canvas, time, absX, absY, width(), height(), ts, {txR_,txG_,txB_});
-        textCenter(canvas, "\xE2\x96\xB2", absX, absY, width(), pt(28), float(pt(13)), theme::kBlue);
-        textCenter(canvas, "\xE2\x96\xBC", absX, absY+height()-pt(28), width(), pt(28), float(pt(13)), theme::kBlue);
+        textCenter(canvas, "\xE2\x96\xB2", absX, absY, width(), pt(28), (fpt(13)), theme::kBlue);
+        textCenter(canvas, "\xE2\x96\xBC", absX, absY+height()-pt(28), width(), pt(28), (fpt(13)), theme::kBlue);
     }
 private:
     int32_t hour_=12, minute_=0;

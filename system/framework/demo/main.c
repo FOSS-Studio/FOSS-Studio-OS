@@ -15,11 +15,9 @@ static int count, current;
 static int32_t W, H, U;  // tela e unidade: 1/360 da largura
 
 static void show_page(int i) {
-    char text[64];
     current = (i + count) % count;
     for (int k = 0; k < count; k++) view_set_visible(pages[k], k == current);
-    snprintf(text, sizeof text, "%d/%d  %s", current + 1, count, names[current]);
-    textview_set_text(title, text);
+    toolbar_set_title(title, names[current]);
     window_invalidate(window);
 }
 static void on_prev(void* c) { (void)c; show_page(current - 1); }
@@ -36,7 +34,7 @@ static uint64_t place(uint64_t parent, uint64_t v, int x, int y, int w, int h) {
 static uint64_t label(uint64_t parent, int x, int y, int w, const char* text, float size) {
     const uint64_t t = textview_create();
     textview_set_text(t, text);
-    textview_set_text_color(t, 20, 22, 26);
+    textview_set_text_color(t, 110, 110, 115);
     textview_set_text_size(t, size * (float)U);
     return place(parent, t, x, y, w, 18);
 }
@@ -58,7 +56,7 @@ static uint64_t new_page(const char* name) {
 }
 
 static void page_buttons(void) {
-    const uint64_t p = new_page("Botoes");
+    const uint64_t p = new_page("Botões");
     uint64_t v = button_create();
     button_set_text(v, "Button");
     item(p, v, "Button", 8, 44);
@@ -179,7 +177,7 @@ static void page_lists(void) {
     listview_add_item(v, "Item um");
     listview_add_item(v, "Item dois");
     listview_add_item(v, "Item tres");
-    listview_set_header(v, "SECAO");
+    listview_set_header(v, "SEÇÃO");
     listview_set_show_chevron(v, 1);
     item(p, v, "ListView", 8, 150);
     v = gridview_create();
@@ -188,10 +186,10 @@ static void page_lists(void) {
     item(p, v, "GridView", 188, 100);
     v = scrollview_create();
     view_set_background_color(v, 0xFFE3E6EBu);
-    item(p, v, "ScrollView (ainda nao arrasta)", 316, 30);
+    item(p, v, "ScrollView (ainda não arrasta)", 316, 30);
     v = horizontalscrollview_create();
     view_set_background_color(v, 0xFFE3E6EBu);
-    item(p, v, "HorizontalScrollView (ainda nao arrasta)", 374, 30);
+    item(p, v, "HorizontalScrollView (ainda não arrasta)", 374, 30);
     v = viewpager_create();
     viewpager_add_page(v, "Pagina A");
     viewpager_add_page(v, "Pagina B");
@@ -199,7 +197,7 @@ static void page_lists(void) {
 }
 
 static void page_navigation(void) {
-    const uint64_t p = new_page("Navegacao");
+    const uint64_t p = new_page("Navegação");
     uint64_t v = statusbar_create();
     statusbar_set_time(v, "14:30");
     statusbar_set_battery(v, 80);
@@ -213,12 +211,12 @@ static void page_navigation(void) {
     tabview_add_tab(v, "Dois");
     item(p, v, "TabView", 144, 44);
     v = bottomnavigationbar_create();
-    bottomnavigationbar_add_item(v, "\xE2\x8C\x82", "Inicio");
+    bottomnavigationbar_add_item(v, "\xE2\x8C\x82", "Início");
     bottomnavigationbar_add_item(v, "\xE2\x9A\x99", "Ajustes");
     item(p, v, "BottomNavigationBar", 214, 49);
     v = navigationdrawer_create();
     navigationdrawer_set_header(v, "NavigationDrawer");
-    navigationdrawer_add_menu_item(v, "Inicio");
+    navigationdrawer_add_menu_item(v, "Início");
     navigationdrawer_add_menu_item(v, "Ajustes");
     item(p, v, "NavigationDrawer", 300, 200);
 }
@@ -254,7 +252,7 @@ static void page_dialog(void) {
 }
 
 static void page_sheet(void) {
-    const uint64_t p = new_page("Paineis");
+    const uint64_t p = new_page("Painéis");
     uint64_t v = bottomsheet_create();
     bottomsheet_set_title(v, "BottomSheet");
     bottomsheet_add_item(v, "Compartilhar");
@@ -292,7 +290,7 @@ int main(int argc, char** argv) {
     W = window_width(window);
     H = window_height(window);
     U = W / 360 > 0 ? W / 360 : 1;
-    window_set_background(window, 0xF5F6F8);
+    window_set_background(window, 0xF2F2F7);
 
     page_buttons();
     page_choice();
@@ -306,24 +304,22 @@ int main(int argc, char** argv) {
     page_sheet();
     page_notices();
 
+    title = toolbar_create();
+    view_set_background_color(title, 0xFFF2F2F7u);
+    view_set_position(title, 0, 32 * U);
+    view_set_size(title, W, 40 * U);
+    window_add_view(window, title);
     const uint64_t prev = button_create(), next = button_create();
     const uint64_t buttons[2] = {prev, next};
     for (int i = 0; i < 2; i++) {
-        button_set_text(buttons[i], i ? ">" : "<");
-        button_set_text_color(buttons[i], 255, 255, 255);
-        view_set_background_color(buttons[i], 0xFF14161Au);
+        button_set_text(buttons[i], i ? "\xE2\x80\xBA" : "\xE2\x80\xB9");
+        view_set_background_color(buttons[i], 0xFFFFFFFFu);
         view_set_position(buttons[i], i ? W - 64 * U : 8 * U, 32 * U);
         view_set_size(buttons[i], 56 * U, 40 * U);
         window_add_view(window, buttons[i]);
     }
     view_set_on_click_callback(prev, on_prev, NULL);
     view_set_on_click_callback(next, on_next, NULL);
-    title = textview_create();
-    textview_set_text_color(title, 20, 22, 26);
-    textview_set_text_size(title, 16.0f * (float)U);
-    view_set_position(title, 80 * U, 42 * U);
-    view_set_size(title, W - 160 * U, 22 * U);
-    window_add_view(window, title);
     show_page(0);
 
     while (window_step(window, 100)) {}

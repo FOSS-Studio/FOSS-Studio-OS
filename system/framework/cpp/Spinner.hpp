@@ -27,13 +27,13 @@ public:
         View::onClick();
     }
 
-    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
+    float ts() const { return textSize_ > 0 ? textSize_ : (fpt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
         canvas.fillRoundRect(absX, absY, width(), height(), pt(theme::kRadius), br,bg,bb,ba);
                 std::string label = items_.empty() ? "(vazio)" : items_[selected_];
         textAt(canvas, label, absX+pt(12), absY, height(), ts(), {txR_,txG_,txB_});
-        textAt(canvas, "\xE2\x96\xBC", absX+width()-pt(24), absY, height(), float(pt(13)), theme::kPlaceholder);
+        textAt(canvas, "\xE2\x96\xBC", absX+width()-pt(24), absY, height(), (fpt(13)), theme::kPlaceholder);
     }
 private:
     std::vector<std::string> items_;

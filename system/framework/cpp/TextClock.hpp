@@ -26,7 +26,7 @@ public:
         struct tm lt; localtime_r(&t, &lt);
         char buf[16];
         snprintf(buf, sizeof(buf), "%02d:%02d:%02d", lt.tm_hour, lt.tm_min, lt.tm_sec);
-        const float ts = textSize_ > 0 ? textSize_ : float(pt(28));
+        const float ts = textSize_ > 0 ? textSize_ : (fpt(28));
         canvas.drawText(buf, absX, absY, ts, txR_,txG_,txB_);
         if (showDate_) {
             char dbuf[24];

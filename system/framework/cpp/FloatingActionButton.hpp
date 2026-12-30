@@ -22,7 +22,7 @@ public:
         if (elevation_ > 0) canvas.fillCircle(cx+elevation_/2, cy+elevation_, r, 0,0,0,70);
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
         canvas.fillCircle(cx, cy, r, br,bg,bb,ba);
-        textCenter(canvas, icon_, absX, absY, width(), height(), iconSize_ > 0 ? iconSize_ : float(pt(26)), {icR_,icG_,icB_});
+        textCenter(canvas, icon_, absX, absY, width(), height(), iconSize_ > 0 ? iconSize_ : (fpt(26)), {icR_,icG_,icB_});
     }
 private:
     std::string icon_ = "+";

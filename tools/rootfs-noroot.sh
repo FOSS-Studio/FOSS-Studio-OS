@@ -13,6 +13,9 @@ if [ -f $OS/output/components-build/libcomponents.so.1 ]; then
   mkdir -p $S/system/framework
   install -m 0755 $OS/output/components-build/libcomponents.so.1 $S/system/framework/libcomponents.so.1
   install -m 0644 $OS/system/fonts/DejaVuSans.ttf $S/system/framework/DejaVuSans.ttf
+  for f in Inter-Regular.ttf Inter-SemiBold.ttf Inter-LICENSE.txt; do
+    install -m 0644 $OS/system/fonts/$f $S/system/framework/$f
+  done
 else
   echo "aviso: $OS/output/components-build/libcomponents.so.1 nao existe (rode tools/build.sh)" >&2
 fi

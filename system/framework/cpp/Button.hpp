@@ -52,7 +52,7 @@ public:
         if (!ownText_) text = (br*3 + bg*6 + bb) / 10 > 170 ? theme::kBlue : theme::kWhite;
         if (pressedY_ >= 0) { br = br*4/5; bg = bg*4/5; bb = bb*4/5; }
         canvas.fillRoundRect(absX, absY, width(), height(), pt(12), br,bg,bb,ba);
-        if (!text_.empty()) textCenter(canvas, text_, absX, absY, width(), height(), float(pt(theme::kBody)), text);
+        if (!text_.empty()) textCenter(canvas, text_, absX, absY, width(), height(), fpt(theme::kBody), text, true);
     }
 
 private:

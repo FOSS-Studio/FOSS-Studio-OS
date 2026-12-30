@@ -41,7 +41,14 @@ app não definir); Switch com a chave à direita quando há rótulo; ListView em
 BottomNavigationBar com ícone e rótulo ajustados. `View::showsPress` e a Window guardam o toque.
 Testes (SELF): suíte x86_64, compilação ARM64, fotos em 720x1280. NOT RUN: QEMU, aparelho.
 
-**Próxima ação:** o proprietário julgar a E2 no aparelho; só então o resto (CTX/SPECS/componentes-ios.md).
+**Julgamento da E2:** "melhoraram, mas não tá bonito".
+
+**Fonte (patch 0161, base `627c1dc` + 0160):** o proprietário escolheu a Inter ("ok, inter") e, vendo as fotos de
+antes e depois, respondeu "melhorou muito!". Inter normal e semibold, avanço fracionário e kerning no renderer,
+reserva DejaVu, tamanhos do tema pelo corpo da letra, topo da vitrine com a Toolbar. Testes (SELF): suíte x86_64,
+compilação ARM64, fotos. NOT RUN: QEMU, aparelho. Teclado, launcher e systemui seguem com DejaVu.
+
+**Próxima ação:** o proprietário ver o 0161 no aparelho; depois o resto dos componentes, quando ele mandar.
 
 Grupos ainda não mostrados a ele: texto e entrada; avisos e painéis; seletores; visuais e layout.
 

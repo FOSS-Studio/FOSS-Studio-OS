@@ -30,7 +30,7 @@ public:
         }
     }
 
-    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
+    float ts() const { return textSize_ > 0 ? textSize_ : (fpt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         canvas.fillRoundRect(absX+pt(3), absY+pt(3), width(), height(), pt(theme::kCardRadius), 0,0,0,40);
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);

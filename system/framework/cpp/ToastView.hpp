@@ -30,7 +30,7 @@ public:
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
         canvas.fillRoundRect(absX, absY, width(), height(), height()/2, br,bg,bb,ba);
-        textCenter(canvas, text_, absX, absY, width(), height(), float(pt(15)), theme::kWhite);
+        textCenter(canvas, text_, absX, absY, width(), height(), (fpt(15)), theme::kWhite);
     }
 private:
     std::string text_;

@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.13 — fonte Inter (patch 0161)
+
+- Estado, tarefa, índice e REV-033.
+
 ## 1.12 — E2 dos componentes (patch 0160)
 
 - Estado, tarefa, índice e REV-032.

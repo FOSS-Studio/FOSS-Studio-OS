@@ -36,11 +36,11 @@ public:
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
         canvas.fillRoundRect(absX, absY, width(), height(), pt(theme::kCardRadius), br,bg,bb,ba);
         fill(canvas, absX+width()/2-pt(18), absY+pt(8), pt(36), pt(5), pt(3), theme::kSeparator);
-        if (!title_.empty()) textCenter(canvas, title_, absX, absY+pt(24), width(), pt(28), float(pt(17)), theme::kText);
+        if (!title_.empty()) textCenter(canvas, title_, absX, absY+pt(24), width(), pt(28), (fpt(17)), theme::kText, true);
         for (int32_t i=0;i<(int32_t)items_.size();i++) {
             int32_t iy = absY+pt(64)+i*itemHeight_;
             canvas.fillRect(absX, iy-1, width(), 1, 198,198,200,255);
-            textAt(canvas, items_[i], absX+pt(20), iy, itemHeight_, float(pt(17)), theme::kText);
+            textAt(canvas, items_[i], absX+pt(20), iy, itemHeight_, (fpt(17)), theme::kText);
         }
     }
 private:

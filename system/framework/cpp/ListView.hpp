@@ -31,12 +31,12 @@ public:
         selected_ = idx;
         if (onItemClickFn_) onItemClickFn_(onItemClickCtx_);
     }
-    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
+    float ts() const { return textSize_ > 0 ? textSize_ : (fpt(17)); }
     // Lista agrupada do iOS: um cartao; o realce aparece so com o dedo em cima.
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         const int32_t rh = row(), head = headerHeight(), m = pt(theme::kMargin), n = (int32_t)items_.size();
         const int32_t top = absY + head, cardH = std::min(height() - head, n * rh), radius = pt(theme::kRadius);
-        if (head) textAt(canvas, header_, absX+m, absY, head, float(pt(13)), theme::kSecondary);
+        if (head) textAt(canvas, header_, absX+m, absY, head, (fpt(13)), theme::kSecondary);
         if (cardH <= 0) return;
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
         canvas.fillRoundRect(absX, top, width(), cardH, radius, br,bg,bb,ba);
@@ -51,7 +51,7 @@ public:
                      rh + (i == 0 ? 0 : radius) + (i == n-1 ? 0 : radius), radius, theme::kPressed);
             }
             textAt(canvas, items_[i], absX+m, iy, rh, ts(), {txR_,txG_,txB_});
-            if (chevron_) textAt(canvas, "\xE2\x80\xBA", absX+width()-m-pt(6), iy, rh, float(pt(22)), theme::kPlaceholder);
+            if (chevron_) textAt(canvas, "\xE2\x80\xBA", absX+width()-m-pt(6), iy, rh, (fpt(22)), theme::kPlaceholder);
             if (i < n-1) canvas.fillRect(absX+m, iy+rh-1, width()-m, 1, 198,198,200,255);
         }
     }

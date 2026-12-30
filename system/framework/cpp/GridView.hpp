@@ -29,7 +29,7 @@ public:
         }
     }
 
-    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(15)); }
+    float ts() const { return textSize_ > 0 ? textSize_ : (fpt(15)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         View::draw(canvas, absX, absY);
         int32_t cellW = (width()-(columns_+1)*gap_)/columns_;

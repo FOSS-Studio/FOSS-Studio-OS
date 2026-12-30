@@ -33,12 +33,12 @@ public:
         View::draw(canvas, absX, absY);
         int32_t hh = pt(100);
         canvas.fillRect(absX, absY, width(), hh, headerBgR_,headerBgG_,headerBgB_,255);
-        textAt(canvas, header_, absX+pt(16), absY+pt(36), pt(34), float(pt(28)), theme::kText);
-        if (!subtitle_.empty()) textAt(canvas, subtitle_, absX+pt(16), absY+pt(72), pt(20), float(pt(15)), theme::kSecondary);
+        textAt(canvas, header_, absX+pt(16), absY+pt(36), pt(34), (fpt(28)), theme::kText, true);
+        if (!subtitle_.empty()) textAt(canvas, subtitle_, absX+pt(16), absY+pt(72), pt(20), (fpt(15)), theme::kSecondary);
         for (int32_t i=0;i<(int32_t)menuItems_.size();i++) {
             int32_t iy = absY+hh+i*itemHeight_;
             if (i==selected_) canvas.fillRect(absX, iy, width(), itemHeight_, selR_,selG_,selB_,255);
-            textAt(canvas, menuItems_[i], absX+pt(16), iy, itemHeight_, float(pt(17)), {txR_,txG_,txB_});
+            textAt(canvas, menuItems_[i], absX+pt(16), iy, itemHeight_, (fpt(17)), {txR_,txG_,txB_});
             canvas.fillRect(absX, iy+itemHeight_-1, width(), 1, 198,198,200,255);
         }
     }

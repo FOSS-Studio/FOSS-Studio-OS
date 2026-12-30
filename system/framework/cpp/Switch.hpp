@@ -21,7 +21,7 @@ public:
     void setOnChangedCallback(ChangeCallback cb, void* ctx) { onChangedFn_=cb; onChangedCtx_=ctx; }
     void onClick() override { toggle(); View::onClick(); }
 
-    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
+    float ts() const { return textSize_ > 0 ? textSize_ : (fpt(17)); }
     // Com rotulo, como uma linha do iOS: texto a esquerda e a chave no canto direito.
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         const int32_t tw = pt(51), th = pt(31), m = pt(2), r = th/2 - m;

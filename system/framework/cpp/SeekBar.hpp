@@ -41,7 +41,7 @@ public:
         canvas.fillCircle(tx, absY + height()/2 + pt(1), tr, 0,0,0,40);
         canvas.fillCircle(tx, absY + height()/2, tr, thR_,thG_,thB_,255);
         if (showValue_) {
-            textAt(canvas, std::to_string(value_), absX + width() + pt(16), absY, height(), float(pt(13)), theme::kSecondary);
+            textAt(canvas, std::to_string(value_), absX + width() + pt(16), absY, height(), (fpt(13)), theme::kSecondary);
         }
     }
 private:

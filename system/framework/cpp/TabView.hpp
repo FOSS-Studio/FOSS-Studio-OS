@@ -28,7 +28,7 @@ public:
         }
     }
 
-    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(15)); }
+    float ts() const { return textSize_ > 0 ? textSize_ : (fpt(15)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         if (tabs_.empty()) return;
         fill(canvas, absX, absY, width(), height(), pt(9), theme::kFill);

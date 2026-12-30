@@ -14,6 +14,9 @@ inline float g_uiScale = 1.0f;  // largura da tela / 390
 
 inline int32_t pt(float v) { return static_cast<int32_t>(v * g_uiScale + 0.5f); }
 
+// Tamanho de letra em pontos do iOS (corpo da letra): o renderer mede pela altura da linha da Inter.
+inline float fpt(float v) { return v * 1.21f * g_uiScale; }
+
 namespace theme {
 struct Color { uint8_t r, g, b; };
 inline constexpr Color kText{0, 0, 0}, kSecondary{110, 110, 115}, kPlaceholder{142, 142, 147},
@@ -25,14 +28,16 @@ constexpr float kRadius = 10, kCardRadius = 14, kRow = 44, kMargin = 16;
 
 // Texto na altura do meio de uma caixa que comeca em y e tem altura h.
 inline void textAt(Canvas& c, const std::string& s, int32_t x, int32_t y, int32_t h, float size,
-                   theme::Color k) {
-    c.drawText(s, x, y + static_cast<int32_t>((h - size) / 2), size, k.r, k.g, k.b);
+                   theme::Color k, bool bold = false) {
+    const int32_t top = y + static_cast<int32_t>((h - size) / 2);
+    if (bold) c.drawTextBold(s, x, top, size, k.r, k.g, k.b);
+    else      c.drawText(s, x, top, size, k.r, k.g, k.b);
 }
 
 // Texto no centro da caixa.
 inline void textCenter(Canvas& c, const std::string& s, int32_t x, int32_t y, int32_t w, int32_t h,
-                       float size, theme::Color k) {
-    textAt(c, s, x + (w - Canvas::measureText(s, size)) / 2, y, h, size, k);
+                       float size, theme::Color k, bool bold = false) {
+    textAt(c, s, x + (w - Canvas::measureText(s, size, bold)) / 2, y, h, size, k, bold);
 }
 
 inline void fill(Canvas& c, int32_t x, int32_t y, int32_t w, int32_t h, int32_t radius, theme::Color k) {

@@ -68,12 +68,12 @@ public:
         View::onClick();
     }
 
-    float ts() const { return textSize_ > 0 ? textSize_ : float(pt(17)); }
+    float ts() const { return textSize_ > 0 ? textSize_ : (fpt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         const int32_t box = pt(22), boxY = absY + (height() - box) / 2;
         if (checked_) {
             canvas.fillRoundRect(absX, boxY, box, box, pt(6), ckR_, ckG_, ckB_, 255);
-            textCenter(canvas, "\xE2\x9C\x93", absX, boxY, box, box, float(pt(16)), theme::kWhite);
+            textCenter(canvas, "\xE2\x9C\x93", absX, boxY, box, box, (fpt(16)), theme::kWhite);
         } else {
             canvas.strokeRoundRect(absX, boxY, box, box, pt(6), pt(1.5f), 198, 198, 200, 255);
         }

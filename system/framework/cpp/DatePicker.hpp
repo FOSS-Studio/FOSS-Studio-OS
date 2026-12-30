@@ -40,9 +40,9 @@ public:
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
         canvas.fillRoundRect(absX, absY, width(), height(), pt(theme::kCardRadius), br,bg,bb,ba);
         const int32_t cw = width()/7, rh = row(), head = 2*rh, title = rh*5/4, side = pt(40);
-        const float body = std::min(float(pt(17)), rh*0.65f);
+        const float body = std::min((fpt(17)), rh*0.65f);
         const std::string header = std::string(MONTHS[month_-1]) + " " + std::to_string(year_);
-        textCenter(canvas, header, absX, absY, width(), title, body, theme::kText);
+        textCenter(canvas, header, absX, absY, width(), title, body, theme::kText, true);
         textCenter(canvas, "\xE2\x80\xB9", absX, absY, side, title, title*0.8f, theme::kBlue);
         textCenter(canvas, "\xE2\x80\xBA", absX+width()-side, absY, side, title, title*0.8f, theme::kBlue);
         for (int32_t i=0;i<7;i++) textCenter(canvas, DAYS[i], absX+i*cw, absY+title, cw, head-title, body*0.75f, theme::kPlaceholder);

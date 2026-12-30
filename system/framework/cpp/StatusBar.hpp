@@ -15,7 +15,7 @@ public:
     void setSignal(bool s) { signal_ = s; }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         View::draw(canvas, absX, absY);
-        const float s = float(pt(13));
+        const float s = (fpt(13));
         const theme::Color k{txR_,txG_,txB_};
         textCenter(canvas, time_, absX, absY, width(), height(), s, k);
         int32_t x = absX+width()-pt(8);
