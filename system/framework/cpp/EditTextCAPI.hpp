@@ -10,6 +10,10 @@ void edittext_set_hint(uint64_t handle, const char* hint);
 void edittext_set_text_color(uint64_t handle, int32_t r, int32_t g, int32_t b);
 void edittext_set_hint_color(uint64_t handle, int32_t r, int32_t g, int32_t b);
 void edittext_set_text_size(uint64_t handle, float size);
+// Chamado a cada letra digitada ou apagada, e quando o teclado confirma.
+typedef void (*EditTextCallback)(void* context);
+void edittext_set_on_change_callback(uint64_t handle, EditTextCallback callback, void* context);
+void edittext_set_on_submit_callback(uint64_t handle, EditTextCallback callback, void* context);
 void edittext_set_password(uint64_t handle, int32_t password);
 #ifdef __cplusplus
 }

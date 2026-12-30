@@ -6,11 +6,12 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "TextInput.hpp"
 #include "View.hpp"
 #include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
-class AutoCompleteTextView : public View {
+class AutoCompleteTextView : public TextInput {
 public:
     AutoCompleteTextView() { setBackgroundColor(0xFFE5E5EA); } // Paint.rgb(35,35,40)
     void setText(const std::string& t) { text_ = t; }
@@ -21,9 +22,11 @@ public:
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
         canvas.fillRoundRect(absX, absY, width(), height(), pt(theme::kRadius), br,bg,bb,ba);
-        textAt(canvas, text_.empty() ? hint_ : text_, absX+pt(10), absY, height(), ts(), text_.empty() ? theme::kPlaceholder : theme::kText);
+        drawField(canvas, absX+pt(10), absY, width()-pt(40), text_, hint_, ts(), theme::kText, theme::kPlaceholder);
         textAt(canvas, "\xE2\x96\xBC", absX+width()-pt(24), absY, height(), (fpt(13)), theme::kPlaceholder);
     }
+protected:
+    std::string& value() override { return text_; }
 private:
     std::string text_, hint_;
     std::vector<std::string> suggestions_;

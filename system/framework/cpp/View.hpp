@@ -288,6 +288,21 @@ public:
         onClickCtx_ = context;
     }
 
+    // Campo de texto: aceita o teclado. A Window acha o focado pela arvore, sem guardar ponteiro.
+    virtual bool acceptsText() const { return false; }
+    virtual void typeText(uint32_t codepoint) { (void)codepoint; }
+    View* findFocused() {
+        if (!visible_) return nullptr;
+        if (focused_) return this;
+        for (View* child : children_)
+            if (View* f = child->findFocused()) return f;
+        return nullptr;
+    }
+    void clearFocus() {
+        focused_ = false;
+        for (View* child : children_) child->clearFocus();
+    }
+
     // Rolagem por arrasto: quem rola move o conteudo (dx, dy em pixels, como o dedo ao contrario) e
     // responde true se saiu do lugar. canScroll diz se ha o que rolar naquele eixo.
     virtual bool canScroll(bool vertical) const { (void)vertical; return false; }

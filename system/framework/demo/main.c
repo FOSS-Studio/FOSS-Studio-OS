@@ -113,7 +113,7 @@ static void page_text(void) {
     item(p, v, "TextView", 8, 36);
     v = edittext_create();
     edittext_set_hint(v, "Digite aqui");
-    item(p, v, "EditText (ainda sem teclado)", 74, 40);
+    item(p, v, "EditText", 74, 40);
     v = autocompletetextview_create();
     autocompletetextview_set_hint(v, "Comece a digitar");
     item(p, v, "AutoCompleteTextView", 144, 40);

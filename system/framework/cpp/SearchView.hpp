@@ -2,11 +2,12 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include "TextInput.hpp"
 #include "View.hpp"
 #include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
-class SearchView : public View {
+class SearchView : public TextInput {
 public:
     SearchView() { setBackgroundColor(0xFFE5E5EA); } // Paint.rgb(40,40,50)
     void setQuery(const std::string& q) { query_ = q; }
@@ -14,8 +15,8 @@ public:
     void setHint(const std::string& h) { hint_ = h; }
 
     using SearchCallback = void(*)(void*);
-    void setOnSearchCallback(SearchCallback cb, void* ctx) { onSearchFn_=cb; onSearchCtx_=ctx; }
-    void onClick() override { if (onSearchFn_) onSearchFn_(onSearchCtx_); View::onClick(); }
+    // Busca quando o teclado confirma (Enter).
+    void setOnSearchCallback(SearchCallback cb, void* ctx) { setOnSubmitCallback(cb, ctx); }
 
     float ts() const { return textSize_ > 0 ? textSize_ : (fpt(17)); }
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
@@ -25,11 +26,12 @@ public:
         const int32_t lx = absX+pt(16), ly = absY+h/2-pt(1);
         canvas.strokeCircle(lx, ly, pt(6), pt(2), 142,142,147,255);
         for (int32_t i = pt(5); i <= pt(9); i++) canvas.fillCircle(lx+i, ly+i, pt(1), 142,142,147,255);
-        textAt(canvas, query_.empty() ? hint_ : query_, absX+pt(32), absY, h, ts(), query_.empty() ? theme::kPlaceholder : theme::kText);
+        drawField(canvas, absX+pt(32), absY, width()-pt(40), query_, hint_, ts(), theme::kText, theme::kPlaceholder);
     }
+protected:
+    std::string& value() override { return query_; }
 private:
     std::string query_, hint_ = "Pesquisar...";
     float textSize_ = 0.0f;  // 0: tamanho do tema
-    SearchCallback onSearchFn_=nullptr; void* onSearchCtx_=nullptr;
 };
 }

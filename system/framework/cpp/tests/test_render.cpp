@@ -3,6 +3,7 @@
 #include "../Canvas.hpp"
 #include "../ListView.hpp"
 #include "../ScrollView.hpp"
+#include "../EditText.hpp"
 #include "../../../launcher/tests/check.h"
 
 #include <string.h>
@@ -59,5 +60,13 @@ int main() {
     sv.scrollBy(0, -1000);
     check("para-no-comeco", sv.getScrollY() == 0 && !sv.scrollBy(0, -1));
     sv.removeChild(&child);
+    // digitacao em UTF-8: apagar tira o caractere inteiro
+    rootos::EditText field;
+    for (uint32_t cp : {0x6Fu, 0x6Cu, 0xE1u}) field.typeText(cp);
+    check("digita-acento", field.getText() == "ol\xC3\xA1");
+    field.typeText(8);
+    check("apaga-inteiro", field.getText() == "ol");
+    for (int i = 0; i < 5; i++) field.typeText(8);
+    check("apagar-vazio", field.getText().empty());
     return done();
 }

@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.15 — teclado nos campos (patch 0163)
+
+- Estado, tarefa, índice e REV-035.
+
 ## 1.14 — rolagem (patch 0162)
 
 - Estado, tarefa, índice e REV-034; prova do 0161.

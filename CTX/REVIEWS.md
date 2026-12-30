@@ -204,6 +204,9 @@ CROSS-REVIEW.
 ### REV-034 — Rolagem por arrasto (patch 0162) · SELF-REVIEW · 30/12 · APROVADO COM PENDÊNCIAS
 Suíte x86_64; gesto simulado na vitrine; ARM64. NOT RUN: QEMU, aparelho. Falta CROSS-REVIEW.
 
+### REV-035 — Teclado nos campos (patch 0163) · SELF-REVIEW · 30/12 · APROVADO COM PENDÊNCIAS
+Suíte x86_64; vitrine com o teclado real; ARM64. NOT RUN: QEMU, aparelho. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-021 · MEDIUM · RESOLVIDO (patch 0149)

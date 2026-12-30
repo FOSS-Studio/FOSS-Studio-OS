@@ -5,11 +5,12 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include "TextInput.hpp"
 #include "View.hpp"
 #include "Theme.hpp"
 #include "Canvas.hpp"
 namespace rootos {
-class EditText : public View {
+class EditText : public TextInput {
 public:
     EditText() { setBackgroundColor(0xFFE5E5EA); } // Paint.rgb(35,35,40)
     void setText(const std::string& t) { text_ = t; }
@@ -24,14 +25,16 @@ public:
     void draw(Canvas& canvas, int32_t absX, int32_t absY) override {
         uint8_t br,bg,bb,ba; unpackARGB(getBackgroundColor(), br,bg,bb,ba);
         canvas.fillRoundRect(absX, absY, width(), height(), pt(theme::kRadius), br,bg,bb,ba);
-                std::string display = text_.empty() ? hint_ : (password_ ? std::string(text_.size(), '*') : text_);
-        uint8_t r = text_.empty() ? hR_ : txR_, g = text_.empty() ? hG_ : txG_, b = text_.empty() ? hB_ : txB_;
-        textAt(canvas, display, absX+pt(10), absY, height(), ts(), {r,g,b});
-        if (!text_.empty()) {
-            int32_t cx = absX+pt(10)+Canvas::measureText(display, ts());
-            canvas.fillRect(cx, absY+pt(8), pt(2), height()-pt(16), 0,122,255,255);
+std::string shown = text_;
+        if (password_) {  // um ponto por caractere, nao por byte
+            shown.clear();
+            for (unsigned char c : text_)
+                if ((c & 0xC0) != 0x80) shown += "\xE2\x80\xA2";
         }
+        drawField(canvas, absX+pt(10), absY, width()-pt(20), shown, hint_, ts(), {txR_,txG_,txB_}, {hR_,hG_,hB_});
     }
+protected:
+    std::string& value() override { return text_; }
 private:
     std::string text_, hint_;
     uint8_t txR_=0,txG_=0,txB_=0;

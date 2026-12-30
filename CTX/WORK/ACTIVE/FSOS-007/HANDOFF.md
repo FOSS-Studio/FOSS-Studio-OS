@@ -56,7 +56,15 @@ ListView rolam e deslizam ao soltar; ScrollView e HorizontalScrollView recortam 
 suíte x86_64 com os casos de rolagem, gesto simulado na vitrine em 720x1280, compilação ARM64. NOT RUN: QEMU,
 aparelho (inclusive a fluidez; ver F-020). Fora: GridView, ViewPager por arrasto, rolagem aninhada.
 
-**Próxima ação:** o proprietário arrastar na página Listas e dizer se está fluido.
+**0162 no aparelho:** o proprietário respondeu "ótimo, e agora?"; fluidez não foi descrita.
+
+**Teclado nos campos (patch 0163, base `82ddd32`), pedido por ele:** `TextInput` base de EditText, SearchView e
+AutoCompleteTextView; a Window pede o teclado, entrega as letras e sobe a tela se o campo ficar coberto. Mudança: a
+busca do SearchView dispara no Enter, não mais no toque. Testes (SELF): suíte x86_64 (UTF-8), vitrine com o binário
+real do teclado (digitar, apagar, Enter, tela subindo), ARM64. NOT RUN: QEMU, aparelho. Fora: cursor no meio,
+seleção, colar, sugestões.
+
+**Próxima ação:** o proprietário digitar na página Texto.
 
 Grupos ainda não mostrados a ele: texto e entrada; avisos e painéis; seletores; visuais e layout.
 

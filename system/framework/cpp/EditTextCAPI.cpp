@@ -10,5 +10,7 @@ void edittext_set_hint(uint64_t h, const char* t) { if(auto* p=c(h)) p->setHint(
 void edittext_set_text_color(uint64_t h, int32_t r,int32_t g,int32_t b) { if(auto* p=c(h)) p->setTextColor(r,g,b); }
 void edittext_set_hint_color(uint64_t h, int32_t r,int32_t g,int32_t b) { if(auto* p=c(h)) p->setHintColor(r,g,b); }
 void edittext_set_text_size(uint64_t h, float s) { if(auto* p=c(h)) p->setTextSize(s); }
+void edittext_set_on_change_callback(uint64_t h, EditTextCallback cb, void* ctx) { if(auto* p=c(h)) p->setOnChangeCallback(cb, ctx); }
+void edittext_set_on_submit_callback(uint64_t h, EditTextCallback cb, void* ctx) { if(auto* p=c(h)) p->setOnSubmitCallback(cb, ctx); }
 void edittext_set_password(uint64_t h, int32_t p2) { if(auto* p=c(h)) p->setPassword(p2!=0); }
 }

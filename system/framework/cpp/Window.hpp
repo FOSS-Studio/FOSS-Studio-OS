@@ -13,6 +13,7 @@
 #pragma once
 
 #include <cstdint>
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <cmath>
@@ -108,6 +109,7 @@ public:
         DdsClient::InputEvent ev;
         while (isOpen() && dds_.take_input(&ev)) handle(ev);
         stepFling();
+        if (isOpen()) syncKeyboard();
         if (isOpen() && dirty_) render();
         return isOpen();
     }
@@ -117,6 +119,9 @@ public:
         int32_t localX = 0, localY = 0;
         View* hit = root_.hitTestLocal(x, y, &localX, &localY);
         if (hit == nullptr) return false;
+        // tocar num campo abre o teclado; tocar fora dele fecha
+        root_.clearFocus();
+        if (hit->acceptsText()) hit->setFocused(true);
         hit->onClickAt(localX, localY);
         invalidate();
         return true;
@@ -141,9 +146,22 @@ private:
     }
 
     void handle(const DdsClient::InputEvent& ev) {
-        if (ev.win != win_ || ev.text) return;
+        if (ev.win != win_) return;
+        if (ev.text) {
+            if (View* f = root_.findFocused()) {
+                f->typeText(ev.a);
+                if (ev.a == kTextEnter) root_.clearFocus();
+                invalidate();
+            }
+            return;
+        }
         if (ev.key) {
             if (ev.a != kKeyBack || ev.b != kKeyDown) return;
+            if (root_.findFocused()) {  // Voltar fecha o teclado primeiro
+                root_.clearFocus();
+                invalidate();
+                return;
+            }
             if (onBack_) {
                 onBack_();
                 invalidate();
@@ -180,6 +198,29 @@ private:
         } else if (ev.a == finger_ && ev.b == kTouchCancel) {
             pressed_ = nullptr;
             releasePress();
+        }
+    }
+
+    // Pede ou dispensa o teclado conforme o foco (pagina escondida tambem solta) e sobe a tela
+    // quando ele cobriria o campo.
+    void syncKeyboard() {
+        View* f = root_.findFocused();
+        if ((f != nullptr) != keyboard_) {
+            keyboard_ = f != nullptr;
+            if (!keyboard_) root_.clearFocus();
+            dds_.text_focus(win_, keyboard_);
+            invalidate();
+        }
+        int32_t lift = 0;
+        const int32_t covered = f ? int32_t(dds_.keyboard_height(win_)) : 0;
+        if (covered > 0) {
+            int32_t bottom = f->height();
+            for (View* v = f; v != &root_ && v; v = v->parent()) bottom += v->y();
+            lift = std::max(0, std::min(covered, bottom + pt(12) - (root_.height() - covered)));
+        }
+        if (root_.y() != -lift) {
+            root_.setPosition(0, -lift);
+            invalidate();
         }
     }
 
@@ -252,6 +293,7 @@ private:
     int64_t lastMs_ = 0;
     float speed_ = 0, fling_ = 0;
     bool dragging_ = false, vertical_ = true;
+    bool keyboard_ = false;
     std::function<void()> onBack_;
 };
 

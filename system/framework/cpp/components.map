@@ -79,6 +79,8 @@ global:
     edittext_get_text;
     edittext_set_hint;
     edittext_set_hint_color;
+    edittext_set_on_change_callback;
+    edittext_set_on_submit_callback;
     edittext_set_password;
     edittext_set_text;
     edittext_set_text_color;

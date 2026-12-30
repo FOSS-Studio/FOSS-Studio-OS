@@ -62,6 +62,10 @@ no QEMU nem no aparelho; ainda sem uso por apps e fora da imagem.
 `libcomponents.so.1` carrega, desenha, responde ao toque e o Voltar fecha o app (relato do proprietário). Os 45
 componentes ainda **não** foram provados; a vitrine (patch 0156) serve para isso.
 
+## Patch 0163 (30/12)
+
+Campos de texto ligados ao teclado. Testado no computador; **não provado** no QEMU nem no aparelho.
+
 ## Patch 0162 (30/12)
 
 Rolagem por arrasto. Testada no computador; **não provada** no QEMU nem no aparelho. O 0161 foi provado no aparelho

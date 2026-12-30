@@ -31,6 +31,12 @@ posição, tamanho e `*_set_text_size` do app seguem em pixels. `window_scale()`
 
 `ScrollView`, `HorizontalScrollView` e `ListView` rolam com o dedo e deslizam ao soltar; arrastar não clica.
 
+## Texto
+
+`EditText`, `SearchView` e `AutoCompleteTextView` abrem o teclado ao tocar; tocar fora, Voltar ou Enter fecham. A tela
+sobe se o teclado cobrir o campo. `edittext_set_on_change_callback` e `edittext_set_on_submit_callback` avisam o app; a
+busca do `SearchView` dispara no Enter.
+
 ## Falta
 
-Campo de texto com teclado; rolagem no GridView e troca de página por arrasto no ViewPager.
+Sugestões no AutoCompleteTextView e cursor no meio do texto; rolagem no GridView e troca de página por arrasto no ViewPager.
