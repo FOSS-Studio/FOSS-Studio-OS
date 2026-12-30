@@ -112,6 +112,7 @@ global:
     linearlayout_set_horizontal;
     linearlayout_set_padding;
     listview_add_item;
+    listview_add_item_icon;
     listview_add_item_value;
     listview_clear_items;
     listview_create;
@@ -147,6 +148,7 @@ global:
     progressbar_set_indeterminate;
     progressbar_set_max;
     progressbar_set_progress;
+    progressbar_set_show_percent;
     progressbar_set_track_color;
     radiobutton_create;
     radiobutton_get_group_id;

@@ -12,7 +12,7 @@ class ListView : public View {
 public:
     ListView() { setBackgroundColor(0xFFFFFFFF); } // Paint.rgb(28,28,35)
     void addItem(const std::string& item) { items_.push_back(item); }
-    void clearItems() { items_.clear(); values_.clear(); scrollY_ = 0; selected_ = -1; }
+    void clearItems() { items_.clear(); values_.clear(); icons_.clear(); scrollY_ = 0; selected_ = -1; }
     int32_t getSelected() const { return selected_; }
     std::string getSelectedItem() const { return (selected_>=0 && selected_<(int32_t)items_.size()) ? items_[selected_] : ""; }
     void setTextColor(uint8_t r,uint8_t g,uint8_t b) { txR_=r;txG_=g;txB_=b; }
@@ -25,6 +25,12 @@ public:
         addItem(item);
         values_.resize(items_.size());
         values_.back() = v;
+    }
+    // Linha com icone: quadrado colorido arredondado com um simbolo branco.
+    void addItemIcon(const std::string& item, const std::string& glyph, uint32_t rgb) {
+        addItem(item);
+        icons_.resize(items_.size());
+        icons_.back() = {glyph, rgb};
     }
     void setShowChevron(bool c) { chevron_ = c; }
     int32_t headerHeight() const { return header_.empty() ? 0 : pt(32); }
@@ -63,11 +69,19 @@ public:
                 fill(canvas, absX, i == 0 ? iy : iy - radius, width(),
                      rh + (i == 0 ? 0 : radius) + (i == n-1 ? 0 : radius), radius, theme::kPressed);
             }
-            textAt(canvas, items_[i], absX+m, iy, rh, ts(), {txR_,txG_,txB_});
+            int32_t tx = absX+m;
+            if (i < (int32_t)icons_.size() && !icons_[i].glyph.empty()) {
+                const int32_t side = pt(29), top2 = iy + (rh-side)/2;
+                const uint32_t c = icons_[i].rgb;
+                canvas.fillRoundRect(tx, top2, side, side, pt(7), (c>>16)&255, (c>>8)&255, c&255, 255);
+                textCenter(canvas, icons_[i].glyph, tx, top2, side, side, fpt(17), theme::kWhite);
+                tx += side + pt(12);
+            }
+            textAt(canvas, items_[i], tx, iy, rh, ts(), {txR_,txG_,txB_});
             if (i < (int32_t)values_.size())
                 textAt(canvas, values_[i], absX+width()-m-Canvas::measureText(values_[i], ts()), iy, rh, ts(), theme::kSecondary);
             if (chevron_) textAt(canvas, "\xE2\x80\xBA", absX+width()-m-pt(6), iy, rh, (fpt(22)), theme::kPlaceholder);
-            if (i < n-1) canvas.fillRect(absX+m, iy+rh-1, width()-m, 1, 198,198,200,255);
+            if (i < n-1) canvas.fillRect(tx, iy+rh-1, absX+width()-tx, 1, 198,198,200,255);
         }
     }
 private:
@@ -82,6 +96,8 @@ private:
     }
     std::string header_;
     std::vector<std::string> values_;
+    struct Icon { std::string glyph; uint32_t rgb = 0; };
+    std::vector<Icon> icons_;
     bool chevron_ = false;
     std::vector<std::string> items_;
     int32_t selected_ = -1;

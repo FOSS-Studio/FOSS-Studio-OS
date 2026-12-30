@@ -1,5 +1,10 @@
 # Changelog da CTX
 
+## 1.17 — Ajustes, segunda rodada (patch 0165)
+
+- Estado, tarefa, índices e REV-037; prova do 0164.
+- Corrigido: `SPECS/INDEX` sem os componentes, nota sobre `libfoss.so`, H-003.
+
 ## 1.16 — app Ajustes (patch 0164)
 
 - Estado, tarefa, índice e REV-036; prova do 0163.

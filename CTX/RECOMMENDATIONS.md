@@ -207,7 +207,7 @@ ABERTA · Área: installd, appsd · média · confiança alta · 7f0523ed7e2f7a0
 |---|---|---|---|
 | H-001 | O QEMU em TCG com memória executável funciona dentro de um app comum | R-001 num celular | CONFIRMADA (24/12, relato) |
 | H-002 | Gerar o `rootfs.img` limpo antes de empacotar poupa cerca de 3,5 s de recuperação do ext4 | medir com `tools/selftest.py` | ABERTA |
-| H-003 | A `system/framework/cpp` e a `system/rootc` não são usadas pelo sistema novo | ver `tools/build.sh` e o que o launcher liga | ABERTA |
+| H-003 | A `system/framework/cpp` e a `system/rootc` não são usadas pelo sistema novo | ver `tools/build.sh` e o que o launcher liga | ABERTA (em parte: `framework/cpp` já é usada; `rootc` segue em aberto) |
 
 ## Encerradas
 

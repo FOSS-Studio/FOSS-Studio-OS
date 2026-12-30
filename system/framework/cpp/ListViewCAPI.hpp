@@ -6,6 +6,7 @@ extern "C" {
 uint64_t listview_create();
 void listview_add_item(uint64_t handle, const char* item);
 void listview_add_item_value(uint64_t handle, const char* item, const char* value);
+void listview_add_item_icon(uint64_t handle, const char* item, const char* glyph, uint32_t rgb);
 void listview_clear_items(uint64_t handle);
 int32_t listview_get_selected(uint64_t handle);
 void listview_set_item_height(uint64_t handle, int32_t height);

@@ -37,7 +37,7 @@ public:
 
     void setTextColor(uint8_t r, uint8_t g, uint8_t b) { txR_ = r; txG_ = g; txB_ = b; }
     void setTextSize(float s) { textSize_ = s; }
-    void setBold(bool b) { bold_ = b; }       // see note above - not wired to rendering yet
+    void setBold(bool b) { bold_ = b; }       // semibold
     void setGravity(const std::string& g) { gravity_ = g; } // see note above - not wired yet
     bool isBold() const { return bold_; }
     const std::string& getGravity() const { return gravity_; }
@@ -50,7 +50,7 @@ public:
             // by the text size itself). absY already IS the "y - wy"
             // part (drawTreeAt already subtracted/accumulated parent
             // offsets), so we just add ts() here.
-                        textAt(canvas, text_, absX, absY, height(), ts(), {txR_, txG_, txB_});
+                        textAt(canvas, text_, absX, absY, height(), ts(), {txR_, txG_, txB_}, bold_);
         }
     }
 

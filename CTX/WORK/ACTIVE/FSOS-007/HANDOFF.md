@@ -70,7 +70,13 @@ seleção, colar, sugestões.
 sysinfo, statvfs, tela) e teste de chaves, que diz não mudar nada. Substitui o demo falso "Ajustes". Testes (SELF):
 suíte x86_64, navegação no computador em 720x1280, ARM64. NOT RUN: QEMU, aparelho (inclusive sob o seccomp).
 
-**Próxima ação:** o proprietário abrir o Ajustes no aparelho.
+**0164 no aparelho:** provado por relato do proprietário ("funcionou").
+
+**Ajustes, segunda rodada (patch 0165, base `22c9dca`), pedida por ele ("1, 2 e 3"):** título grande, ícones e seções;
+telas de Armazenamento e Memória com barra; transição deslizante de 260 ms. Testes (SELF): suíte x86_64, telas e
+transição no computador, ARM64. NOT RUN: QEMU, aparelho (inclusive a fluidez da transição).
+
+**Próxima ação:** o proprietário abrir o Ajustes e dizer se a transição engasga.
 
 Grupos ainda não mostrados a ele: texto e entrada; avisos e painéis; seletores; visuais e layout.
 

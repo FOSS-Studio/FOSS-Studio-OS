@@ -13,6 +13,8 @@ Este índice lista ADRs formalmente aceitos. A existência de um arquivo em `PRO
 | ADR-0005 | Framework existente como biblioteca dos apps | ACCEPTED | 29/12 | — | `system/framework`, `system/render` |
 | ADR-0006 | libcomponents.so.1, interface em C que só cresce | ACCEPTED | 29/12 | — | `system/framework`, `system/spawnd` |
 
+Onde o ADR-0005 diz `libfoss.so`, o nome que vale é `libcomponents.so.1` (ADR-0006).
+
 ## Decisões registradas fora da CTX
 
 Ainda não são ADRs; valem como estão marcadas `[D]` na fonte. Uma IA não as muda sem proposta aprovada.

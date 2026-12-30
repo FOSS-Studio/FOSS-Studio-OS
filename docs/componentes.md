@@ -40,7 +40,8 @@ busca do `SearchView` dispara no Enter.
 ## Ajustes
 
 `system/ajustes/main.c` é o primeiro app sobre a interface pública (entra no rootfs com os apps de demonstração).
-`listview_add_item_value` e `searchview_set_on_change_callback` foram acrescentadas para ele.
+`listview_add_item_value`, `listview_add_item_icon`, `progressbar_set_show_percent` e
+`searchview_set_on_change_callback` foram acrescentadas para ele.
 
 ## Falta
 

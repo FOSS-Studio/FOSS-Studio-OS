@@ -1,17 +1,17 @@
 # Trabalho atual
 
-Atualizado em 29/12, base `627c1dc`. Último patch entregue: **0164** (o próximo é 0165).
+Atualizado em 29/12, base `627c1dc`. Último patch entregue: **0165** (o próximo é 0166).
 
 ## Onde parou
 
 Provado no aparelho por relato do proprietário (29/12): teclado na tela (0149) e, depois, a barra Voltar e Início
 (0150, "ta funcionando"). Antes: DRM, QEMU com GPU no APK e troca de app sem tela preta (27/12).
 
-**Agora:** FSOS-007, 0161 e 0163 provados no aparelho; app Ajustes (0164) por testar.
+**Agora:** FSOS-007, 0161, 0163 e 0164 provados no aparelho; Ajustes novo (0165) por testar.
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
-| FSOS-007 estilo iOS (**foco**) | app Ajustes feito | testar no aparelho |
+| FSOS-007 estilo iOS (**foco**) | Ajustes, segunda rodada | ver no aparelho |
 | FSOS-006 framework | VALIDATION | ver a vitrine no aparelho e escolher o que corrigir |
 | Lentidão (F-020, R-009) | em andamento | tempo de criar o processo do app |
 
