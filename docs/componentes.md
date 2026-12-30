@@ -37,6 +37,11 @@ posição, tamanho e `*_set_text_size` do app seguem em pixels. `window_scale()`
 sobe se o teclado cobrir o campo. `edittext_set_on_change_callback` e `edittext_set_on_submit_callback` avisam o app; a
 busca do `SearchView` dispara no Enter.
 
+## Ajustes
+
+`system/ajustes/main.c` é o primeiro app sobre a interface pública (entra no rootfs com os apps de demonstração).
+`listview_add_item_value` e `searchview_set_on_change_callback` foram acrescentadas para ele.
+
 ## Falta
 
 Sugestões no AutoCompleteTextView e cursor no meio do texto; rolagem no GridView e troca de página por arrasto no ViewPager.

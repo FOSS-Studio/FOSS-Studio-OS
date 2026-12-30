@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.16 — app Ajustes (patch 0164)
+
+- Estado, tarefa, índice e REV-036; prova do 0163.
+
 ## 1.15 — teclado nos campos (patch 0163)
 
 - Estado, tarefa, índice e REV-035.

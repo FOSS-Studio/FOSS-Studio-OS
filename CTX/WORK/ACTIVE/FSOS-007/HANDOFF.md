@@ -64,7 +64,13 @@ busca do SearchView dispara no Enter, não mais no toque. Testes (SELF): suíte 
 real do teclado (digitar, apagar, Enter, tela subindo), ARM64. NOT RUN: QEMU, aparelho. Fora: cursor no meio,
 seleção, colar, sugestões.
 
-**Próxima ação:** o proprietário digitar na página Texto.
+**0163 no aparelho:** provado por relato do proprietário ("funcionou, perfeito").
+
+**App Ajustes (patch 0164, base `6638c44`), aprovado por ele ("bora"):** lista com busca, Sobre o aparelho (uname,
+sysinfo, statvfs, tela) e teste de chaves, que diz não mudar nada. Substitui o demo falso "Ajustes". Testes (SELF):
+suíte x86_64, navegação no computador em 720x1280, ARM64. NOT RUN: QEMU, aparelho (inclusive sob o seccomp).
+
+**Próxima ação:** o proprietário abrir o Ajustes no aparelho.
 
 Grupos ainda não mostrados a ele: texto e entrada; avisos e painéis; seletores; visuais e layout.
 

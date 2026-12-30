@@ -207,6 +207,9 @@ Suíte x86_64; gesto simulado na vitrine; ARM64. NOT RUN: QEMU, aparelho. Falta 
 ### REV-035 — Teclado nos campos (patch 0163) · SELF-REVIEW · 30/12 · APROVADO COM PENDÊNCIAS
 Suíte x86_64; vitrine com o teclado real; ARM64. NOT RUN: QEMU, aparelho. Falta CROSS-REVIEW.
 
+### REV-036 — App Ajustes (patch 0164) · SELF-REVIEW · 30/12 · APROVADO COM PENDÊNCIAS
+Suíte x86_64; navegação nas três telas; ARM64. NOT RUN: QEMU, aparelho. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-021 · MEDIUM · RESOLVIDO (patch 0149)

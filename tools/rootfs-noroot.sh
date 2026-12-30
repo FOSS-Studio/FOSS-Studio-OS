@@ -128,7 +128,7 @@ if [ "${WITH_DEMO_APPS:-0}" = "1" ]; then
     DEMO=$T/testapp
   fi
   n=10010
-  for nome in Relogio Calculadora Notas Camera Galeria Musica Mapas Contatos Agenda Arquivos Clima Ajustes; do
+  for nome in Relogio Calculadora Notas Camera Galeria Musica Mapas Contatos Agenda Arquivos Clima; do
     id=br.foss.demo.$(echo $nome | tr 'A-Z' 'a-z')
     $T/testapp-install -n $nome $S $id $n $DEMO
     # a fonte liga o campo de texto do demoapp (prova do teclado)
@@ -139,6 +139,9 @@ if [ "${WITH_DEMO_APPS:-0}" = "1" ]; then
   # app de prova da libcomponents (system/framework/demo)
   if [ -f $OS/output/components-build/components-demo ]; then
     $T/testapp-install -n Componentes $S br.foss.demo.componentes $n $OS/output/components-build/components-demo
+  fi
+  if [ -f $OS/output/components-build/ajustes ]; then
+    $T/testapp-install -n Ajustes $S br.foss.ajustes $((n+1)) $OS/output/components-build/ajustes
   fi
 fi
 # Pacote de TESTE do installd, so com WITH_INSTALL_TEST=1: empacota o demoapp como br.foss.instalado com uma

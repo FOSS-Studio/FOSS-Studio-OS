@@ -112,6 +112,7 @@ global:
     linearlayout_set_horizontal;
     linearlayout_set_padding;
     listview_add_item;
+    listview_add_item_value;
     listview_clear_items;
     listview_create;
     listview_get_selected;
@@ -174,6 +175,7 @@ global:
     searchview_create;
     searchview_get_query;
     searchview_set_hint;
+    searchview_set_on_change_callback;
     searchview_set_on_search_callback;
     searchview_set_query;
     seekbar_create;

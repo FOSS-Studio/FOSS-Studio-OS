@@ -12,7 +12,7 @@ class ListView : public View {
 public:
     ListView() { setBackgroundColor(0xFFFFFFFF); } // Paint.rgb(28,28,35)
     void addItem(const std::string& item) { items_.push_back(item); }
-    void clearItems() { items_.clear(); scrollY_ = 0; selected_ = -1; }
+    void clearItems() { items_.clear(); values_.clear(); scrollY_ = 0; selected_ = -1; }
     int32_t getSelected() const { return selected_; }
     std::string getSelectedItem() const { return (selected_>=0 && selected_<(int32_t)items_.size()) ? items_[selected_] : ""; }
     void setTextColor(uint8_t r,uint8_t g,uint8_t b) { txR_=r;txG_=g;txB_=b; }
@@ -20,6 +20,12 @@ public:
 
     // Titulo de secao acima do cartao e seta nas linhas que abrem outra tela.
     void setHeader(const std::string& h) { header_ = h; }
+    // Linha com um valor a direita, como em "Sobre".
+    void addItemValue(const std::string& item, const std::string& v) {
+        addItem(item);
+        values_.resize(items_.size());
+        values_.back() = v;
+    }
     void setShowChevron(bool c) { chevron_ = c; }
     int32_t headerHeight() const { return header_.empty() ? 0 : pt(32); }
     bool showsPress() const override { return true; }
@@ -58,6 +64,8 @@ public:
                      rh + (i == 0 ? 0 : radius) + (i == n-1 ? 0 : radius), radius, theme::kPressed);
             }
             textAt(canvas, items_[i], absX+m, iy, rh, ts(), {txR_,txG_,txB_});
+            if (i < (int32_t)values_.size())
+                textAt(canvas, values_[i], absX+width()-m-Canvas::measureText(values_[i], ts()), iy, rh, ts(), theme::kSecondary);
             if (chevron_) textAt(canvas, "\xE2\x80\xBA", absX+width()-m-pt(6), iy, rh, (fpt(22)), theme::kPlaceholder);
             if (i < n-1) canvas.fillRect(absX+m, iy+rh-1, width()-m, 1, 198,198,200,255);
         }
@@ -73,6 +81,7 @@ private:
         return i < (int32_t)items_.size() ? i : -1;
     }
     std::string header_;
+    std::vector<std::string> values_;
     bool chevron_ = false;
     std::vector<std::string> items_;
     int32_t selected_ = -1;

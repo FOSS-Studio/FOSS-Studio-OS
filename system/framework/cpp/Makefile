@@ -11,14 +11,18 @@ DDSD_OBJ := $(addprefix $(BUILD)/dds_,core.o ctl.o uidtab.o memfd_alloc.o server
 CAPI_OBJ := $(patsubst %.cpp,$(BUILD)/%.o,$(wildcard *CAPI.cpp))
 LIB := $(BUILD)/libcomponents.so.1
 DEMO := $(BUILD)/components-demo
+AJUSTES := $(BUILD)/ajustes
 
-all: $(LIB) $(DEMO)
+all: $(LIB) $(DEMO) $(AJUSTES)
 
 $(LIB): $(BUILD)/render.o $(DDS_OBJ) $(CAPI_OBJ) components.map
 > $(CXX) -shared -Wl,-soname,libcomponents.so.1 -Wl,--version-script=components.map -Wl,--no-undefined-version -Wl,-z,defs $(filter %.o,$^) -lm -o $@
 
 # o app de prova e em C e so enxerga o que a biblioteca exporta
 $(DEMO): ../demo/main.c $(LIB)
+> $(CC) -O2 -g -Wall -Wextra -Werror -I. $< $(LIB) -Wl,-rpath,/system/framework -Wl,--allow-shlib-undefined -o $@
+
+$(AJUSTES): ../../ajustes/main.c $(LIB)
 > $(CC) -O2 -g -Wall -Wextra -Werror -I. $< $(LIB) -Wl,-rpath,/system/framework -Wl,--allow-shlib-undefined -o $@
 
 test: all $(BUILD)/test_render $(BUILD)/test_window $(BUILD)/test_demo
