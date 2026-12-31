@@ -140,7 +140,14 @@ rodada no emulador prende o QEMU nos 2 últimos núcleos. No Termux, depois de u
 
 Referência num servidor x86 (QEMU 8.2.2, TCG), que **não** vale para o celular: tela inteira em 0,4 ms
 (`memcpy`), 1,1 ms (cópia opaca) e 2,5 ms (mistura com transparência) dentro do emulador; a primeira vez custa
-até 2 vezes mais (tradução). No celular: ainda não medido.
+até 2 vezes mais (tradução).
+
+No celular do Root (31/12, Galaxy A16, QEMU do Termux) [F]: dentro do emulador os laços de pixel ficam de 7 a 16
+vezes mais lentos que nativo, mas 1000 chamadas ao kernel passam de 0,22 ms para 109 ms e 16 MB de páginas novas
+de 7 ms para 500 ms. Suspeita [?]: o KPTI (ligado junto com o KASLR do kernel do projeto) faz o TCG descartar o
+TLB a cada entrada e saída do kernel. No servidor x86, com um kernel mínimo, `kpti=on` deixou as chamadas 12
+vezes mais lentas e as páginas 4 vezes. A rodada "sem KPTI" confere no celular; mudar a linha do kernel do pacote
+depende da aprovação do proprietário (é uma proteção de segurança).
 
 ## O que falta resolver
 
