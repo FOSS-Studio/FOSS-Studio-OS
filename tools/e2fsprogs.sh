@@ -21,10 +21,19 @@ got=$(git -C "$OUT/src" rev-parse HEAD)
 [ "$got" = "$COMMIT" ] || { echo "e2fsprogs: $TAG aponta para $got, esperado $COMMIT" >&2; exit 1; }
 mkdir "$OUT/build"
 cd "$OUT/build"
-../src/configure --host=aarch64-linux-gnu CC="${CROSS}gcc" LDFLAGS=-static \
-    --disable-nls --disable-fuse2fs --disable-uuidd >configure.log 2>&1
-make -j"$(nproc)" libs >make.log 2>&1
-make -C misc mke2fs >>make.log 2>&1
+# Ambiente limpo: no proot do celular o PATH e as variaveis do Termux chegam ate aqui, e o configure acaba
+# lendo os cabecalhos do Termux (/data/data/com.termux/files/usr/include).
+clean() { env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME="${HOME:-/root}" LANG=C PKG_CONFIG=false "$@"; }
+# O dev.sh so mostra o fim do log do build: o erro tem de sair na tela, nao so no arquivo.
+failed() {
+    echo "e2fsprogs: $1 falhou; fim de $OUT/build/$2:" >&2
+    tail -n 20 "$2" >&2
+    exit 1
+}
+clean ../src/configure --host=aarch64-linux-gnu CC="${CROSS}gcc" LDFLAGS=-static \
+    --disable-nls --disable-fuse2fs --disable-uuidd >configure.log 2>&1 || failed configure configure.log
+clean make -j"$(nproc)" libs >make.log 2>&1 || failed "make libs" make.log
+clean make -C misc mke2fs >>make.log 2>&1 || failed "make mke2fs" make.log
 "${CROSS}strip" -o "$OUT/mke2fs" misc/mke2fs
 echo "$COMMIT" >"$OUT/version"
 echo "mke2fs $TAG: compilado"

@@ -235,6 +235,13 @@ Suítes e QEMU no computador (`WORK/ACTIVE/FSOS-008/HANDOFF.md`). NOT RUN: apare
 
 ## Achados
 
+### F-025 · MEDIUM · RESOLVIDO (patch 0172)
+O `mke2fs` não compilava no celular
+- Evidência: relato de 31/12; `config.log` no proot mostra cabeçalhos de `/data/data/com.termux/files/usr/include`
+- Impacto: o build parava; o script não mostrava o erro na tela
+- Regra violada: nenhuma
+- Recomendação: compilar com ambiente limpo e imprimir o fim do log na falha · Feito; falta provar no aparelho
+
 ### F-024 · LOW · RESOLVIDO (patch 0171)
 Imagem feita de um clone novo não terminava o boot
 - Evidência: sem `proc`, `sys`, `dev` e `mnt` (o git não guarda pasta vazia), o `init` não move as montagens

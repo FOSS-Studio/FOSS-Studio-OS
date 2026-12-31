@@ -16,6 +16,9 @@
   disco idêntica depois.
 - NOT RUN: aparelho; disco cheio; queda no meio da formatação.
 
+## No aparelho (relato, 31/12)
+- 0171: o `init` compilou; o `mke2fs` falhou por cabeçalhos do Termux (F-025, patch 0172). Selftest não rodou.
+
 ## Falta
 1. Provar o 0171 no aparelho (`tools/dev.sh test`, 10 etapas).
 2. Aviso na tela para disco com erro (UD-07): desenho do proprietário.

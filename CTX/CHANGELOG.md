@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.24 — mke2fs no celular (patch 0172)
+
+- F-025, handoff e trabalho atual.
+
 ## 1.23 — userdata, etapa 2 (patch 0171)
 
 - Handoff, desenho, REV-041, F-022, F-024, estado e ambiente; prova da etapa 1 no aparelho.
