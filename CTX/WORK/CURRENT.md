@@ -1,6 +1,6 @@
 # Trabalho atual
 
-Atualizado em 31/12, base `439c867`. Último patch entregue: **0174** (o próximo é 0175).
+Atualizado em 31/12, base `ced8ec6`. Último patch entregue: **0176** (o próximo é 0177).
 
 ## Onde parou
 
@@ -9,7 +9,8 @@ Provado no aparelho por relato do proprietário (29/12): teclado na tela (0149) 
 
 **Agora:** desempenho (R-009), a pedido do proprietário (31/12: "assim tá ruim"). Primeiro os números do app: o
 que está lento, a tela escolhida e os registros do console. Para separar celular, emulador e sistema: `tools/bench.sh`
-(0174), ainda sem números do celular. No Termux, prender o QEMU nos 2 núcleos fortes deu quadros cerca de 27%
+(0174), com números do celular: o KPTI custava caro e o
+pacote agora leva `kpti=off` (ADR-0008, 0176); falta medir o sistema inteiro. No Termux, prender o QEMU nos 2 núcleos fortes deu quadros cerca de 27%
 mais rápidos e inicialização sem ganho (1 rodada de cada). FSOS-008: etapas 1 e 2 provadas no QEMU do celular
 (10 de 10); a etapa 3 (app Android) espera. FSOS-007 parada.
 

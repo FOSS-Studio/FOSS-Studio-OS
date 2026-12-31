@@ -13,6 +13,7 @@ Este índice lista ADRs formalmente aceitos. A existência de um arquivo em `PRO
 | ADR-0005 | Framework existente como biblioteca dos apps | ACCEPTED | 29/12 | — | `system/framework`, `system/render` |
 | ADR-0006 | libcomponents.so.1, interface em C que só cresce | ACCEPTED | 29/12 | — | `system/framework`, `system/spawnd` |
 | ADR-0007 | Disco de dados em ext4 com o `mke2fs` do e2fsprogs; BusyBox continua | ACCEPTED | 30/12 | — | `system/init`, `tools/build.sh` |
+| ADR-0008 | `kpti=off` no pacote do emulador | ACCEPTED | 31/12 | — | `tools/osb.py` |
 
 Onde o ADR-0005 diz `libfoss.so`, o nome que vale é `libcomponents.so.1` (ADR-0006).
 

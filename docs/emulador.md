@@ -116,6 +116,10 @@ simulada.
 - `tools/guestrun.py [PACOTE] [--espera S] "cmd 1" "cmd 2"...`: sobe o pacote sem tela, espera o boot (30 s) e roda os comandos no shell do guest, mostrando a saída de cada um (`ps`, `ls -ln`, `dmesg`). Serve para olhar dentro do sistema quando o selftest falha.
 - A linha de comando leva `vt.global_cursor_default=0`: o fbcon fica em `/dev/fb0` e o cursor de texto piscando
   (a cada 200 ms) redesenharia a tela do DDS. [?] efeito ainda não medido no aparelho.
+- O pacote do emulador leva `kpti=off` (ADR-0008). Com KPTI, cada entrada e saída do kernel troca a tabela de
+  páginas e o TCG descarta o TLB emulado. **Medido no celular do Root, 31/12, `tools/bench.sh` [F]:** 1000
+  chamadas ao kernel caem de 146 ms para 12 ms; 16 MB de páginas novas, de 504 ms para 233 ms. O efeito no
+  sistema inteiro ainda não foi medido. A linha é do pacote: outro aparelho define a sua.
 - A linha de comando do kernel leva `printk.devkmsg=on`. Sem isso o kernel limita o que o init e os servicos escrevem em `/dev/kmsg` (padrao `ratelimit`: cerca de 10 linhas por 5 s, contadas no mesmo descritor que os servicos herdam) e **descarta linhas** do log: com o installd na imagem sumiram `init: spawnd: iniciado`, `init: shell: iniciado` e as linhas do launcher, e o selftest/guestrun achavam que o sistema tinha travado. **[F]** com a opcao o selftest voltou a passar. Mesma opcao na imagem de boot do celular (`tools/build.sh`).
 - Testes: `python3 -B tools/test_selftest.py` (convidado de mentira) e `bash tools/test_dev.sh`.
 
@@ -144,10 +148,7 @@ até 2 vezes mais (tradução).
 
 No celular do Root (31/12, Galaxy A16, QEMU do Termux) [F]: dentro do emulador os laços de pixel ficam de 7 a 16
 vezes mais lentos que nativo, mas 1000 chamadas ao kernel passam de 0,22 ms para 109 ms e 16 MB de páginas novas
-de 7 ms para 500 ms. Suspeita [?]: o KPTI (ligado junto com o KASLR do kernel do projeto) faz o TCG descartar o
-TLB a cada entrada e saída do kernel. No servidor x86, com um kernel mínimo, `kpti=on` deixou as chamadas 12
-vezes mais lentas e as páginas 4 vezes. A rodada "sem KPTI" confere no celular; mudar a linha do kernel do pacote
-depende da aprovação do proprietário (é uma proteção de segurança).
+de 7 ms para 500 ms. Sem KPTI as chamadas caem para 12 ms e as páginas para 233 ms (ADR-0008).
 
 ## O que falta resolver
 
