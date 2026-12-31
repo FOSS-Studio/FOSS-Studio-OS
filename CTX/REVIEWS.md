@@ -235,6 +235,15 @@ Suítes e QEMU no computador (`WORK/ACTIVE/FSOS-008/HANDOFF.md`). NOT RUN: apare
 
 ## Achados
 
+### F-026 · MEDIUM · ABERTO → R-009
+Launcher ficou 15 s sem desenhar ao voltar para a frente
+- Evidência: relato de 31/12 (selftest do 0172, logo após um build de 6 min): `dds` FOREGROUND, "janela 2 nao
+  responde", janela fechada no prazo de 15 s. Na repetição passou, mas o passo levou 13 s (antes, cerca de 6 s).
+  Não reproduzido no computador com o processador disputado (4 rodadas)
+- Impacto: no aparelho lento o sistema encerra o launcher
+- Regra violada: nenhuma
+- Recomendação: medir (R-009) antes de mexer no prazo; causa desconhecida · Pode seguir: sim
+
 ### F-025 · MEDIUM · RESOLVIDO (patch 0172)
 O `mke2fs` não compilava no celular
 - Evidência: relato de 31/12; `config.log` no proot mostra cabeçalhos de `/data/data/com.termux/files/usr/include`

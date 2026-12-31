@@ -1,18 +1,19 @@
 # Trabalho atual
 
-Atualizado em 31/12, base `7211b0e`. Último patch entregue: **0172** (o próximo é 0173).
+Atualizado em 31/12, base `524281d`. Último patch entregue: **0173** (o próximo é 0174).
 
 ## Onde parou
 
 Provado no aparelho por relato do proprietário (29/12): teclado na tela (0149) e, depois, a barra Voltar e Início
 (0150, "ta funcionando"). Antes: DRM, QEMU com GPU no APK e troca de app sem tela preta (27/12).
 
-**Agora:** FSOS-008 (userdata): etapa 1 provada no aparelho; etapa 2 (disco no `init`) entregue no 0171, falta o
-selftest no aparelho; depois a etapa 3 (app Android). `WORK/ACTIVE/FSOS-008/HANDOFF.md`. FSOS-007 parada.
+**Agora:** desempenho (R-009), a pedido do proprietário (31/12: "assim tá ruim"). Primeiro os números do app: o
+que está lento, a tela escolhida e os registros do console. FSOS-008: etapas 1 e 2 provadas no QEMU do celular
+(10 de 10); a etapa 3 (app Android) espera. FSOS-007 parada.
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
-| FSOS-008 userdata (**foco**) | etapa 2 entregue | selftest no aparelho; etapa 3 |
+| FSOS-008 userdata (**foco**) | etapa 2 provada | etapa 3, depois do desempenho |
 | FSOS-007 estilo iOS | provado até o 0165 | nada aprovado |
 | FSOS-006 framework | VALIDATION | ver a vitrine no aparelho e escolher o que corrigir |
 | Lentidão (F-020, R-009) | em andamento | tempo de criar o processo do app |

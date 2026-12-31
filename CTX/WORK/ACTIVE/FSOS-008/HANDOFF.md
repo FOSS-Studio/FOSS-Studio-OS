@@ -19,10 +19,12 @@
 ## No aparelho (relato, 31/12)
 - 0171: o `init` compilou; o `mke2fs` falhou por cabeçalhos do Termux (F-025, patch 0172). Selftest não rodou.
 
+- 0172 (relato, 31/12): o `mke2fs` compilou; 1ª rodada 5 de 10 (F-026), 2ª rodada **10 de 10**. Etapas 1 e 2
+  provadas no QEMU do celular.
+
 ## Falta
-1. Provar o 0171 no aparelho (`tools/dev.sh test`, 10 etapas).
-2. Aviso na tela para disco com erro (UD-07): desenho do proprietário.
-3. Etapa 3: app Android (ligar `data.qcow2`, `data` e `build` no `os.json`, "Atualizar sistema", "Apagar dados").
+1. Aviso na tela para disco com erro (UD-07): desenho do proprietário.
+2. Etapa 3: app Android (ligar `data.qcow2`, `data` e `build` no `os.json`, "Atualizar sistema", "Apagar dados").
    Até lá o app não liga o disco e nada muda nele.
 
-**Próxima ação:** o proprietário rodar o selftest do 0171; depois, a etapa 3.
+**Próxima ação:** a etapa 3 espera; o proprietário pediu desempenho primeiro (31/12, R-009).

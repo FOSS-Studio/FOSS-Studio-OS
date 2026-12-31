@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.25 — desempenho vira o foco (patch 0173)
+
+- Provas do 0172, F-026, R-009, handoff e trabalho atual.
+
 ## 1.24 — mke2fs no celular (patch 0172)
 
 - F-025, handoff e trabalho atual.
