@@ -1,6 +1,6 @@
 # Trabalho atual
 
-Atualizado em 31/12, base `524281d`. Último patch entregue: **0173** (o próximo é 0174).
+Atualizado em 31/12, base `439c867`. Último patch entregue: **0174** (o próximo é 0175).
 
 ## Onde parou
 
@@ -8,7 +8,9 @@ Provado no aparelho por relato do proprietário (29/12): teclado na tela (0149) 
 (0150, "ta funcionando"). Antes: DRM, QEMU com GPU no APK e troca de app sem tela preta (27/12).
 
 **Agora:** desempenho (R-009), a pedido do proprietário (31/12: "assim tá ruim"). Primeiro os números do app: o
-que está lento, a tela escolhida e os registros do console. FSOS-008: etapas 1 e 2 provadas no QEMU do celular
+que está lento, a tela escolhida e os registros do console. Para separar celular, emulador e sistema: `tools/bench.sh`
+(0174), ainda sem números do celular. No Termux, prender o QEMU nos 2 núcleos fortes deu quadros cerca de 27%
+mais rápidos e inicialização sem ganho (1 rodada de cada). FSOS-008: etapas 1 e 2 provadas no QEMU do celular
 (10 de 10); a etapa 3 (app Android) espera. FSOS-007 parada.
 
 | Tarefa | Estado | Próxima ação da tarefa |

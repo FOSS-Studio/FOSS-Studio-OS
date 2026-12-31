@@ -133,6 +133,15 @@ simulada.
   launcher nativos, 23 ms no celular; ele não tem `spawnd`/`appsd` de verdade nem uids.
 - No Termux:X11 o toque só clica onde você toca no modo "Simulated touchscreen".
 
+## Medida de desempenho (`tools/bench.sh`, R-009)
+
+Roda os mesmos laços de pixel (480×1040) nativo e dentro do QEMU, com as opções do `osb.py run`; a segunda
+rodada no emulador prende o QEMU nos 2 últimos núcleos. No Termux, depois de um build: `tools/bench.sh`.
+
+Referência num servidor x86 (QEMU 8.2.2, TCG), que **não** vale para o celular: tela inteira em 0,4 ms
+(`memcpy`), 1,1 ms (cópia opaca) e 2,5 ms (mistura com transparência) dentro do emulador; a primeira vez custa
+até 2 vezes mais (tradução). No celular: ainda não medido.
+
 ## O que falta resolver
 
 - **Tela e entrada pelo VNC do QEMU [P].** `osb.py run --vnc` liga `-vnc unix:CAMINHO` (a pasta do socket é
