@@ -166,13 +166,13 @@ grava tambem `<arquivo>.pub` (hex de 64 caracteres e `\n`).
 `<root>/data/system/packages/<id>`, um arquivo por app, forma canônica:
 
     format = 1
-    uid = 10000
+    uid = 11000
     version = "1.0.0"
     key = "<hex de 64 caracteres>"
     state = "installed"
 
 `state` vale `installed` ou `removed` (remove com `--manter-dados`).
-`<root>/data/system/next-uid`: decimal e `\n`, só sobe; uids de 10000 a
+`<root>/data/system/next-uid`: decimal e `\n`, só sobe; uids de 11000 a
 19999, nunca reutilizados. Gravação atômica (temporário, fsync, rename,
 fsync da pasta). `<root>/data/system/lock`: `flock` exclusivo.
 

@@ -81,7 +81,21 @@ else
   echo "aviso: $OS/output/installd-build/instctl nao existe (rode tools/build.sh)" >&2
 fi
 # O installd escreve em /apps e em /data/system (o init entrega as pastas ao uid dele, own= em etc/services)
-mkdir -p $S/apps $S/data/system
+# Os apps da pessoa moram em /data/apps (vao para o disco de dados); /apps e um link, nao um bind mount,
+# porque o instalador faz rename de data/system/staging para apps. Os do sistema moram em /system/apps,
+# com registro em /system/data/system (docs/installd.md, "Apps do sistema").
+mkdir -p $S/data/apps $S/data/system $S/system
+[ -e $S/apps ] && [ ! -L $S/apps ] && rmdir $S/apps
+ln -sfn data/apps $S/apps
+# install_system NOME ID UID EXECUTAVEL [permissao...]: a pasta de dados fica em data/<id>, como a dos outros.
+install_system() {
+  local nome=$1 id=$2
+  shift
+  $T/testapp-install -n "$nome" $S/system "$@"
+  mkdir -p $S/data/$id
+  chmod 0777 $S/data/$id
+  rm -rf $S/system/data/$id
+}
 # O instalador de mentira (system/appsd/testapp): grava registro, manifesto e executavel como o
 # instalador de verdade deixaria. Serve ao launcher e ao app de teste, ate o installd existir.
 A=$OS/system/appsd/testapp
@@ -99,11 +113,11 @@ build_installer() {
 # executavel (apps/<id>/current/share) e data/system/home apontando para ele. Para abrir: appctl open 10001.
 if [ -f $OS/output/launcher-build/launcher ]; then
   build_installer
-  $T/testapp-install -n Launcher $S br.foss.launcher 10001 $OS/output/launcher-build/launcher "[action.home]"
-  mkdir -p $S/apps/br.foss.launcher/current/share
-  install -m 0644 $OS/system/fonts/DejaVuSans.ttf $S/apps/br.foss.launcher/current/share/DejaVuSans.ttf
-  printf '10001\n' > $S/data/system/home
-  chmod 0644 $S/data/system/home
+  install_system Launcher br.foss.launcher 10001 $OS/output/launcher-build/launcher "[action.home]"
+  mkdir -p $S/system/apps/br.foss.launcher/current/share
+  install -m 0644 $OS/system/fonts/DejaVuSans.ttf $S/system/apps/br.foss.launcher/current/share/DejaVuSans.ttf
+  printf '10001\n' > $S/system/data/system/home
+  chmod 0644 $S/system/data/system/home
 else
   echo "aviso: $OS/output/launcher-build/launcher nao existe (rode tools/build.sh); sem launcher na imagem" >&2
 fi
@@ -113,7 +127,7 @@ fi
 if [ "${WITH_TESTAPP:-0}" = "1" ]; then
   build_installer
   g++ -std=c++17 -O2 -static -s $A/testapp.cpp -o $T/testapp
-  $T/testapp-install -n Teste $S br.foss.testapp 10000 $T/testapp background.audio
+  install_system Teste br.foss.testapp 10000 $T/testapp background.audio
 fi
 # Apps de DEMONSTRACAO, so com WITH_DEMO_APPS=1: enche a grade do launcher (toque e rolagem) com o mesmo
 # executavel (system/demoapp: desenha o uid e fecha ao toque) sob nomes diferentes. Sem o demoapp compilado cai
@@ -130,19 +144,21 @@ if [ "${WITH_DEMO_APPS:-0}" = "1" ]; then
   n=10010
   for nome in Relogio Calculadora Notas Camera Galeria Musica Mapas Contatos Agenda Arquivos Clima; do
     id=br.foss.demo.$(echo $nome | tr 'A-Z' 'a-z')
-    $T/testapp-install -n $nome $S $id $n $DEMO
+    install_system $nome $id $n $DEMO
     # a fonte liga o campo de texto do demoapp (prova do teclado)
-    mkdir -p $S/apps/$id/current/share
-    install -m 0644 $OS/system/fonts/DejaVuSans.ttf $S/apps/$id/current/share/DejaVuSans.ttf
+    mkdir -p $S/system/apps/$id/current/share
+    install -m 0644 $OS/system/fonts/DejaVuSans.ttf $S/system/apps/$id/current/share/DejaVuSans.ttf
     n=$((n+1))
   done
   # app de prova da libcomponents (system/framework/demo)
   if [ -f $OS/output/components-build/components-demo ]; then
-    $T/testapp-install -n Componentes $S br.foss.demo.componentes $n $OS/output/components-build/components-demo
+    install_system Componentes br.foss.demo.componentes $n $OS/output/components-build/components-demo
   fi
-  if [ -f $OS/output/components-build/ajustes ]; then
-    $T/testapp-install -n Ajustes $S br.foss.ajustes $((n+1)) $OS/output/components-build/ajustes
-  fi
+fi
+# Ajustes e app do sistema: entra sempre que estiver compilado.
+if [ -f $OS/output/components-build/ajustes ]; then
+  build_installer
+  install_system Ajustes br.foss.ajustes 10002 $OS/output/components-build/ajustes
 fi
 # Pacote de TESTE do installd, so com WITH_INSTALL_TEST=1: empacota o demoapp como br.foss.instalado com uma
 # chave descartavel (output/installtest/key, nunca vai para o repositorio) e deixa em /test/demo.app.
@@ -176,13 +192,15 @@ done
 # O appsd (1002) e o spawnd (1010) leem o registro de apps do instalador (data/system/packages
 # e manifests: lista de apps, nao e segredo). So atravessar e ler; data/system/pin e o resto
 # continuam como o instalador criou.
-if [ -d $S/data ]; then
-  chmod 755 $S/data
-  [ -d $S/data/system ] && chmod 755 $S/data/system
+for r in $S $S/system; do
+  [ -d $r/data ] || continue
+  chmod 755 $r/data
+  [ -d $r/data/system ] && chmod 755 $r/data/system
   for d in packages manifests; do
-    [ -d $S/data/system/$d ] && chmod -R u+rwX,go+rX,go-w $S/data/system/$d
+    [ -d $r/data/system/$d ] && chmod -R u+rwX,go+rX,go-w $r/data/system/$d
   done
-fi
+done
+[ -d $S/data/apps ] && chmod 755 $S/data/apps
 rm -f $OS/output/rootfs.img
 # Mesa + gltest (tools/gl-bundle.sh), se foram gerados: teste do GL do sistema (ADR-0002)
 if [ -d $OS/output/gl ]; then

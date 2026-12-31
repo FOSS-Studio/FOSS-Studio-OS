@@ -6,6 +6,8 @@
 #include <stdint.h>
 
 constexpr uint32_t kFirstUid = 10000;
+// Abaixo disso sao os apps do sistema (registro em <raiz>/system, vem com o OS); daqui em diante, os da pessoa.
+constexpr uint32_t kFirstUserUid = 11000;
 constexpr uint32_t kLastUid = 19999;
 
 enum class AppState : uint8_t { Installed, Removed };
@@ -48,6 +50,9 @@ RegError reg_read_manifest(const char* root, const char* id, uint8_t* buf, size_
 RegError reg_delete_manifest(const char* root, const char* id);
 
 RegError reg_reserve_uid(const char* root, uint32_t* uid);
+
+// Raiz dos apps do sistema: "<root>/system". false se nao couber em cap.
+bool reg_system_root(const char* root, char* out, size_t cap);
 
 // Trava exclusiva de <root>/data/system/lock. Devolve o descritor em *fd;
 // soltar com reg_unlock.

@@ -287,11 +287,16 @@ RegError reg_delete_manifest(const char* root, const char* id) {
     return fsync_dir(dir) ? RegError::Ok : RegError::IoError;
 }
 
+bool reg_system_root(const char* root, char* out, size_t cap) {
+    const int w = snprintf(out, cap, "%s/system", strcmp(root, "/") == 0 ? "" : root);
+    return w > 0 && size_t(w) < cap;
+}
+
 RegError reg_reserve_uid(const char* root, uint32_t* uid) {
     char dir[kPath], path[kPath];
     if (!join(dir, root, "data/system") || !join(path, root, "data/system/next-uid"))
         return RegError::BadArg;
-    uint32_t next = kFirstUid;
+    uint32_t next = kFirstUserUid;
     char buf[32];
     size_t n = 0;
     const int r = read_small(path, buf, sizeof buf, &n);
@@ -300,6 +305,7 @@ RegError reg_reserve_uid(const char* root, uint32_t* uid) {
         if (n < 2 || buf[n - 1] != '\n' || !parse_dec(buf, n - 1, &next)) return RegError::Corrupt;
         if (next < kFirstUid || next > kLastUid + 1) return RegError::Corrupt;
     }
+    if (next < kFirstUserUid) next = kFirstUserUid;  // registro de antes da faixa dos apps do sistema
     if (next > kLastUid) return RegError::NoUids;
     char out[32];
     const int w = snprintf(out, sizeof out, "%u\n", next + 1);

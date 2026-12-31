@@ -195,8 +195,30 @@ int main() {
     check("manifesto-adulterado-limpo", !exists("apps/br.exemplo.app") && !exists("data/system/next-uid"));
     check("falhas-nao-deixam-manifesto", count_entries("data/system/manifests") == 0);
 
+    // um id do sistema nao se instala por cima
+    {
+        char sys[300];
+        snprintf(sys, sizeof sys, "%s/system", root);
+        mkdir(sys, 0755);
+        AppRecord rec;
+        memset(&rec, 0, sizeof rec);
+        rec.uid = 10001;
+        rec.version[0] = 1;
+        memcpy(rec.key_hex, hexA, 65);
+        rec.state = AppState::Installed;
+        check("monta-app-do-sistema", reg_init(sys) == RegError::Ok && reg_write_app(sys, "br.exemplo.app", rec) == RegError::Ok);
+        check("sistema-recusado", inst(a10, false) == InstallError::SystemApp && !exists("apps/br.exemplo.app") &&
+                                      !exists("data/system/next-uid"));
+        rec.state = AppState::Removed;
+        check("tira-app-do-sistema", reg_write_app(sys, "br.exemplo.app", rec) == RegError::Ok);
+    }
+    // na imagem, apps e um link para data/apps: instalar e limpar tem de atravessar o link
+    rmdir(path("apps"));
+    mkdir(path("data"), 0755);
+    check("apps-como-link", mkdir(path("data/apps"), 0755) == 0 && symlink("data/apps", path("apps")) == 0);
+
     // primeira instalacao
-    check("primeira", inst(a10, false) == InstallError::Ok && R.uid == 10000 && !R.updated);
+    check("primeira", inst(a10, false) == InstallError::Ok && R.uid == kFirstUserUid && !R.updated);
     check("arquivos", file_is("apps/br.exemplo.app/1.0.0/bin/calc", "ELF-1.0.0"));
     {
         struct stat st;
@@ -210,11 +232,11 @@ int main() {
     check("current", link_is("apps/br.exemplo.app/current", "1.0.0"));
     {
         AppRecord rec;
-        check("registro", reg_read_app(root, "br.exemplo.app", &rec) == RegError::Ok && rec.uid == 10000 &&
+        check("registro", reg_read_app(root, "br.exemplo.app", &rec) == RegError::Ok && rec.uid == kFirstUserUid &&
                               rec.version[0] == 1 && rec.version[1] == 0 && rec.version[2] == 0 &&
                               strcmp(rec.key_hex, hexA) == 0 && rec.state == AppState::Installed);
     }
-    check("next-uid", file_is("data/system/next-uid", "10001\n"));
+    check("next-uid", file_is("data/system/next-uid", "11001\n"));
     check("staging-vazio", count_entries("data/system/staging") == 0);
     check("manifest-nao-vira-arquivo", !exists("apps/br.exemplo.app/1.0.0/manifest"));
     check("manifesto-guardado", man_is("br.exemplo.app", a10) && count_entries("data/system/manifests") == 1);
@@ -238,19 +260,19 @@ int main() {
     check("chave-diferente", inst(b11, false) == InstallError::KeyMismatch);
     check("chave-diferente-com-downgrade", inst(b11, true) == InstallError::KeyMismatch);
     check("nada-mudou", link_is("apps/br.exemplo.app/current", "1.0.0") && !exists("apps/br.exemplo.app/1.1.0") &&
-                            file_is("data/system/next-uid", "10001\n") && count_entries("data/system/staging") == 0);
+                            file_is("data/system/next-uid", "11001\n") && count_entries("data/system/staging") == 0);
     check("recusas-nao-mexem-no-manifesto", man_is("br.exemplo.app", a10) && count_entries("data/system/manifests") == 1);
 
     // atualizacao
-    check("atualiza", inst(a11, false) == InstallError::Ok && R.uid == 10000 && R.updated);
+    check("atualiza", inst(a11, false) == InstallError::Ok && R.uid == kFirstUserUid && R.updated);
     check("atualiza-arquivos", file_is("apps/br.exemplo.app/1.1.0/bin/calc", "ELF-1.1.0") &&
                                    !exists("apps/br.exemplo.app/1.0.0") &&
                                    link_is("apps/br.exemplo.app/current", "1.1.0"));
-    check("atualiza-uid-igual", file_is("data/system/next-uid", "10001\n"));
+    check("atualiza-uid-igual", file_is("data/system/next-uid", "11001\n"));
     {
         AppRecord rec;
         check("atualiza-registro", reg_read_app(root, "br.exemplo.app", &rec) == RegError::Ok &&
-                                       rec.uid == 10000 && rec.version[1] == 1);
+                                       rec.uid == kFirstUserUid && rec.version[1] == 1);
     }
     check("atualiza-manifesto", man_is("br.exemplo.app", a11) && !man_is("br.exemplo.app", a10));
 
@@ -267,7 +289,7 @@ int main() {
     }
     unlink(path("data/system/pin"));
     check("sem-pin", !pin_is_set(root));
-    check("downgrade", inst(a10, true) == InstallError::Ok && R.uid == 10000 && R.updated);
+    check("downgrade", inst(a10, true) == InstallError::Ok && R.uid == kFirstUserUid && R.updated);
     check("downgrade-arquivos", file_is("apps/br.exemplo.app/1.0.0/bin/calc", "ELF-1.0.0") &&
                                     !exists("apps/br.exemplo.app/1.1.0") &&
                                     link_is("apps/br.exemplo.app/current", "1.0.0"));
@@ -347,7 +369,7 @@ int main() {
         }
         rmdir(tp4);
         // o uid da tentativa que falhou ja foi gasto e nunca e reutilizado
-        check("nova-sem-falha-instala", install_file(root4, a10, o, &R) && R.uid == 10001);
+        check("nova-sem-falha-instala", install_file(root4, a10, o, &R) && R.uid == kFirstUserUid + 1);
     }
 
     // limpeza de manifestos: sem registro ou `removed` apaga; corrompido e nome

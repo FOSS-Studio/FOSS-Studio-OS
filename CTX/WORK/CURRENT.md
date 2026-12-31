@@ -1,17 +1,18 @@
 # Trabalho atual
 
-Atualizado em 30/12, base `a5d6458`. Último patch entregue: **0168** (o próximo é 0169).
+Atualizado em 31/12, base `4d28371`. Último patch entregue: **0169** (o próximo é 0170).
 
 ## Onde parou
 
 Provado no aparelho por relato do proprietário (29/12): teclado na tela (0149) e, depois, a barra Voltar e Início
 (0150, "ta funcionando"). Antes: DRM, QEMU com GPU no APK e troca de app sem tela preta (27/12).
 
-**Agora:** FSOS-008 (userdata): aprovar o desenho (`WORK/ACTIVE/FSOS-008/DESIGN.md`). FSOS-007 parada; até o 0165 provado no aparelho.
+**Agora:** FSOS-008 (userdata): etapa 1 (apps de sistema separados) entregue no 0169; provar no aparelho e fazer a
+etapa 2 (disco de dados), `WORK/ACTIVE/FSOS-008/HANDOFF.md`. FSOS-007 parada; até o 0165 provado no aparelho.
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
-| FSOS-008 userdata (**foco**) | desenho DRAFT | o proprietário aprovar |
+| FSOS-008 userdata (**foco**) | etapa 1 entregue | provar no aparelho; etapa 2 |
 | FSOS-007 estilo iOS | provado até o 0165 | nada aprovado |
 | FSOS-006 framework | VALIDATION | ver a vitrine no aparelho e escolher o que corrigir |
 | Lentidão (F-020, R-009) | em andamento | tempo de criar o processo do app |

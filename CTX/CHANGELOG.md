@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.21 — userdata, etapa 1 (patch 0169)
+
+- ADR-0007, `DESIGN.md` (ordem das etapas, registro do sistema), `HANDOFF.md`, REV-040, F-022 e estado.
+
 ## 1.20 — userdata, desenho (patch 0168)
 
 - Especificação aprovada (UD-10 a UD-12), `REQUEST.md`, `DESIGN.md`, F-022 e REV-039.

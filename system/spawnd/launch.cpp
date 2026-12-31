@@ -109,7 +109,7 @@ LaunchError launch_plan(const LaunchIn& in, LaunchPlan* out) {
 
     const char* root = prefix_of(in.root);
     Buf app(p.app_dir, sizeof p.app_dir);
-    app.add(root); app.add("/apps/"); app.add(in.id);
+    app.add(root); app.add(in.system ? "/system/apps/" : "/apps/"); app.add(in.id);
     Buf ex(p.exec_path, sizeof p.exec_path);
     ex.add(p.app_dir); ex.add("/current/"); ex.add(in.executable);
     Buf home(p.home, sizeof p.home);

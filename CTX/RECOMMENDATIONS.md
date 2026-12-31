@@ -201,6 +201,7 @@ ABERTA · Área: installd, appsd · média · confiança alta · 7f0523ed7e2f7a0
 - Benefício: não sobra processo de app removido nem se perde a tela inicial.
 - Pronto quando: remover um app aberto o encerra, e remover o launcher é recusado.
 - Histórico: 24/12 — criada.
+  31/12 — apps do sistema já não são removidos nem substituídos (patch 0169); falta encerrar o processo.
 
 ## Hipóteses (precisam de prova antes de virar recomendação)
 

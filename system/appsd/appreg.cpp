@@ -19,7 +19,7 @@ bool registry_app_lookup(const char* root, uint32_t uid, AppMeta* out) {
 
 namespace {
 // "<uid>\n": cinco digitos (10000 a 19999) e a quebra de linha, nada mais.
-bool read_home_file(const char* root, uint32_t* uid) {
+bool read_home_at(const char* root, uint32_t* uid) {
     char path[512];
     const int w = snprintf(path, sizeof path, "%s/data/system/home", strcmp(root, "/") == 0 ? "" : root);
     if (w < 0 || size_t(w) >= sizeof path) return false;
@@ -38,6 +38,14 @@ bool read_home_file(const char* root, uint32_t* uid) {
     }
     *uid = v;
     return true;
+}
+
+// O launcher e escolhido pelo OS (<root>/system); sem isso, pelo registro da pessoa.
+bool read_home_file(const char* root, uint32_t* uid) {
+    char sysroot[512];
+    const int w = snprintf(sysroot, sizeof sysroot, "%s/system", strcmp(root, "/") == 0 ? "" : root);
+    if (w > 0 && size_t(w) < sizeof sysroot && read_home_at(sysroot, uid)) return true;
+    return read_home_at(root, uid);
 }
 }  // namespace
 

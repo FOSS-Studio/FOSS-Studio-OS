@@ -7,14 +7,14 @@ abre, fecha e remove um app de verdade pelo installd. Marcas:
 
 ## O que é
 
-O `installd` (uid 1003) é o único processo que escreve em `/apps` e no registro
+O `installd` (uid 1003) é o único processo que escreve em `/data/apps` (`/apps` é um link para lá) e no registro
 (`data/system/...`). Ele instala e remove apps a pedido de processos do sistema. Quem
 descomprime o conteúdo do pacote não é ele, e sim um filho sem privilégio (uid 1004).
 O cliente de linha de comando é o `instctl`. **[F]**
 
 ## Quem pode pedir
 
-Só uid de sistema (`uid <= 9999`), lido do socket com `SO_PEERCRED` (o kernel diz, o cliente
+Só uid de serviço do sistema (`uid <= 9999`), lido do socket com `SO_PEERCRED` (o kernel diz, o cliente
 não escolhe). Apps (10000 a 19999) recebem `Denied`. Se o uid do par não puder ser lido,
 também `Denied`. **[D]** **[F]**
 
@@ -87,6 +87,22 @@ app, pasta de dados nem staging. Na partida o installd limpa sobras de queda. **
 `REMOVE id`: apaga o app, o registro e `data/<id>`; com `--keep-data` mantém a pasta de dados.
 Como `data/<id>` é do uid do app (0700), o installd precisa de `dac_override` para apagar. **[F]**
 
+## Apps do sistema
+
+Há dois registros (FSOS-008, `CTX/SPECS/userdata.md`):
+
+| | programa | registro | uid | dados |
+|---|---|---|---|---|
+| do sistema | `/system/apps/<id>` | `/system/data/system` | 10000 a 10999 | `/data/<id>` |
+| da pessoa | `/data/apps/<id>` | `/data/system` | 11000 a 19999 | `/data/<id>` |
+
+Os do sistema (launcher, Ajustes) vêm prontos na imagem (`tools/rootfs-noroot.sh`, `install_system`) e
+só mudam quando o sistema muda. O `installd` não escreve neles: instalar um id que já é app do sistema
+é recusado (`InstallError::SystemApp`), e `remove` não os acha. `spawnd` e `appsd` leem os dois
+registros; o launcher é o indicado em `/system/data/system/home`. `/apps` é um link, não um bind mount,
+porque o instalador faz `rename` de `data/system/staging` para `apps`. **[F]** no computador; **[?]** no QEMU
+e no aparelho.
+
 ## instctl
 
     instctl [-s SOCKET] install ARQUIVO.app [--downgrade]
@@ -98,7 +114,7 @@ isso o tempo é longo. **[F]**
 
 ## Como o init sobe
 
-    installd caps=setuid,setgid,chown,dac_override,fowner own=/data,/data/system/*,/apps/* -- /system/installd/installd / /dev/socket/installd 1004
+    installd caps=setuid,setgid,chown,dac_override,fowner own=/data,/data/system/*,/data/apps/* -- /system/installd/installd / /dev/socket/installd 1004
 
 `setuid`/`setgid` para o filho, `chown` para a pasta de dados, `dac_override` e `fowner` para
 remover pastas de outro uid. `own=` faz o init entregar ao uid 1003 as pastas que o installd
@@ -120,7 +136,7 @@ usam chamadas fora da lista (que é para a glibc estática da imagem) e o proces
 
 ## Em aberto
 
-1. **[?]** Remover app do sistema (launcher): não há bloqueio ainda.
+1. **[F]** App do sistema não é removido nem substituído (seção "Apps do sistema").
 2. **[?]** Worker e laço rodam com as permissões acima (`dac_override` é forte); reduzir
    exige separar a remoção num worker próprio.
 3. **[?]** Um cliente que conecta e não manda nada segura o laço até 2 s (`SO_RCVTIMEO`).

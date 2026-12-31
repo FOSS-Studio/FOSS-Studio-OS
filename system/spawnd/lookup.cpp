@@ -43,7 +43,8 @@ LookupError read_info(const char* root, const char* id, AppInfo* out) {
 
 }  // namespace
 
-LookupError lookup_app(const char* root, uint32_t uid, AppInfo* out, size_t max_entries) {
+namespace {
+LookupError lookup_in(const char* root, uint32_t uid, AppInfo* out, size_t max_entries) {
     memset(out, 0, sizeof *out);
     if (!root || !launch_valid_base(root)) return LookupError::BadRoot;
     if (!in_app_range(uid)) return LookupError::NotFound;
@@ -90,6 +91,19 @@ LookupError lookup_app(const char* root, uint32_t uid, AppInfo* out, size_t max_
     if (!have) return saw_corrupt ? LookupError::Corrupt : LookupError::NotFound;
     return read_info(root, found, out);
 }
+}  // namespace
+
+LookupError lookup_app(const char* root, uint32_t uid, AppInfo* out, size_t max_entries) {
+    memset(out, 0, sizeof *out);
+    if (!root || !launch_valid_base(root)) return LookupError::BadRoot;
+    char sysroot[kLaunchPathMax];
+    if (uid < kFirstUserUid && reg_system_root(root, sysroot, sizeof sysroot)) {
+        const LookupError e = lookup_in(sysroot, uid, out, max_entries);
+        if (e == LookupError::Ok) out->system = true;
+        if (e != LookupError::NotFound) return e;
+    }
+    return lookup_in(root, uid, out, max_entries);
+}
 
 LaunchForUid launch_for_uid(const char* root, const char* cgroup_base, uint32_t uid,
                             uint64_t mem_total, LaunchPlan* out) {
@@ -109,6 +123,7 @@ LaunchForUid launch_for_uid(const char* root, const char* cgroup_base, uint32_t 
     in.id = info.id;
     in.uid = uid;
     in.executable = info.executable;
+    in.system = info.system;
     in.mem_total = mem_total;
     if (launch_plan(in, out) != LaunchError::Ok) {
         memset(out, 0, sizeof *out);
@@ -159,16 +174,27 @@ bool lookup_next_app(const char* root, uint32_t after, uint32_t* uid, char* name
     if (cap > 0) name[0] = 0;
     *uid = 0;
     if (!root || !launch_valid_base(root) || cap < kMaxName + 1) return false;
+    char sysroot[kLaunchPathMax];
+    if (!reg_system_root(root, sysroot, sizeof sysroot)) return false;
     for (;;) {  // cada volta avanca `after`, entao termina
-        char id[kLaunchIdMax + 1];
-        uint32_t u = 0;
-        bool dup = false;
-        if (!min_after(root, after, &u, id, &dup, max_entries)) return false;
+        char id[kLaunchIdMax + 1], sid[kLaunchIdMax + 1];
+        uint32_t u = 0, su = 0;
+        bool dup = false, sdup = false;
+        const bool have = min_after(root, after, &u, id, &dup, max_entries);
+        const bool shave = min_after(sysroot, after, &su, sid, &sdup, max_entries);
+        if (!have && !shave) return false;
+        const bool sys = shave && (!have || su <= u);  // uid repetido: vale o do sistema
+        const char* from = sys ? sysroot : root;
+        if (sys) {
+            u = su;
+            dup = sdup;
+            memcpy(id, sid, strlen(sid) + 1);
+        }
         after = u;
         if (dup) continue;
         uint8_t buf[kRegManifestMax + 1];
         size_t n = 0;
-        if (reg_read_manifest(root, id, buf, sizeof buf, &n) != RegError::Ok) continue;
+        if (reg_read_manifest(from, id, buf, sizeof buf, &n) != RegError::Ok) continue;
         Manifest m;
         ParseError pe;
         if (!parse_manifest(buf, n, &m, &pe) || strcmp(m.id, id) != 0) continue;

@@ -225,9 +225,14 @@ Leitura **parcial**: `system/init/boot.cpp` (montagens), `etc/services`, regras 
 `Manifest`, `rootfs-noroot.sh`. Executado: `mke2fs -j` do `bin/busybox` sob `qemu-aarch64-static` em arquivo de 2 GB.
 NOT RUN: suítes, QEMU do sistema, aparelho. Achado: F-022.
 
+### REV-040 — Apps de sistema separados (patch 0169) · SELF-REVIEW · 31/12 · APROVADO COM PENDÊNCIAS
+Suítes x86_64 sem falha; `rootfs-noroot.sh` com executáveis de mentira. Testes que esperavam uid 10000 para app
+instalado passaram a esperar 11000, e o de `etc/services`, `/data/apps` (mudanças do desenho aprovado).
+NOT RUN: imagem completa, QEMU, aparelho. Falta CROSS-REVIEW.
+
 ## Achados
 
-### F-022 · MEDIUM · ABERTO → FSOS-008
+### F-022 · MEDIUM · ABERTO → FSOS-008 etapa 2 (decisão: ADR-0007)
 O `mke2fs` da imagem não cria journal
 - Evidência: depois de `busybox mke2fs -F -j`, `dumpe2fs -h` mostra só `dir_index filetype sparse_super`
 - Impacto: dados do usuário podem corromper se o aparelho desligar sem desmontar (R-006)

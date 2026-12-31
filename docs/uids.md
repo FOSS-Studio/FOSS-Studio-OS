@@ -14,7 +14,8 @@ uid fixo.
 | 0 | root (`init`; o console de emergência também) |
 | 1000 a 1999 | serviços de sistema, um uid fixo por programa |
 | 2000 a 9999 | reservado, sem uso |
-| 10000 a 19999 | apps (dados pelo registro de apps; não entram na tabela) |
+| 10000 a 10999 | apps do sistema (registro em `/system/data/system`; `docs/installd.md`) |
+| 11000 a 19999 | apps da pessoa (dados pelo registro de apps; não entram na tabela) |
 
 Quem tem uid abaixo de 10000 conta como sistema no `dds`.
 

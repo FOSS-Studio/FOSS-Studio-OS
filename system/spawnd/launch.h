@@ -11,7 +11,7 @@ constexpr size_t kLaunchRootMax = 1024;  // <root> e base dos cgroups
 constexpr size_t kLaunchIdMax = 64;      // mesma regra do manifesto
 constexpr size_t kLaunchExecMax = 128;   // idem
 constexpr size_t kLaunchPathMax = 1536;  // cabe o pior caso: 1024 + "/apps/" + id + "/current/" + executable
-static_assert(kLaunchRootMax + 6 + kLaunchIdMax + 9 + kLaunchExecMax < kLaunchPathMax, "caminho cabe no buffer");
+static_assert(kLaunchRootMax + 13 + kLaunchIdMax + 9 + kLaunchExecMax < kLaunchPathMax, "caminho cabe no buffer");
 
 struct LaunchIn {
     const char* root;         // "/" ou caminho absoluto sem barra no fim
@@ -20,6 +20,7 @@ struct LaunchIn {
     uint32_t uid;             // 10000 a 19999, do registro
     const char* executable;   // do manifesto, caminho relativo
     uint64_t mem_total;       // MemTotal em bytes
+    bool system = false;      // app do sistema: o codigo esta em <root>/system/apps; os dados, em <root>/data
 };
 
 struct LaunchPlan {

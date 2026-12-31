@@ -329,6 +329,16 @@ bool install_locked(const char* root, const Source& src, const InstallOptions& o
     char key[65];
     to_hex(vp->public_key(), 32, key);
 
+    char sysroot[kPath];
+    if (!reg_system_root(root, sysroot, sizeof sysroot))
+        return fail(r, InstallError::Io, "caminho de instalação longo demais");
+    AppRecord sys;
+    const RegError se = reg_read_app(sysroot, m.id, &sys);
+    if (se == RegError::Ok && sys.state == AppState::Installed)
+        return fail(r, InstallError::SystemApp, "%s é um app do sistema; ele só muda junto com o OS", m.id);
+    if (se != RegError::Ok && se != RegError::NotFound)
+        return fail(r, InstallError::RegistryFailed, "não consegui conferir o registro do sistema de %s", m.id);
+
     AppRecord old;
     memset(&old, 0, sizeof old);
     const RegError re = reg_read_app(root, m.id, &old);

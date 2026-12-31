@@ -26,7 +26,7 @@ mkapp 1.0.0; mkapp 1.1.0
 [ $? -eq 0 ] && [ -x "$R/apps/$ID/1.0.0/bin/calc" ] && [ "$(readlink "$R/apps/$ID/current")" = 1.0.0 ] && ok instala || { bad instala; cat "$d/e"; }
 [ -f "$R/data/system/manifests/$ID" ] && grep -q 'executable = "bin/calc"' "$R/data/system/manifests/$ID" && grep -q 'version = "1.0.0"' "$R/data/system/manifests/$ID" && ok instala-guarda-manifesto || bad instala-guarda-manifesto
 "$APP" list --root "$R" >"$d/o" 2>/dev/null
-grep -q "^$ID 1.0.0 uid=10000 installed " "$d/o" && ok lista || { bad lista; cat "$d/o"; }
+grep -q "^$ID 1.0.0 uid=11000 installed " "$d/o" && ok lista || { bad lista; cat "$d/o"; }
 PUB=$(cat "$d/k.pub")
 "$APP" list --root "$R" --full 2>/dev/null | grep -q "$PUB" && ok lista-chave-inteira || bad lista-chave-inteira
 
@@ -50,17 +50,17 @@ mkdir -p "$R/data/$ID"; echo dado >"$R/data/$ID/arq"
 # remove mantendo dados
 "$APP" remove $ID --manter-dados --root "$R" </dev/null >/dev/null 2>&1
 [ $? -eq 0 ] && [ ! -e "$R/apps/$ID" ] && [ -e "$R/data/$ID/arq" ] && [ ! -e "$R/data/system/manifests/$ID" ] && ok remove-mantem-dados || bad remove-mantem-dados
-"$APP" list --root "$R" 2>/dev/null | grep -q "uid=10000 removed" && ok lista-removido || bad lista-removido
+"$APP" list --root "$R" 2>/dev/null | grep -q "uid=11000 removed" && ok lista-removido || bad lista-removido
 "$APP" remove $ID --manter-dados --root "$R" </dev/null >/dev/null 2>&1
 [ $? -eq 1 ] && ok ja-removido || bad ja-removido
 "$APP" install "$d/p1.1.0.app" --root "$R" >/dev/null 2>&1
-[ $? -eq 0 ] && "$APP" list --root "$R" 2>/dev/null | grep -q "1.1.0 uid=10000 installed" && ok reinstala-mesmo-uid || bad reinstala-mesmo-uid
+[ $? -eq 0 ] && "$APP" list --root "$R" 2>/dev/null | grep -q "1.1.0 uid=11000 installed" && ok reinstala-mesmo-uid || bad reinstala-mesmo-uid
 
 # remove tudo, uid nunca reutilizado
 "$APP" remove $ID --sim --root "$R" </dev/null >/dev/null 2>&1
 [ $? -eq 0 ] && [ ! -e "$R/apps/$ID" ] && [ ! -e "$R/data/$ID" ] && [ ! -e "$R/data/system/packages/$ID" ] && [ ! -e "$R/data/system/manifests/$ID" ] && ok remove-tudo || bad remove-tudo
 "$APP" install "$d/p1.1.0.app" --root "$R" >/dev/null 2>&1
-"$APP" list --root "$R" 2>/dev/null | grep -q "uid=10001 installed" && ok uid-nao-reutilizado || bad uid-nao-reutilizado
+"$APP" list --root "$R" 2>/dev/null | grep -q "uid=11001 installed" && ok uid-nao-reutilizado || bad uid-nao-reutilizado
 
 # erros
 "$APP" remove br.nao.existe --sim --root "$R" >/dev/null 2>&1; [ $? -eq 1 ] && ok remove-inexistente || bad remove-inexistente

@@ -16,6 +16,7 @@ enum class InstallError : uint8_t {
     ExtractFailed,      // extracao ou releitura falhou
     RegistryFailed,
     Io,
+    SystemApp,          // o id e de um app do sistema (so muda com o OS)
 };
 
 // Ganchos opcionais de quem instala (o installd). Tudo zerado = comportamento de linha de comando.

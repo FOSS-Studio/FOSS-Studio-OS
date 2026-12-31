@@ -99,6 +99,34 @@ static bool zeroed(const LaunchPlan& p) {
     return true;
 }
 
+// Apps do sistema: registro em <raiz>/system, codigo em <raiz>/system/apps, dados em <raiz>/data.
+static void test_system_apps() {
+    char r[256];
+    if (!new_root(r, sizeof r)) { check("raiz-temporaria-sistema", false); return; }
+    char s[300];
+    snprintf(s, sizeof s, "%s/system", r);
+    mkdir(s, 0755);
+    check("monta-sistema", reg_init(s) == RegError::Ok &&
+                               add_app(s, "br.foss.launcher", 10001, AppState::Installed, kManOk) &&
+                               add_app(r, "br.exemplo.meu", 11000, AppState::Installed, kManOk));
+    AppInfo a;
+    check("sistema-marcado", lookup_app(r, 10001, &a) == LookupError::Ok && a.system);
+    check("da-pessoa-nao-marcado", lookup_app(r, 11000, &a) == LookupError::Ok && !a.system);
+    LaunchPlan p;
+    char want[600];
+    snprintf(want, sizeof want, "%s/system/apps/br.foss.launcher", r);
+    check("plano-sistema-codigo", launch_for_uid(r, "/sys/fs/cgroup/fso", 10001, 1ull << 31, &p) == LaunchForUid::Ok &&
+                                      strcmp(p.app_dir, want) == 0);
+    snprintf(want, sizeof want, "%s/data/br.foss.launcher", r);
+    check("plano-sistema-dados-na-raiz", strcmp(p.home, want) == 0);
+    uint32_t u = 0;
+    char name[200];
+    check("lista-sistema-primeiro", lookup_next_app(r, 0, &u, name, sizeof name) && u == 10001);
+    check("lista-depois-a-pessoa", lookup_next_app(r, 10001, &u, name, sizeof name) && u == 11000);
+    check("lista-acaba", !lookup_next_app(r, 11000, &u, name, sizeof name));
+    rm_rf(r);
+}
+
 static void test_basic() {
     char r[256];
     if (!new_root(r, sizeof r)) { check("raiz-temporaria", false); return; }
@@ -399,6 +427,7 @@ static void test_model() {
 
 int main() {
     test_basic();
+    test_system_apps();
     test_states();
     test_manifest_faults();
     test_junk();

@@ -13,6 +13,7 @@ struct AppInfo {
     char executable[kLaunchExecMax + 1];
     uint16_t permissions;  // bits de Permission do manifesto (sdk/app/lib/manifest.h); o appsd le os de segundo plano
     bool home;             // o manifesto tem [action.home]: o app pode ser o launcher (o appsd confere)
+    bool system;           // veio do registro do sistema (<root>/system)
 };
 
 enum class LookupError : uint8_t {
@@ -28,6 +29,7 @@ enum class LookupError : uint8_t {
 // <root>/data/system/manifests/<id>. Registro `removed` nao conta. Registro
 // corrompido de outro app e ignorado, salvo se nenhum app casar: ai o resultado
 // e Corrupt, nao NotFound. Zera *out se nao for Ok.
+// Para uid abaixo de kFirstUserUid olha antes o registro do sistema (<root>/system).
 LookupError lookup_app(const char* root, uint32_t uid, AppInfo* out,
                        size_t max_entries = kLookupMaxEntries);
 

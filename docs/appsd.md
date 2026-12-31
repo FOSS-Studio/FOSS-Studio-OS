@@ -824,6 +824,8 @@ O `appsd` mantém o app escolhido como home (`data/system/home` + `[action.home]
   testado com um sistema de arquivos falso e **provado no QEMU em 10/12** [F]: o uid 1010,
   saindo de `fso/spawnd`, criou `fso/app-t`, entrou nele e escreveu `memory.max`; saindo do
   cgroup raiz, recebeu `Permission denied` (`docs/init.md`).
+- **Atualização (patch 0169):** há dois registros, o do sistema e o da pessoa (`docs/installd.md`, "Apps do
+  sistema"). O texto abaixo descreve o da pessoa.
 - **Onde ficam as pastas [D, 04/12]:** `<root>` = `/` no sistema real: `/apps/<id>`,
   `/data/<id>`, registro em `/data/system/packages` (o mesmo que a ferramenta `app`
   já usa, com `--root` e padrão `/`). O `spawnd` recebe o `<root>` como argumento,

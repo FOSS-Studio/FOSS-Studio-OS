@@ -1,6 +1,6 @@
 # FSOS-008 — Desenho
 
-**Estado:** DRAFT, aguarda o proprietário. Base lida: `a5d6458`.
+**Estado:** APROVADO pelo proprietário (30/12). Base lida: `a5d6458`.
 
 ## Discos
 - O app e o `osb.py` ligam um segundo virtio-blk com `serial=fsdata` (`data.qcow2`, 2 GB virtuais).
@@ -15,7 +15,7 @@
   A pessoa usa "Apagar dados" no app. Desenho do aviso: do proprietário.
 
 ## Apps
-- Sistema: `/system/apps/<id>`, com registro próprio dentro de `/system/apps`. Uids 10000 a 10999.
+- Sistema: `/system/apps/<id>`, com registro próprio em `/system/data/system`. Uids 10000 a 10999.
 - Pessoa: `/data/apps/<id>`, registro em `/data/system`. Uids a partir de 11000 (`kFirstUid` em
   `sdk/app/lib/registry.h`; os testes que esperam 10000 mudam junto).
 - `/apps` vira um link para `/data/apps`. Um bind mount não serve: o instalador faz `rename` de
@@ -29,13 +29,13 @@
   `data.qcow2`. "Apagar dados": remove `data.qcow2`, com confirmação.
 - Aparelho sem `data.qcow2` não mostra as duas ações (UD-09): os dados dele estão no disco do sistema.
 
-## Formatador (decisão pendente, F-022)
-O `mke2fs` da imagem é do BusyBox e, mesmo com `-j`, cria ext sem journal. Proposta: levar o `mke2fs` do
-e2fsprogs na imagem (dependência nova, GPL; ver R-002). Alternativa: gerar no build um modelo ext4 vazio.
+## Formatador (decidido, 30/12)
+O BusyBox continua. A imagem ganha o `mke2fs` do e2fsprogs e o disco de dados é ext4 (ADR-0007, F-022).
 
 ## Etapas (um patch cada)
-1. `init`: achar, formatar e montar o disco.
-2. Apps de sistema separados.
+1. Apps de sistema separados (patch 0169). Veio antes do disco: um `/data` vazio montado por cima esconderia o
+   registro do launcher, que estava em `/data/system`.
+2. `init`: achar, formatar e montar o disco; `mke2fs` na imagem; `installd` cria `/data/<id>` dos apps de sistema.
 3. `osb.py` e app Android.
 
 ## Testes

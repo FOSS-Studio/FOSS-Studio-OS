@@ -80,7 +80,7 @@ int main() {
             check("etc-installd", in->uid == 1003 && !in->root && in->argc == 4 && strcmp(in->argv[0], "/system/installd/installd") == 0 &&
                                       strcmp(in->argv[1], "/") == 0 && strcmp(in->argv[2], "/dev/socket/installd") == 0 && strcmp(in->argv[3], "1004") == 0 &&
                                       in->caps == ((uint64_t(1) << 6) | (uint64_t(1) << 7) | (uint64_t(1) << 0) | (uint64_t(1) << 1) | (uint64_t(1) << 3)) &&
-                                      in->nown == 3 && strcmp(in->own[0], "/data") == 0 && strcmp(in->own[1], "/data/system") == 0 && strcmp(in->own[2], "/apps") == 0 &&
+                                      in->nown == 3 && strcmp(in->own[0], "/data") == 0 && strcmp(in->own[1], "/data/system") == 0 && strcmp(in->own[2], "/data/apps") == 0 &&
                                       !in->own_tree[0] && in->own_tree[1] && in->own_tree[2]);
         }
         if (dds && ip && ap && sp && sh) {

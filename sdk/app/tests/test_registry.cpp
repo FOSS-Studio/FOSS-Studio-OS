@@ -129,8 +129,10 @@ int main() {
 
     // next-uid
     uint32_t u = 0;
-    check("uid-primeiro", reg_reserve_uid(root, &u) == RegError::Ok && u == 10000);
-    check("uid-segundo", reg_reserve_uid(root, &u) == RegError::Ok && u == 10001);
+    check("uid-primeiro", reg_reserve_uid(root, &u) == RegError::Ok && u == kFirstUserUid);
+    check("uid-segundo", reg_reserve_uid(root, &u) == RegError::Ok && u == kFirstUserUid + 1);
+    put_raw("data/system/next-uid", "10005\n");  // registro antigo: pula a faixa do sistema
+    check("uid-faixa-do-sistema", reg_reserve_uid(root, &u) == RegError::Ok && u == kFirstUserUid);
     put_raw("data/system/next-uid", "19999\n");
     check("uid-ultimo", reg_reserve_uid(root, &u) == RegError::Ok && u == 19999);
     check("uid-esgotado", reg_reserve_uid(root, &u) == RegError::NoUids);
