@@ -100,7 +100,7 @@ do_build() {
 do_test() {
     do_build
     say "selftest (sobe o QEMU sem tela; leva alguns minutos no TCG)"
-    run python3 -B "$ROOT/tools/selftest.py" "$OSB" --install /test/demo.app
+    run python3 -B "$ROOT/tools/selftest.py" "$OSB" --install /test/demo.app --data
 }
 
 do_view() {

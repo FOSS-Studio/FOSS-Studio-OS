@@ -72,3 +72,5 @@ O `qemu-system-aarch64` com tela do Termux (usado para o GL) substitui o `-headl
 - QEMU: `apt-get install qemu-system-arm qemu-utils` serve para testar a linha de comando e o `qemu-libs.sh`
   (`PREFIX=/usr LIBDIR=/usr/lib/x86_64-linux-gnu`). Os pacotes do Termux e o kernel.org podem estar bloqueados.
 - Só o `.osb` mudou: o APK não precisa ser gerado de novo; importar o pacote e **criar um aparelho novo**.
+
+O build baixa o e2fsprogs na primeira vez (`tools/e2fsprogs.sh`): o ambiente do build precisa de `git` e rede.

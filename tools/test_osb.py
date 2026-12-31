@@ -348,6 +348,14 @@ class T(unittest.TestCase):
         with self.assertRaises(osb.OsbError):
             osb.check_manifest([])
 
+    def test_qemu_disco_de_dados(self):
+        m = osb.default_manifest()
+        _, c = osb.qemu_cmd(m, "/x", None, 1, True, False, "/q", data="/d/data.qcow2")
+        self.assertIn("virtio-blk-device,drive=hd1,serial=fsdata", c)
+        self.assertIn("file=/d/data.qcow2,format=qcow2,if=none,id=hd1", c)
+        _, c = osb.qemu_cmd(m, "/x", None, 1, True, False, "/q")
+        self.assertNotIn("serial=fsdata", " ".join(c))
+
     def test_tb_size_follows_ram(self):
         m = osb.default_manifest()
         m["ram_mb"] = 1024

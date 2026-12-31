@@ -196,3 +196,19 @@ Termux não tem `/tmp`).
 - Desligar/reiniciar o aparelho (o `init` ainda não trata `reboot`).
 - Reler `etc/services` com o sistema rodando; executável que aparece depois do boot.
 - O que acontece quando só o `appsd` cai e volta com o `spawnd` e os apps vivos.
+
+## Disco de dados (FSOS-008)
+
+Antes de trocar a raiz, o `init` olha `/sys/block/vd*/serial`: o disco com serial `fsdata` é o de dados e o
+primeiro dos outros é o do sistema (o nome `vda`/`vdb` não vale: com dois discos a ordem se inverte). Depois da
+troca e antes dos serviços (`system/init/datadisk.h`):
+
+- **sem disco de dados:** `/data` continua no disco do sistema;
+- **em branco** (primeiro 1 MiB zerado e sem superbloco reserva ext): formata com `/system/e2fs/mke2fs` (ext4,
+  blocos de 4 KiB) e monta em `/data` (`nosuid,nodev`);
+- **usado:** só monta;
+- **não leu, não formatou ou não montou:** não formata nem repara. `/data` vira um tmpfs de 16 MB com a marca
+  `/data/.disk-error`, o `installd` recusa instalar e o console diz "DISCO DE DADOS COM ERRO". Aviso na tela:
+  ainda não existe.
+
+Em todos os casos o `init` cria `/data/<id>` (0700, do uid do app) para cada app do sistema.

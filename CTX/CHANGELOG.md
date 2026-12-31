@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.23 — userdata, etapa 2 (patch 0171)
+
+- Handoff, desenho, REV-041, F-022, F-024, estado e ambiente; prova da etapa 1 no aparelho.
+
 ## 1.22 — installd desatualizado na imagem (patch 0170)
 
 - F-023, handoff e trabalho atual.

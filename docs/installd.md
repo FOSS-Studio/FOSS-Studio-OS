@@ -103,6 +103,9 @@ registros; o launcher é o indicado em `/system/data/system/home`. `/apps` é um
 porque o instalador faz `rename` de `data/system/staging` para `apps`. **[F]** no computador; **[?]** no QEMU
 e no aparelho.
 
+Se o `/data` é o temporário de um disco de dados com erro (`/data/.disk-error`, `docs/init.md`), instalar é
+recusado.
+
 ## instctl
 
     instctl [-s SOCKET] install ARQUIVO.app [--downgrade]

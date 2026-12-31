@@ -230,7 +230,18 @@ Suítes x86_64 sem falha; `rootfs-noroot.sh` com executáveis de mentira. Testes
 instalado passaram a esperar 11000, e o de `etc/services`, `/data/apps` (mudanças do desenho aprovado).
 NOT RUN: imagem completa, QEMU, aparelho. Falta CROSS-REVIEW.
 
+### REV-041 — Disco de dados no `init` (patch 0171) · SELF-REVIEW · 31/12 · APROVADO COM PENDÊNCIAS
+Suítes e QEMU no computador (`WORK/ACTIVE/FSOS-008/HANDOFF.md`). NOT RUN: aparelho. Falta CROSS-REVIEW.
+
 ## Achados
+
+### F-024 · LOW · RESOLVIDO (patch 0171)
+Imagem feita de um clone novo não terminava o boot
+- Evidência: sem `proc`, `sys`, `dev` e `mnt` (o git não guarda pasta vazia), o `init` não move as montagens
+  (visto no QEMU, no computador)
+- Impacto: só quem clona do zero
+- Regra violada: nenhuma
+- Recomendação: o build cria as pastas · Feito
 
 ### F-023 · HIGH · RESOLVIDO (patch 0170)
 O `installd` não recompilava quando `sdk/app` mudava
@@ -240,7 +251,7 @@ O `installd` não recompilava quando `sdk/app` mudava
 - Regra violada: nenhuma
 - Recomendação: o make do sdk roda sempre; o selftest recusa app instalado com uid de sistema · Feito
 
-### F-022 · MEDIUM · ABERTO → FSOS-008 etapa 2 (decisão: ADR-0007)
+### F-022 · MEDIUM · RESOLVIDO (patch 0171, ADR-0007)
 O `mke2fs` da imagem não cria journal
 - Evidência: depois de `busybox mke2fs -F -j`, `dumpe2fs -h` mostra só `dir_index filetype sparse_super`
 - Impacto: dados do usuário podem corromper se o aparelho desligar sem desmontar (R-006)

@@ -30,6 +30,7 @@ import tempfile
 FORMAT = 1
 MANIFEST = "os.json"
 FILES = ("Image", "ramdisk.img", "rootfs.img")
+DATA_SIZE = "2G"  # tamanho virtual do disco de dados (UD-03)
 BLOCK = 1 << 20
 
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,31}$")
@@ -179,7 +180,7 @@ def unpack(osb, cache):
     return dest, m
 
 
-def qemu_cmd(m, folder, state, smp, tune, shot, qmp, vnc=None):
+def qemu_cmd(m, folder, state, smp, tune, shot, qmp, vnc=None, data=None):
     """Monta a linha do QEMU. Devolve (comandos_previos, comando)."""
     pre = []
     p = lambda f: os.path.join(folder, f)
@@ -197,6 +198,8 @@ def qemu_cmd(m, folder, state, smp, tune, shot, qmp, vnc=None):
     c += ["-cpu", m["cpu"], "-smp", str(smp), "-m", str(m["ram_mb"]),
           "-kernel", p(m["kernel"]), "-initrd", p(m["initrd"]),
           "-drive", drive, "-device", "virtio-blk-device,drive=hd0"]
+    if data:  # disco de dados: o init o reconhece pelo serial (system/init/datadisk.h)
+        c += ["-drive", "file=%s,format=qcow2,if=none,id=hd1" % data, "-device", "virtio-blk-device,drive=hd1,serial=fsdata"]
     for d in m["devices"]:
         c += ["-device", d]
     c += ["-nic", "none"]  # sem isto o QEMU cria uma placa de rede por conta propria
@@ -350,9 +353,12 @@ def cmd_run(a):
         os.makedirs(vdir, mode=0o700, exist_ok=True)
         os.chmod(vdir, 0o700)
         vnc = os.path.join(vdir, "vnc.sock")
-    pre, cmd = qemu_cmd(m, folder, state, smp, not a.no_tune, a.shot, qmp, vnc)
+    data = os.path.abspath(a.data) if a.data else None
+    pre, cmd = qemu_cmd(m, folder, state, smp, not a.no_tune, a.shot, qmp, vnc, data)
     if state and os.path.exists(os.path.join(state, "disk.qcow2")):
         pre = []
+    if data and not os.path.exists(data):  # novo e em branco; so ocupa o que for gravado
+        pre = pre + [["qemu-img", "create", "-q", "-f", "qcow2", data, DATA_SIZE]]
     if a.dry_run:
         for c in pre + [cmd]:
             print(" ".join(shlex.quote(x) for x in c))
@@ -390,6 +396,7 @@ def main(argv):
     r.add_argument("--vnc", action="store_true", help="tela, teclado e toque por socket VNC (tools/osbview)")
     r.add_argument("--dry-run", action="store_true")
     r.add_argument("--cache")
+    r.add_argument("--data", help="disco de dados (qcow2); criado em branco se nao existir")
     dv = sub.add_parser("device")
     ds = dv.add_subparsers(dest="dcmd", required=True)
     dn = ds.add_parser("new")

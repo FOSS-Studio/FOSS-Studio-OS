@@ -4,6 +4,7 @@ console, que cada etapa aconteceu. Sem tela, sem toque, sem olhar nada: imprime 
 
   python3 tools/selftest.py [PACOTE.osb] [--timeout S] [--log ARQ] [--app UID] [--launcher UID]
                             [--install /CAMINHO/NO/GUEST.app [--id ID]]
+                            [--data]        (liga um disco de dados novo e confere que ele sobrevive a reiniciar)
                             [--cmd "COMANDO"]   (outro jeito de subir o guest: para testes)
 
 O que confere (as linhas vem do log do dds e do appsd, o mesmo que aparece no console):
@@ -13,20 +14,25 @@ O que confere (as linhas vem do log do dds e do appsd, o mesmo que aparece no co
 Com --install CAMINHO (um .app dentro do guest) confere tambem o installd, mais 3 etapas:
   5. `instctl install` instala e devolve o uid;  6. o app instalado abre, aparece e fecha;
   7. `instctl remove ID` remove e o appsd passa a recusar o uid.
+Com --data, mais 2 etapas: o disco em branco e formatado e montado; num segundo boot ele so e montado e o
+arquivo gravado no primeiro continua la.
 O pacote precisa ter o app de demonstracao (rootfs com WITH_DEMO_APPS=1). Veja docs/emulador.md.
 Saida: 0 = tudo passou; 1 = alguma etapa falhou (mostra o fim do console); 2 = uso.
 """
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STEPS = 5  # etapas que `run` anuncia quando tudo passa (sem --install)
 INSTALL_STEPS = 3  # etapas a mais com --install: instalar, abrir o app instalado, remover
+DATA_STEPS = 2
 USER_UID = 11000  # primeiro uid de app da pessoa (kFirstUserUid em sdk/app/lib/registry.h)
 
 
@@ -257,6 +263,28 @@ def run(guest, app_uid, launcher_uid, timeout, out, install=None):
     return sum(results)
 
 
+def data_first_boot(guest, timeout, out):
+    """Depois das etapas: o disco novo foi formatado e montado; grava o arquivo que o segundo boot le."""
+    ok = bool(guest.wait(r"init: disco de dados em branco", 0, timeout) and guest.wait(r"init: disco de dados montado", 0, timeout))
+    if ok:
+        at = guest.mark()
+        guest.send("echo fica > /data/prova && sync; echo prova-rc=$?")
+        r = guest.wait(r"prova-rc=(\d+)", at, timeout)
+        ok = bool(r and r[1].group(1) == "0")
+    out.write("%s [%6.1f s] disco de dados em branco formatado e montado\n" % ("PASSA " if ok else "FALHOU", time.time() - guest.t0))
+    return int(ok)
+
+
+def data_second_boot(guest, timeout, out):
+    ok = bool(guest.wait(r"init: disco de dados montado", 0, timeout) and guest.wait(r"init: appsd: iniciado", 0, timeout))
+    if ok:
+        at = guest.mark()
+        guest.send("echo prova=$(cat /data/prova)")
+        ok = bool(guest.wait(r"prova=fica", at, timeout)) and not guest.find(r"init: disco de dados em branco", 0)
+    out.write("%s [%6.1f s] depois de reiniciar, o disco so e montado e o arquivo continua\n" % ("PASSA " if ok else "FALHOU", time.time() - guest.t0))
+    return int(ok)
+
+
 def main(argv):
     pkg = None
     timeout = 240
@@ -265,6 +293,7 @@ def main(argv):
     cmd = None
     install = None
     app_id = "br.foss.instalado"
+    data = False
     i = 1
     try:
         while i < len(argv):
@@ -282,6 +311,8 @@ def main(argv):
                 launcher_uid = int(argv[i + 1]); i += 2
             elif a == "--install":
                 install = argv[i + 1]; i += 2
+            elif a == "--data":
+                data = True; i += 1
             elif a == "--id":
                 app_id = argv[i + 1]; i += 2
             elif a == "--cmd":
@@ -300,10 +331,20 @@ def main(argv):
             return 2
         cmd = [sys.executable, "-B", os.path.join(HERE, "osb.py"), "run", pkg]
     log = log or os.path.join(os.environ.get("TMPDIR", "/tmp"), "selftest.log")
+    tmp = tempfile.mkdtemp(prefix="selftest-data-") if data else None
+    if tmp:
+        cmd = cmd + ["--data", os.path.join(tmp, "data.qcow2")]
     g = Guest(cmd, log)
     try:
-        total = STEPS + (INSTALL_STEPS if install else 0)
+        total = STEPS + (INSTALL_STEPS if install else 0) + (DATA_STEPS if data else 0)
         passed = run(g, app_uid, launcher_uid, timeout, sys.stdout, (install, app_id) if install else None)
+        if data:
+            passed += data_first_boot(g, timeout, sys.stdout)
+            if passed == total - 1:
+                g.stop()
+                g = Guest(cmd, log + ".2")
+                passed += data_second_boot(g, timeout, sys.stdout)
+                log += ".2"
         ok = passed == total
         if not ok:
             sys.stdout.write("\n--- fim do console (log completo em %s) ---\n" % log)
@@ -314,6 +355,8 @@ def main(argv):
         return 0 if ok else 1
     finally:
         g.stop()
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":

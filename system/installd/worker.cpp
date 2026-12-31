@@ -59,6 +59,17 @@ bool fd_read(void* ctx, uint64_t off, void* buf, size_t n) {
 
 }  // namespace
 
+namespace {
+// O init marca o /data temporario que poe no lugar de um disco de dados com erro (system/init/datadisk.h):
+// o que fosse instalado nele sumiria ao reiniciar.
+bool disk_broken(const char* root) {
+    char p[512];
+    struct stat st;
+    const int w = snprintf(p, sizeof p, "%s/data/.disk-error", strcmp(root, "/") == 0 ? "" : root);
+    return w > 0 && size_t(w) < sizeof p && lstat(p, &st) == 0;
+}
+}  // namespace
+
 bool worker_prepare_data(void* ctx, const char* root, const char* id, uint32_t uid) {
     const WorkerConfig& cfg = *static_cast<const WorkerConfig*>(ctx);
     char p[512];
@@ -74,6 +85,10 @@ bool worker_prepare_data(void* ctx, const char* root, const char* id, uint32_t u
 }
 
 void worker_install(const WorkerConfig& cfg, int pkg_fd, uint32_t flags, InstMsg* res) {
+    if (disk_broken(cfg.root)) {
+        result(res, kInstInternal, "o disco de dados esta com erro: nada e instalado");
+        return;
+    }
     struct stat st;
     const int acc = fcntl(pkg_fd, F_GETFL);
     if (fstat(pkg_fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 || acc < 0 || (acc & O_ACCMODE) != O_RDONLY) {

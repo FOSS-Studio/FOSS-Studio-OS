@@ -2,26 +2,24 @@
 
 **Estado:** IN_PROGRESS. Especificação e desenho aprovados em 30/12; formatador decidido (ADR-0007).
 
-## Feito: etapa 1, apps de sistema separados (patch 0169)
-- `/system/apps` + `/system/data/system` (uids 10000 a 10999); `/data/apps` + `/data/system` (uids a partir de 11000);
-  `/apps` é link para `/data/apps`.
-- `install` recusa id de app do sistema; `spawnd` e `appsd` leem os dois registros; `rootfs-noroot.sh` instala
-  launcher, Ajustes e demos como apps do sistema. Ajustes entra sempre (uid 10002), não só com os demos.
+## Feito
+1. Apps de sistema separados (patches 0169 e 0170). Provado no aparelho em 31/12 (relato): selftest 8 de 8, app
+   instalado com uid 11000; launcher, Ajustes e demo abrindo num aparelho novo.
+2. Disco de dados no `init` (patch 0171): identificação pelo serial, formatação só de disco em branco, montagem,
+   caso de erro, `mke2fs` do e2fsprogs na imagem, pastas dos apps de sistema, `installd` recusa com disco ruim,
+   `osb.py --data` e selftest com disco (`docs/init.md`, `docs/emulador.md`).
 
-## Testes
-- x86_64, sem falha: `sdk/app`, `spawnd`, `appsd`, `installd`, `init`, `launcher`, `demoapp`, `systemui`, `teclado`,
-  `dds`, `framework/cpp`, `test_osb.py`, `test_selftest.py`, `test_dev.sh`.
-- `rootfs-noroot.sh` rodado com executáveis de mentira; árvore da imagem conferida com `debugfs`.
-- NOT RUN: compilação da imagem, QEMU, aparelho.
-
-## No aparelho (relato, 31/12)
-- 0169: `tools/dev.sh test` 8 de 8, mas o app instalado veio com uid 10000: `installd` velho (F-023, patch 0170).
-- A provar com o 0170: selftest com uid 11000 ou maior; launcher, Ajustes e um demo abrindo num aparelho novo.
+## Testes do 0171
+- x86_64, sem falha: `init`, `installd`, `test_osb.py`, `test_selftest.py`, `test_dev.sh`.
+- QEMU no computador (ARM64, kernel 6.6.21 mínimo compilado para o teste, não o do proprietário): selftest com
+  disco 10 de 10; sem disco 8 de 8; disco estragado: aviso no console, launcher abre, instalar recusado, imagem do
+  disco idêntica depois.
+- NOT RUN: aparelho; disco cheio; queda no meio da formatação.
 
 ## Falta
-1. Provar no aparelho: launcher abre, demos e Ajustes abrem.
-2. Etapa 2: `init` acha, formata e monta o disco (`DESIGN.md`); compilar o `mke2fs` do e2fsprogs; `installd` cria
-   `/data/<id>` dos apps de sistema (hoje vêm da imagem, e um disco novo não os teria).
-3. Etapa 3: `osb.py` e app Android.
+1. Provar o 0171 no aparelho (`tools/dev.sh test`, 10 etapas).
+2. Aviso na tela para disco com erro (UD-07): desenho do proprietário.
+3. Etapa 3: app Android (ligar `data.qcow2`, `data` e `build` no `os.json`, "Atualizar sistema", "Apagar dados").
+   Até lá o app não liga o disco e nada muda nele.
 
-**Próxima ação:** o proprietário provar a etapa 1 no aparelho; depois, a etapa 2.
+**Próxima ação:** o proprietário rodar o selftest do 0171; depois, a etapa 3.

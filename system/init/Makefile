@@ -4,11 +4,13 @@ CXX ?= g++
 BUILD ?= build
 SAN ?=
 DDS := ../dds
-CXXFLAGS := -std=c++17 -O2 -g -fno-exceptions -fno-rtti -Wall -Wextra -Werror -MMD -MP $(SAN) -I.
+SDK := ../../sdk/app/lib
+CXXFLAGS := -std=c++17 -O2 -g -fno-exceptions -fno-rtti -Wall -Wextra -Werror -MMD -MP $(SAN) -I. -I$(SDK)
 DDS_OBJ := $(BUILD)/dds_uidtab.o
+SDK_OBJ := $(BUILD)/sdk_registry.o $(BUILD)/sdk_manifest.o $(BUILD)/sdk_manifest_text.o
 
-LIB_OBJ := $(BUILD)/services.o $(BUILD)/initfs.o $(BUILD)/cgtree.o $(BUILD)/start.o $(BUILD)/supervisor.o $(BUILD)/splash_draw.o $(BUILD)/prepare.o $(BUILD)/tables.o $(BUILD)/boot.o $(DDS_OBJ)
-TESTS := $(BUILD)/test_services $(BUILD)/test_cgtree $(BUILD)/test_start $(BUILD)/test_supervisor $(BUILD)/test_splash_draw $(BUILD)/test_prepare $(BUILD)/test_tables $(BUILD)/test_loop $(BUILD)/test_initfs
+LIB_OBJ := $(BUILD)/services.o $(BUILD)/initfs.o $(BUILD)/cgtree.o $(BUILD)/start.o $(BUILD)/supervisor.o $(BUILD)/splash_draw.o $(BUILD)/prepare.o $(BUILD)/tables.o $(BUILD)/boot.o $(BUILD)/datadisk.o $(DDS_OBJ) $(SDK_OBJ)
+TESTS := $(BUILD)/test_services $(BUILD)/test_cgtree $(BUILD)/test_start $(BUILD)/test_supervisor $(BUILD)/test_splash_draw $(BUILD)/test_prepare $(BUILD)/test_tables $(BUILD)/test_loop $(BUILD)/test_initfs $(BUILD)/test_datadisk
 
 all: $(LIB_OBJ) $(BUILD)/init
 
@@ -29,6 +31,10 @@ $(BUILD)/%.o: %.cpp
 > $(CXX) $(CXXFLAGS) -c $< -o $@
 
 $(BUILD)/dds_%.o: $(DDS)/%.cpp
+> mkdir -p $(dir $@)
+> $(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD)/sdk_%.o: $(SDK)/%.cpp
 > mkdir -p $(dir $@)
 > $(CXX) $(CXXFLAGS) -c $< -o $@
 

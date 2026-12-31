@@ -23,8 +23,8 @@ private:
 void boot_mount_virtual(SvLog& log);
 // Desenha a imagem em /dev/fb0; sem fb0, nao faz nada.
 void boot_splash(SvLog& log, const SplashImage& img);
-// Monta /dev/vda em /mnt, move proc, sys e dev para la e troca a raiz.
-void boot_switch_root(SvLog& log);
+// Monta o disco do sistema em /mnt, move proc, sys e dev para la e troca a raiz.
+void boot_switch_root(SvLog& log, const char* dev);
 // /dev/socket (1777), /tmp (tmpfs 1777) e o cgroup v2 em /sys/fs/cgroup.
 void boot_runtime_dirs(SvLog& log);
 

@@ -18,6 +18,13 @@ FAKE = textwrap.dedent('''
     mode = sys.argv[1]
     def out(s):
         print(s, flush=True)
+    import os
+    data = sys.argv[sys.argv.index("--data") + 1] if "--data" in sys.argv else None
+    if data:
+        if not os.path.exists(data) or mode == "disco_esquece":
+            out("[    1.0] init: disco de dados em branco: formatando /dev/vdb")
+            open(data, "w").close()
+        out("[    2.0] init: disco de dados montado (/dev/vdb)")
     out("[    9.1] init: spawnd: iniciado (pid 52)")
     if mode != "sem_appsd":
         out("[   10.5] init: appsd: iniciado")
@@ -33,7 +40,12 @@ FAKE = textwrap.dedent('''
     installed = True
     for line in sys.stdin:
         line = line.strip()
-        if line.startswith("appctl open"):
+        if line.startswith("echo fica"):
+            open(data, "w").write("fica")
+            out("prova-rc=0")
+        elif line.startswith("echo prova="):
+            out("prova=" + ("" if mode == "disco_esquece" else open(data).read()))
+        elif line.startswith("appctl open"):
             uid = line.split()[2]
             if uid == "11030" and not installed:
                 out("uid 11030: app nao instalado")
@@ -150,6 +162,16 @@ class T(unittest.TestCase):
         n, out = self.go("uid_de_sistema", install=("/test/demo.app", "br.foss.instalado"))
         self.assertEqual(n, selftest.STEPS, out)
         self.assertIn("app instalado comeca em 11000", out)
+
+    def test_cli_disco_de_dados(self):
+        r = self.cli("ok", "--install", "/test/demo.app", "--data")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("10 de 10 etapas passaram", r.stdout)
+
+    def test_cli_disco_que_nao_persiste(self):
+        r = self.cli("disco_esquece", "--data")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("6 de 7 etapas passaram", r.stdout)
 
     def test_cli_com_install(self):
         r = self.cli("ok", "--install", "/test/demo.app")

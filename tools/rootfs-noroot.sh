@@ -8,6 +8,8 @@ for d in $OS/*/; do
   cp -a "$d" $S/
 done
 mkdir -p $S/dt/apps
+# pontos de montagem: o git nao guarda pasta vazia, e sem eles o init nao termina o boot
+mkdir -p $S/proc $S/sys $S/dev $S/mnt $S/tmp
 # libcomponents (ADR-0006) e a fonte dela: os apps leem so /lib, /lib64 e /system/framework
 if [ -f $OS/output/components-build/libcomponents.so.1 ]; then
   mkdir -p $S/system/framework
@@ -18,6 +20,13 @@ if [ -f $OS/output/components-build/libcomponents.so.1 ]; then
   done
 else
   echo "aviso: $OS/output/components-build/libcomponents.so.1 nao existe (rode tools/build.sh)" >&2
+fi
+# mke2fs do e2fsprogs (tools/build.sh, passo mke2fs): o init formata o disco de dados com ele
+if [ -f $OS/output/e2fs/mke2fs ]; then
+  mkdir -p $S/system/e2fs
+  install -m 0755 $OS/output/e2fs/mke2fs $S/system/e2fs/mke2fs
+else
+  echo "aviso: $OS/output/e2fs/mke2fs nao existe (rode tools/build.sh); disco de dados novo nao sera formatado" >&2
 fi
 # spawnd (tools/build.sh, passo Spawnd) vai para /system/spawnd/spawnd, o caminho do etc/services
 if [ -f $OS/output/spawnd-build/spawnd ]; then

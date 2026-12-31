@@ -20,7 +20,8 @@
   `sdk/app/lib/registry.h`; os testes que esperam 10000 mudam junto).
 - `/apps` vira um link para `/data/apps`. Um bind mount não serve: o instalador faz `rename` de
   `/data/system/staging` para `/apps`, que falharia com `EXDEV`.
-- `spawnd` e `appsd` passam a ler os dois registros; `installd` cria `/data/<id>` dos apps de sistema que faltar.
+- `spawnd` e `appsd` passam a ler os dois registros; o `init` cria `/data/<id>` dos apps de sistema (mudado na etapa
+  2: tem de existir antes de o launcher abrir).
 
 ## Pacote e app emulador
 - `os.json` ganha `data: 1` (liga o disco) e `build` (número de commits, para o aviso de versão antiga). Leitores
@@ -35,7 +36,7 @@ O BusyBox continua. A imagem ganha o `mke2fs` do e2fsprogs e o disco de dados é
 ## Etapas (um patch cada)
 1. Apps de sistema separados (patch 0169). Veio antes do disco: um `/data` vazio montado por cima esconderia o
    registro do launcher, que estava em `/data/system`.
-2. `init`: achar, formatar e montar o disco; `mke2fs` na imagem; `installd` cria `/data/<id>` dos apps de sistema.
+2. `init`: achar, formatar e montar o disco; `mke2fs` na imagem; `init` cria `/data/<id>` dos apps de sistema (patch 0171).
 3. `osb.py` e app Android.
 
 ## Testes

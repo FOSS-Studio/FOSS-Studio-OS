@@ -194,6 +194,20 @@ int main() {
         check("pasta-de-dados-e-link-recusa", x.code == kInstFailed && x.lib == uint32_t(InstallError::Io) && fx_uid_of(root3, "br.exemplo.tiny") == 0);
     }
 
+    // /data temporario no lugar de um disco com erro: nada e instalado
+    {
+        char root5[300], p[500];
+        fx.new_root(root5, sizeof root5);
+        snprintf(p, sizeof p, "%s/data", root5);
+        mkdir(p, 0755);
+        snprintf(p, sizeof p, "%s/data/.disk-error", root5);
+        Fixture::wr(p, "", 0, 0644);
+        WorkerConfig c5 = cfg;
+        c5.root = root5;
+        InstMsg x = install(c5, tiny);
+        check("disco-com-erro-nao-instala", x.code == kInstInternal && strstr(x.text, "disco de dados") && !exists(root5, "apps/br.exemplo.tiny"));
+    }
+
     fx.cleanup();
     if (failures) printf("%d teste(s) falharam\n", failures);
     else printf("todos os testes passaram\n");

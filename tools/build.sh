@@ -74,6 +74,17 @@ if [ "$BUILD_INIT" = "true" ]; then
 fi
 
 # ══════════════════════════════════════════════════════════════════
+# MKE2FS (e2fsprogs, ADR-0007): formata o disco de dados
+# ══════════════════════════════════════════════════════════════════
+# A fonte e baixada e compilada uma vez; o passo ROOTFS instala em /system/e2fs/mke2fs.
+if [ "${BUILD_E2FSPROGS:-true}" = "true" ]; then
+    step "mke2fs"
+    sh $TOOLS/e2fsprogs.sh $OUTPUT/e2fs || err "e2fsprogs: compilacao falhou (precisa de git e de rede na primeira vez)"
+    ok "mke2fs ready"
+    cd $OS_DIR
+fi
+
+# ══════════════════════════════════════════════════════════════════
 # SPAWND
 # ══════════════════════════════════════════════════════════════════
 # Gated behind BUILD_SPAWND (default: on). O binario vai para output/ e o passo ROOTFS
@@ -166,6 +177,7 @@ if [ "$BUILD_RAMDISK" = "true" ]; then
     step "Ramdisk"
     info "Generating ramdisk.img..."
     cd $RAMDISK
+    mkdir -p proc sys dev mnt   # pontos de montagem: o git nao guarda pasta vazia
     find . | cpio -H newc -o | gzip > $OUTPUT/ramdisk.img
     SIZE=$(du -sh $OUTPUT/ramdisk.img | cut -f1)
     ok "ramdisk.img ($SIZE)"
@@ -203,6 +215,11 @@ if [ "$BUILD_ROOTFS" = "true" ]; then
     done
 
     sudo mkdir -p /tmp/rootfs_mount/system/framework
+
+    if [ -f "$OUTPUT/e2fs/mke2fs" ]; then
+        info "  installing mke2fs..."
+        sudo install -D -m 0755 $OUTPUT/e2fs/mke2fs /tmp/rootfs_mount/system/e2fs/mke2fs
+    fi
 
     # spawnd -> /system/spawnd/spawnd (o init o inicia como uid 1010, ver etc/services)
     if [ -f "$OUTPUT/spawnd-build/spawnd" ]; then

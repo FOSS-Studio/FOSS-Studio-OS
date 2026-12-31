@@ -83,9 +83,9 @@ void boot_splash(SvLog& log, const SplashImage& img) {
     close(fb);
 }
 
-void boot_switch_root(SvLog& log) {
-    if (mount("/dev/vda", "/mnt", "ext4", 0, nullptr) != 0) {
-        report(log, "montar /dev/vda em /mnt", errno);
+void boot_switch_root(SvLog& log, const char* dev) {
+    if (mount(dev, "/mnt", "ext4", 0, nullptr) != 0) {
+        report(log, "montar o disco do sistema em /mnt", errno);
         return;  // sem rootfs: segue com o que tem (o console de emergencia no ramdisk)
     }
     const char* const moves[] = {"proc", "sys", "dev"};

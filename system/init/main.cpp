@@ -2,6 +2,7 @@
 // init: PID 1. Boot (boot.h), leitura de etc/uids e etc/services, preparo (prepare.h) e
 // o laco do supervisor (supervisor.h). Nunca sai: se sair o kernel entra em panico.
 #include "boot.h"
+#include "datadisk.h"
 #include "initfs.h"
 #include "prepare.h"
 #include "splash_data.h"
@@ -37,9 +38,14 @@ int main() {
     log.open();
     log.line("init: iniciando");
     boot_splash(log, splash_image());
-    boot_switch_root(log);
+    Disks disks;
+    disks_find("/sys/block", &disks);
+    boot_switch_root(log, disks.system[0] ? disks.system : "/dev/vda");
     boot_runtime_dirs(log);
     umask(022);
+    RealDataOps data;
+    data_setup(data, disks, log);  // antes dos servicos: o own= deles entrega pastas de /data
+    data_seed_system_apps("/", true, log);
 
     static ServiceTable table;
     tables_load("/etc/uids", "/etc/services", &table, log);

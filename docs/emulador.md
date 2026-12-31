@@ -162,3 +162,12 @@ simulada.
 | M3 | Toque e tecla pela janela | `ddsdemo: toque desce` no console |
 | M4 | A APK: QEMU como `libqemu.so`, tela, toque, vários aparelhos | rodando no aparelho |
 | M5 | Medições (boot, quadros por segundo) e testes de interface | tabela em `docs/numeros.md` |
+
+## Disco de dados (FSOS-008)
+
+`osb.py run PACOTE --data ARQ.qcow2` liga o disco de dados (2 GB virtuais, criado em branco se não existir).
+`tools/dev.sh test` usa um disco novo e passa a ter 10 etapas: as 8 de antes, o disco formatado e montado, e um
+segundo boot em que o arquivo gravado continua lá. O app Android ainda não liga esse disco (etapa 3).
+
+O build passa a compilar o `mke2fs` do e2fsprogs v1.47.4 (`tools/e2fsprogs.sh`, GPLv2, ADR-0007): baixa a fonte
+na primeira vez (precisa de `git` e rede no ambiente do build).
