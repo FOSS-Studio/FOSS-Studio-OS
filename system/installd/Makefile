@@ -21,14 +21,16 @@ all: $(BUILD)/installd $(BUILD)/instctl
 test: $(TESTS)
 > for t in $(TESTS); do ./$$t || exit 1; done
 
-$(SDKBUILD)/.built:
+# O make do sdk roda sempre (so ele sabe o que mudou la); o carimbo so avanca se algum objeto mudou, e ai
+# os programas daqui sao religados. Sem isso o installd ficava com a biblioteca do primeiro build.
+$(SDKBUILD)/.built: FORCE
 > $(MAKE) -C $(SDKDIR) lib BUILD=$(SDKBUILD) CXX="$(CXX)" CC="$(CC)" CXXFLAGS_EXTRA="$(SAN)"
-> touch $@
+> if [ ! -e $@ ] || [ -n "$$(find $(SDKBUILD) -name '*.o' -newer $@)" ]; then touch $@; fi
 
 # so os testes precisam de build.o e da compressao (para montar pacotes)
-$(SDKBUILD)/.tbuilt: $(SDKBUILD)/.built
+$(SDKBUILD)/.tbuilt: $(SDKBUILD)/.built FORCE
 > $(MAKE) -C $(SDKDIR) testlib BUILD=$(SDKBUILD) CXX="$(CXX)" CC="$(CC)" CXXFLAGS_EXTRA="$(SAN)"
-> touch $@
+> if [ ! -e $@ ] || [ -n "$$(find $(SDKBUILD) -name '*.o' -newer $@)" ]; then touch $@; fi
 
 $(BUILD)/%.o: %.cpp
 > mkdir -p $(dir $@)
@@ -50,4 +52,5 @@ clean:
 > rm -rf $(BUILD)
 
 -include $(wildcard $(BUILD)/*.d)
-.PHONY: all test clean
+FORCE:
+.PHONY: all test clean FORCE

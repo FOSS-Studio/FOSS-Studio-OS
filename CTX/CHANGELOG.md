@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.22 — installd desatualizado na imagem (patch 0170)
+
+- F-023, handoff e trabalho atual.
+
 ## 1.21 — userdata, etapa 1 (patch 0169)
 
 - ADR-0007, `DESIGN.md` (ordem das etapas, registro do sistema), `HANDOFF.md`, REV-040, F-022 e estado.

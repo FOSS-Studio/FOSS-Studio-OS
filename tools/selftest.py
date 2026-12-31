@@ -27,6 +27,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 STEPS = 5  # etapas que `run` anuncia quando tudo passa (sem --install)
 INSTALL_STEPS = 3  # etapas a mais com --install: instalar, abrir o app instalado, remover
+USER_UID = 11000  # primeiro uid de app da pessoa (kFirstUserUid em sdk/app/lib/registry.h)
 
 
 class Guest:
@@ -213,6 +214,9 @@ def run(guest, app_uid, launcher_uid, timeout, out, install=None):
         say(False, "instctl install " + path, "sem o uid na saida: " + shown)
         return sum(results)
     new_uid = int(m.group(1))
+    if new_uid < USER_UID:  # uid de app do sistema: installd velho na imagem
+        say(False, "instctl install " + path, "uid %d, mas app instalado comeca em %d" % (new_uid, USER_UID))
+        return sum(results)
     say(True, "instctl install %s (uid %d)" % (path, new_uid))
 
     # 6. o app instalado abre, aparece e fecha

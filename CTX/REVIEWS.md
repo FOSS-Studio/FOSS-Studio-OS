@@ -232,6 +232,14 @@ NOT RUN: imagem completa, QEMU, aparelho. Falta CROSS-REVIEW.
 
 ## Achados
 
+### F-023 · HIGH · RESOLVIDO (patch 0170)
+O `installd` não recompilava quando `sdk/app` mudava
+- Evidência: selftest do 0169 no aparelho (relato, 31/12) instalou o app com uid 10000; no computador, mudar
+  `sdk/app/lib/registry.cpp` e rodar `make` dava "Nothing to be done"
+- Impacto: imagem com instalador velho (sem as regras do 0169 e de mudanças anteriores no `sdk/app`)
+- Regra violada: nenhuma
+- Recomendação: o make do sdk roda sempre; o selftest recusa app instalado com uid de sistema · Feito
+
 ### F-022 · MEDIUM · ABERTO → FSOS-008 etapa 2 (decisão: ADR-0007)
 O `mke2fs` da imagem não cria journal
 - Evidência: depois de `busybox mke2fs -F -j`, `dumpe2fs -h` mostra só `dir_index filetype sparse_super`

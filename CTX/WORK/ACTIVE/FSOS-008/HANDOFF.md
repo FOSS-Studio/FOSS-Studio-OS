@@ -14,6 +14,10 @@
 - `rootfs-noroot.sh` rodado com executáveis de mentira; árvore da imagem conferida com `debugfs`.
 - NOT RUN: compilação da imagem, QEMU, aparelho.
 
+## No aparelho (relato, 31/12)
+- 0169: `tools/dev.sh test` 8 de 8, mas o app instalado veio com uid 10000: `installd` velho (F-023, patch 0170).
+- A provar com o 0170: selftest com uid 11000 ou maior; launcher, Ajustes e um demo abrindo num aparelho novo.
+
 ## Falta
 1. Provar no aparelho: launcher abre, demos e Ajustes abrem.
 2. Etapa 2: `init` acha, formata e monta o disco (`DESIGN.md`); compilar o `mke2fs` do e2fsprogs; `installd` cria

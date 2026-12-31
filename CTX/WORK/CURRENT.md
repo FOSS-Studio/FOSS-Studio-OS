@@ -1,13 +1,13 @@
 # Trabalho atual
 
-Atualizado em 31/12, base `4d28371`. Último patch entregue: **0169** (o próximo é 0170).
+Atualizado em 31/12, base `7034677`. Último patch entregue: **0170** (o próximo é 0171).
 
 ## Onde parou
 
 Provado no aparelho por relato do proprietário (29/12): teclado na tela (0149) e, depois, a barra Voltar e Início
 (0150, "ta funcionando"). Antes: DRM, QEMU com GPU no APK e troca de app sem tela preta (27/12).
 
-**Agora:** FSOS-008 (userdata): etapa 1 (apps de sistema separados) entregue no 0169; provar no aparelho e fazer a
+**Agora:** FSOS-008 (userdata): etapa 1 (apps de sistema separados) entregue no 0169 e no 0170 (F-023); provar no aparelho e fazer a
 etapa 2 (disco de dados), `WORK/ACTIVE/FSOS-008/HANDOFF.md`. FSOS-007 parada; até o 0165 provado no aparelho.
 
 | Tarefa | Estado | Próxima ação da tarefa |

@@ -35,8 +35,8 @@ FAKE = textwrap.dedent('''
         line = line.strip()
         if line.startswith("appctl open"):
             uid = line.split()[2]
-            if uid == "10030" and not installed:
-                out("uid 10030: app nao instalado")
+            if uid == "11030" and not installed:
+                out("uid 11030: app nao instalado")
                 continue
             if mode == "recusa":
                 out("uid %s: app nao instalado" % uid)
@@ -54,7 +54,7 @@ FAKE = textwrap.dedent('''
                 out("instctl: recusado: o decodificador foi morto")
                 out("instctl-rc=1")
                 continue
-            out("br.foss.instalado 1.0.0 instalado (uid 10030)")
+            out("br.foss.instalado 1.0.0 instalado (uid %d)" % (10000 if mode == "uid_de_sistema" else 11030))
             out("instctl-rc=0")
         elif line.startswith("instctl remove"):
             installed = False
@@ -137,7 +137,7 @@ class T(unittest.TestCase):
     def test_instalacao_passa(self):
         n, out = self.go("ok", install=("/test/demo.app", "br.foss.instalado"))
         self.assertEqual(n, selftest.STEPS + selftest.INSTALL_STEPS, out)
-        self.assertIn("instctl install /test/demo.app (uid 10030)", out)
+        self.assertIn("instctl install /test/demo.app (uid 11030)", out)
         self.assertNotIn("FALHOU", out)
 
     def test_instctl_recusa_mostra_o_motivo(self):
@@ -145,6 +145,11 @@ class T(unittest.TestCase):
         self.assertEqual(n, selftest.STEPS, out)
         self.assertIn("o decodificador foi morto", out)
         self.assertIn("FALHOU", out)
+
+    def test_instalado_com_uid_de_sistema_falha(self):
+        n, out = self.go("uid_de_sistema", install=("/test/demo.app", "br.foss.instalado"))
+        self.assertEqual(n, selftest.STEPS, out)
+        self.assertIn("app instalado comeca em 11000", out)
 
     def test_cli_com_install(self):
         r = self.cli("ok", "--install", "/test/demo.app")
