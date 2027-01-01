@@ -89,3 +89,8 @@ jogos e simuladores. Conferir se o kit atual já tem as pilhas.
 **Outros jeitos vistos na pesquisa:** blocos de encaixar, nós e fios, regras soltas, programar por demonstração.
 
 **Próxima pergunta:** a lógica é a lista de passos?
+
+**Depois (01/01):** decidido: fórmula digitada na lógica; primeira versão com teclado de fórmula, sugestões por tipo,
+lacunas (o app roda incompleto), extrair ação e desfazer; valores ao vivo ficam para depois. Referência:
+TouchDevelop. **Próxima pergunta (substitui a acima):** qual app a primeira versão precisa criar: lista de
+contatos (recomendado), calculadora ou simulador.
