@@ -1,6 +1,6 @@
 # Trabalho atual
 
-Atualizado em 31/12, base `ced8ec6`. Último patch entregue: **0176** (o próximo é 0177).
+Atualizado em 31/12, base `ced8ec6`. Último patch entregue: **0177** (o próximo é 0178).
 
 ## Onde parou
 
@@ -13,6 +13,10 @@ que está lento, a tela escolhida e os registros do console. Para separar celula
 pacote agora leva `kpti=off` (ADR-0008, 0176); falta medir o sistema inteiro. No Termux, prender o QEMU nos 2 núcleos fortes deu quadros cerca de 27%
 mais rápidos e inicialização sem ganho (1 rodada de cada). FSOS-008: etapas 1 e 2 provadas no QEMU do celular
 (10 de 10); a etapa 3 (app Android) espera. FSOS-007 parada.
+
+**Patch 0177:** o app soma os tempos de cada quadro e escreve no console, a cada 5 s, uma linha `app: tela:`.
+Falta o proprietário gerar o APK e mandar as linhas. Decisão dele (31/12): o desempenho é tratado só no emulador
+(app e QEMU), sem mexer no sistema. Isso vale sobre a recomendação abaixo de medir a criação do processo do app.
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|

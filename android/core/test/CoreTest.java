@@ -145,6 +145,18 @@ public final class CoreTest {
         rejects(() -> new Rfb(new ByteArrayInputStream("HTTP/1.1 200\n".getBytes()), out, sink).handshake(), "rfb nao e rfb");
     }
 
+    static void frameStats() {
+        FrameStats f = new FrameStats();
+        check(f.line(5000) == null, "tempos sem quadro");
+        f.add(FrameStats.RECEIVE, 2000000);
+        f.add(FrameStats.RECEIVE, 4000000);
+        f.pixels(100);
+        f.pixels(300);
+        String s = f.line(5000);
+        check(s.contains("2 quadros em 5000 ms, 200 px/quadro") && s.contains("receber 3.0/4.0") && !s.contains("converter"), "tempos media e maximo: " + s);
+        check(f.line(5000) == null, "tempos zerados depois do resumo");
+    }
+
     static void qemuLine() throws Exception {
         Manifest m = Manifest.parse("{\"format\": 1, \"arch\": \"aarch64\", \"name\": \"a\", \"machine\": \"virt\", \"cpu\": \"c\","
                 + " \"ram_mb\": 512, \"kernel\": \"Image\", \"initrd\": \"ramdisk.img\", \"disk\": \"rootfs.img\", \"cmdline\": \"x\","
@@ -166,6 +178,7 @@ public final class CoreTest {
             small();
             qmp();
             rfb();
+            frameStats();
             qemuLine();
         } finally {
             org.fossstudio.emulator.core.Files.delete(tmp);

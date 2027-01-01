@@ -71,3 +71,11 @@ Com `tools/qemu-gl.sh build` feito: `QEMU_GL=1 bash tools/qemu-libs.sh` e o `apk
 ## Console com o sistema rodando
 
 Com **Mostrar desempenho** ligado, tocar no contador de quadros abre o console (diagnóstico, R-009).
+
+## Tempos do quadro (R-009)
+
+A cada 5 s com quadros novos, o app escreve no console `app: tela:` (e no logcat, tag `fsos`), com média/máximo em ms:
+`receber` (ler os pixels do VNC, inclui esperar o resto chegar), `converter` (para ARGB), `copiar` (para o bitmap),
+`esperar` (do quadro pronto ao `onDraw`), `desenhar` (a chamada no `onDraw`) e `tela` (o que o Android gasta depois:
+sincronizar, emitir os comandos e trocar o buffer, de qualquer quadro da janela). Não mede o tempo dentro do QEMU.
+Ainda não rodou num celular.

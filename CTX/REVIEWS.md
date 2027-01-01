@@ -233,6 +233,10 @@ NOT RUN: imagem completa, QEMU, aparelho. Falta CROSS-REVIEW.
 ### REV-041 — Disco de dados no `init` (patch 0171) · SELF-REVIEW · 31/12 · APROVADO COM PENDÊNCIAS
 Suítes e QEMU no computador (`WORK/ACTIVE/FSOS-008/HANDOFF.md`). NOT RUN: aparelho. Falta CROSS-REVIEW.
 
+### REV-042 — Tempos do quadro no app (patch 0177) · SELF-REVIEW · 31/12 · APROVADO COM PENDÊNCIAS
+`make -C android test` (53 e 39, sem falha); app compilado contra o `android.jar` 34. NOT RUN: APK, aparelho.
+Só o app; o sistema não muda. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-026 · MEDIUM · ABERTO → R-009

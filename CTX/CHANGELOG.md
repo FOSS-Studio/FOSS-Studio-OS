@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.26 — tempos do quadro no app (patch 0177)
+
+- REV-042, R-009 e trabalho atual.
+
 ## 1.25 — desempenho vira o foco (patch 0173)
 
 - Provas do 0172, F-026, R-009, handoff e trabalho atual.

@@ -164,6 +164,8 @@ ABERTA · Área: emulador, desempenho · média · confiança baixa sobre a caus
   (`09dd66c`); `70d0a38` acelera o `draw_home`, sem medida no aparelho. Próximos passos em `WORK/CURRENT.md`.
   31/12 — virou o foco (pedido do proprietário). Visto no selftest do celular (TCG dentro do proot, não é o app):
   quadro de 960000 px com compor 66 a 309 ms, copiar 48 a 144 ms, enviar 31 a 62 ms. Ver F-026.
+  31/12 — `kpti=off` (ADR-0008). Patch 0177: o app registra os tempos de cada quadro. Decisão do proprietário:
+  nesta fase de desempenho, mexer só no emulador (app e QEMU), não no sistema.
 
 ### R-010 — Binários e artefatos versionados
 ABERTA · Área: repositório · baixa · confiança alta · 7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b

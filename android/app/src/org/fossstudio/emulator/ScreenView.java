@@ -17,6 +17,7 @@ import android.view.inputmethod.InputConnection;
 
 import org.fossstudio.emulator.core.BadData;
 import org.fossstudio.emulator.core.Fit;
+import org.fossstudio.emulator.core.FrameStats;
 import org.fossstudio.emulator.core.Keys;
 import org.fossstudio.emulator.core.Rfb;
 
@@ -37,6 +38,8 @@ final class ScreenView extends View implements Rfb.Sink {
     private volatile LocalSocket socket;
     private volatile Rfb rfb;
     private int frames, counted;
+    final FrameStats stats = new FrameStats();
+    private long arrived; // quando o quadro ainda nao desenhado ficou pronto; 0 se nao ha
 
     ScreenView(Context c) {
         super(c);
@@ -125,9 +128,18 @@ final class ScreenView extends View implements Rfb.Sink {
     }
 
     @Override
+    public void timing(long receiveNs, long convertNs, long copyNs, int pixels) {
+        stats.add(FrameStats.RECEIVE, receiveNs);
+        stats.add(FrameStats.CONVERT, convertNs);
+        stats.add(FrameStats.COPY, copyNs);
+        stats.pixels(pixels);
+    }
+
+    @Override
     public void frameDone() {
         synchronized (lock) {
             frames++;
+            if (arrived == 0) arrived = System.nanoTime();
         }
         postInvalidate();
         send(r -> r.requestUpdate(true));
@@ -159,7 +171,11 @@ final class ScreenView extends View implements Rfb.Sink {
             if (frame == null) return;
             Fit f = new Fit(getWidth(), getHeight(), frame.getWidth(), frame.getHeight());
             dst.set(f.left, f.top, f.left + frame.getWidth() * f.scale, f.top + frame.getHeight() * f.scale);
+            long t0 = System.nanoTime();
+            if (arrived != 0) stats.add(FrameStats.WAIT, t0 - arrived);
+            arrived = 0;
             canvas.drawBitmap(frame, null, dst, paint);
+            stats.add(FrameStats.DRAW, System.nanoTime() - t0);
         }
     }
 

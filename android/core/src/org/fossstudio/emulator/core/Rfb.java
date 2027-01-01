@@ -18,6 +18,8 @@ public final class Rfb {
         /** pixels ARGB, linha a linha, w*h a partir do inicio do vetor. */
         void rect(int x, int y, int w, int h, int[] pixels);
         void frameDone();
+        /** Tempos do quadro que acabou de chegar, chamado antes de frameDone(). */
+        default void timing(long receiveNs, long convertNs, long copyNs, int pixels) {}
     }
 
     private final DataInputStream in;
@@ -27,6 +29,8 @@ public final class Rfb {
     private byte[] raw = new byte[0];
     private int[] argb = new int[0];
     private volatile boolean running;
+    private long receiveNs, convertNs, copyNs;
+    private int pixels;
 
     public Rfb(java.io.InputStream in, OutputStream out, Sink sink) {
         this.in = new DataInputStream(new java.io.BufferedInputStream(in, 1 << 16));
@@ -89,7 +93,10 @@ public final class Rfb {
             case 0: {
                 skip(1);
                 int rects = in.readUnsignedShort();
+                receiveNs = convertNs = copyNs = 0;
+                pixels = 0;
                 for (int k = 0; k < rects; k++) rect();
+                if (pixels > 0) sink.timing(receiveNs, convertNs, copyNs, pixels);
                 sink.frameDone();
                 return;
             }
@@ -126,10 +133,17 @@ public final class Rfb {
             argb = new int[n];
             raw = new byte[n * 4];
         }
+        long t0 = System.nanoTime();
         in.readFully(raw, 0, n * 4);
+        long t1 = System.nanoTime();
         for (int i = 0, p = 0; i < n; i++, p += 4)
             argb[i] = 0xff000000 | (raw[p + 2] & 0xff) << 16 | (raw[p + 1] & 0xff) << 8 | (raw[p] & 0xff);
+        long t2 = System.nanoTime();
         sink.rect(x, y, w, h, argb);
+        receiveNs += t1 - t0;
+        convertNs += t2 - t1;
+        copyNs += System.nanoTime() - t2;
+        pixels += n;
     }
 
     private synchronized void send(byte[] b) throws IOException {

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 package org.fossstudio.emulator;
 
+import org.fossstudio.emulator.core.FrameStats;
+import android.view.FrameMetrics;
+import android.util.Log;
+import android.os.SystemClock;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -125,12 +129,16 @@ public final class RunActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        getWindow().addOnFrameMetricsAvailableListener(metrics, handler);
+        screen.stats.line(0); // descarta o que sobrou de antes
+        reported = SystemClock.elapsedRealtime();
         Session.get().enterForeground();
         handler.post(tick);
     }
 
     @Override
     protected void onStop() {
+        getWindow().removeOnFrameMetricsAvailableListener(metrics);
         handler.removeCallbacks(tick);
         screen.close();
         // a tela de ajustes tambem para esta: la o aparelho fica pausado do mesmo jeito
@@ -156,6 +164,13 @@ public final class RunActivity extends Activity {
         else super.onBackPressed();
     }
 
+    private long reported;
+
+    /** Parte do quadro que o Android gasta depois do onDraw: subir o bitmap a GPU, desenhar e trocar o buffer. */
+    private final Window.OnFrameMetricsAvailableListener metrics = (window, m, dropped) -> screen.stats.add(FrameStats.SCREEN,
+            m.getMetric(FrameMetrics.SYNC_DURATION) + m.getMetric(FrameMetrics.COMMAND_ISSUE_DURATION)
+                    + m.getMetric(FrameMetrics.SWAP_BUFFERS_DURATION));
+
     private void update() {
         Session s = Session.get();
         Session.State state = s.state();
@@ -179,6 +194,15 @@ public final class RunActivity extends Activity {
                 : "Iniciando os serviços\nEtapa 3 de 3");
         status.setText(state == Session.State.PAUSED ? "Pausado" : ready ? "● Rodando" : "Ligando");
         status.setTextColor(state == Session.State.PAUSED ? Ui.WARN : ready ? Ui.OK : Ui.MUTED);
+        long now = SystemClock.elapsedRealtime();
+        if (now - reported >= 5000) {
+            String line = screen.stats.line(now - reported);
+            if (line != null) {
+                s.log().add("\n" + line + "\n");
+                Log.i("fsos", line);
+            }
+            reported = now;
+        }
         int fps = screen.takeFrames();
         perf.setVisibility(store.performance() ? View.VISIBLE : View.GONE);
         long t = s.uptimeMillis() / 1000;
