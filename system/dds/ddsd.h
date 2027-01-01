@@ -6,6 +6,7 @@
 // sockets e, se o quadro esta na hora e ha o que mostrar, compoe e copia as areas sujas ao fb.
 // Sem nada a fazer (nenhum commit, animacao ou area suja) o processo dorme no epoll.
 #pragma once
+#include "bootanim.h"
 #include "compositor.h"
 #include "fbout.h"
 #include "mapped_alloc.h"
@@ -29,6 +30,7 @@ struct DdsConfig {
     void* uid_ctx = nullptr;
     ClockFn clock = nullptr;                             // so para testes; nullptr = monotonic_ns
     int log_fd = 2;
+    bool boot_anim = false;  // tela de boot ate o launcher (o daemon liga; testes, nao)
     uint32_t nav_h = 0;  // barra de navegacao (o daemon usa nav_height_for; testes, 0)
 };
 
@@ -58,6 +60,7 @@ public:
 
 private:
     void log(const char* msg);
+    bool app_shown() const;  // algum app (o launcher) ja mostrou um quadro
     void watch_windows();  // uma linha de log por fato: janela criada, estado, quadro mostrado, fechada
     const char* since_touch(char* out, size_t cap);  // ", N ms apos o toque", ou vazio se nao ha toque recente
 
@@ -78,6 +81,7 @@ private:
     Compositor comp_;
     Server server_;
     InputRouter router_;
+    BootAnim boot_;
     uint64_t touch_up_ns_;  // quando o ultimo dedo levantou (0 = nunca), para medir o atraso (R-009)
     bool flush_failed_ = false;  // para registrar a falha do flush uma vez so
     uint8_t* back_;

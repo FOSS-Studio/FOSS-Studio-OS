@@ -62,10 +62,16 @@ no QEMU nem no aparelho; ainda sem uso por apps e fora da imagem.
 `libcomponents.so.1` carrega, desenha, responde ao toque e o Voltar fecha o app (relato do proprietário). Os 45
 componentes ainda **não** foram provados; a vitrine (patch 0156) serve para isso.
 
+## Patch 0180 (01/01)
+
+Tela de boot pedida pelo proprietário: o init pinta preto; o dds espera 1 s e faz "FOSS-Studio" surgir borrado e ficar
+nítido, até o launcher mostrar um quadro. Saiu a imagem `#` do init. Testado no computador; **não provado** no QEMU
+nem no aparelho.
+
 ## Patch 0179 (31/12)
 
-DatePicker com os dias certos do mês, dia da semana e setas que trocam de mês (F-027). Testado no computador; **não
-provado** no QEMU nem no aparelho.
+DatePicker com os dias certos do mês, dia da semana e setas que trocam de mês (F-027). Provado no aparelho por relato do proprietário (31/12,
+"datepicker ok").
 
 ## Patch 0173 (31/12)
 

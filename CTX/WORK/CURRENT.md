@@ -1,10 +1,13 @@
 # Trabalho atual
 
-Atualizado em 31/12, base `7abaa26`. Último patch entregue: **0179** (o próximo é 0180).
+Atualizado em 01/01, base `c7bcabe`. Último patch entregue: **0180** (o próximo é 0181).
 
 ## Onde parou
 
-**Agora (vale sobre o que está abaixo):** componentes (FSOS-007). O proprietário pulou a comparação de núcleos e a
+**Agora (vale sobre tudo abaixo):** tela de boot (patch 0180), pedida e aprovada pelo proprietário (01/01).
+**Próxima ação:** ele gerar o `.osb` e ver o boot. DatePicker (0179) provado no aparelho.
+
+**Antes:** componentes (FSOS-007). O proprietário pulou a comparação de núcleos e a
 fixação do QEMU nos núcleos fortes e pausou o desempenho ("bora mexer em outra coisa"). Patch 0179: DatePicker (F-027).
 **Próxima ação:** o proprietário gerar o `.osb`, ver o DatePicker na vitrine (página Seletores) e escolher o próximo
 item. Vistos nas fotos, sem correção: PopupMenu corta o último item; pontos do ViewPager fora da caixa; texto do
@@ -30,7 +33,7 @@ aparelho: boot, abertura de apps e linhas `dds: quadro`.
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
 | FSOS-008 userdata | etapa 2 provada | etapa 3, quando o proprietário mandar |
-| FSOS-007 estilo iOS (**foco**) | provado até o 0165 | ver o DatePicker (0179) no aparelho |
+| FSOS-007 estilo iOS (**foco**) | provado até o 0165 | DatePicker provado; escolher o próximo item |
 | FSOS-006 framework | VALIDATION | ver a vitrine no aparelho e escolher o que corrigir |
 | Lentidão (F-020, R-009) | pausada pelo proprietário (31/12) | nenhuma |
 

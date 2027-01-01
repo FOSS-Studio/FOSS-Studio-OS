@@ -90,4 +90,4 @@ Grupos ainda não mostrados a ele: texto e entrada; avisos e painéis; seletores
 **DatePicker (patch 0179, base `7abaa26`), parte da E5, aprovado por ele ("ok, pode"):** dias por mês e ano, dia da
 semana, setas e toque nos dias certos. `getDay` passa a devolver no máximo o último dia do mês; as setas também chamam
 o aviso de mudança; ano limitado a 1 a 9999. Grade de 6 semanas: cada linha é 1/8 da altura (antes 1/6), então a
-vitrine deu mais altura ao componente. Nenhuma função nova. Testes (SELF): REV-044.
+vitrine deu mais altura ao componente. Nenhuma função nova. Testes (SELF): REV-044. Provado no aparelho (31/12, "datepicker ok").

@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.29 — tela de boot (patch 0180)
+
+- REV-045, estado, trabalho atual e handoff da FSOS-007 (DatePicker provado no aparelho).
+
 ## 1.28 — DatePicker; desempenho pausado (patch 0179)
 
 - F-027, REV-044, R-009, FSOS-007, índice, estado e trabalho atual.

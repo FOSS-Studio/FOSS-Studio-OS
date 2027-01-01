@@ -5,7 +5,6 @@
 #include "datadisk.h"
 #include "initfs.h"
 #include "prepare.h"
-#include "splash_data.h"
 #include "tables.h"
 
 #include <errno.h>
@@ -37,7 +36,7 @@ int main() {
     boot_mount_virtual(log);
     log.open();
     log.line("init: iniciando");
-    boot_splash(log, splash_image());
+    boot_black(log);
     Disks disks;
     disks_find("/sys/block", &disks);
     boot_switch_root(log, disks.system[0] ? disks.system : "/dev/vda");

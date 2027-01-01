@@ -42,30 +42,13 @@ source $TOOLS/build.config
 mkdir -p $OUTPUT
 
 # ══════════════════════════════════════════════════════════════════
-# SPLASH
-# ══════════════════════════════════════════════════════════════════
-# Gated behind BUILD_SPLASH (default: on, same as always) so it can be
-# skipped without editing this file - e.g. png2header segfaulting on
-# your machine, unrelated to anything else in this script. Add
-# `BUILD_SPLASH=false` to build.config to skip it.
-if [ "$BUILD_SPLASH" != "false" ]; then
-    step "Splash"
-    info "Generating splash.h..."
-    $TOOLS/png2header $OS_DIR/system/splash.png
-    mv -f splash.h $TOOLS/splash.h 2>/dev/null || true
-    ok "splash.h generated"
-else
-    warn "Splash pulado (BUILD_SPLASH=false)"
-fi
-
-# ══════════════════════════════════════════════════════════════════
 # INIT
 # ══════════════════════════════════════════════════════════════════
 if [ "$BUILD_INIT" = "true" ]; then
     step "Init"
     info "Compiling init (system/init)..."
-    # static: roda no ramdisk, antes de existir /lib. -I../../tools acha o splash.h
-    # gerado no passo Splash. Os objetos ficam em output/, fora do rootfs.
+    # static: roda no ramdisk, antes de existir /lib.
+    # Os objetos ficam em output/, fora do rootfs.
     make -C $OS_DIR/system/init $OUTPUT/init-build/init BUILD=$OUTPUT/init-build \
         CXX="aarch64-linux-gnu-g++ -static -s" || err "init: compilacao falhou"
     cp $OUTPUT/init-build/init $RAMDISK/init

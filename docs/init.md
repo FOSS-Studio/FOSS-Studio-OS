@@ -1,6 +1,6 @@
 # init (`system/init/`)
 
-O `init` é o PID 1. Ele monta o sistema, mostra a imagem de abertura, prepara as pastas
+O `init` é o PID 1. Ele monta o sistema, pinta a tela de preto, prepara as pastas
 de execução e mantém de pé os serviços de `etc/services`. Substitui o `tools/init.c`
 (um programa C de 85 linhas que só montava, desenhava o splash, iniciava o `dds` uma vez
 e virava o shell).
@@ -15,7 +15,7 @@ e virava o shell).
 | Preparo antes de iniciar (dono de `dev=`, cgroup) | `prepare.*` | feito, testado |
 | Iniciar um serviço | `start.*` | feito, testado como root (uid, permissões) |
 | Supervisor (reinício, log) | `supervisor.*` | feito, testado com relógio falso e com processos de verdade |
-| Splash | `splash_draw.*`, `splash_data.*` | a conta é testada; o desenho no `/dev/fb0` só no QEMU [?] |
+| Tela preta no começo | `boot.cpp` (`boot_black`) | o desenho no `/dev/fb0` só no QEMU [?] |
 | Boot (montagens, troca de raiz, pastas) e `main` | `boot.*`, `main.cpp` | feito; provado no QEMU (ver "Prova no QEMU") |
 
 Os testes automáticos provam a lógica; o boot de verdade foi provado no QEMU em 10/12
@@ -166,7 +166,7 @@ Provado no QEMU (ver "Prova no QEMU").
 `tools/build.sh`, passo Init: compila `system/init` com `aarch64-linux-gnu-g++ -static -s`
 (objetos em `output/init-build`) e copia para `ramdisk/init`. O passo Spawnd
 (`BUILD_SPAWND`, padrão ligado) compila o `spawnd` do mesmo jeito e o passo Rootfs o
-instala em `/system/spawnd/spawnd`. O `splash.h` vem de `tools/` (passo Splash). Os
+instala em `/system/spawnd/spawnd`. Os
 comandos foram provados aqui com `g++ -static` nativo; o cross-compilador aarch64 só o
 Debian do Root prova [?]. `ramdisk/init` continua sendo o binário antigo até o Root
 recompilar.
@@ -181,7 +181,7 @@ Provar no QEMU: `tools/build.sh` (Init, Spawnd, ramdisk), `tools/rootfs-noroot.s
 ## Testes
 
 `make test` em `system/init` (também compila o `init`): `test_services`, `test_cgtree`,
-`test_start`, `test_supervisor`, `test_splash_draw`, `test_prepare`, `test_tables` (inclui
+`test_start`, `test_supervisor`, `test_prepare`, `test_tables` (inclui
 os `etc/uids` e `etc/services` reais do repositório) e `test_loop` (supervisor com
 processos de verdade e relógio falso). Como root: 242 `ok` (227 sem root); sem root, os testes de uid e
 permissões e o de cgroup real aparecem como `pulado`. O teste de uid confere

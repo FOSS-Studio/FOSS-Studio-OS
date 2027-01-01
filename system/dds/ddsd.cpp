@@ -97,6 +97,14 @@ void Ddsd::watch_windows() {
     }
 }
 
+bool Ddsd::app_shown() const {
+    uint32_t ids[kSeen], uids[kSeen];
+    const uint32_t n = core_.list_windows(ids, uids, kSeen);
+    for (uint32_t k = 0; k < n; k++)
+        if (core_band_for(uids[k]) == kAppBand && core_.shown_handle(ids[k]) != 0) return true;
+    return false;
+}
+
 bool Ddsd::start() {
     const FbInfo& f = cfg_.fb;
     if (!f.mem || f.w == 0 || f.h == 0 || f.stride < f.w * f.fmt.bpp / 8 || f.size < size_t(f.stride) * f.h) {
@@ -121,6 +129,7 @@ bool Ddsd::start() {
         return false;
     }
     // A cena nasce toda suja: o primeiro quadro pinta a tela inteira (preto).
+    if (cfg_.boot_anim && !boot_.start(scene_, clock_())) log("dds: sem memoria para a tela de boot");
     return true;
 }
 
@@ -141,6 +150,10 @@ int Ddsd::step(int max_wait_ms) {
     int wait = comp_.wait_ms(now);
     const int rwait = router_.wait_ms(now);  // MOVE guardados esperando o proximo periodo
     if (rwait >= 0 && (wait < 0 || rwait < wait)) wait = rwait;
+    if (boot_.active()) {
+        const int bwait = boot_.wait_ms(now, app_shown());
+        if (wait < 0 || bwait < wait) wait = bwait;
+    }
     if (max_wait_ms >= 0 && (wait < 0 || max_wait_ms < wait)) wait = max_wait_ms;
     const int handled = server_.poll(wait);
     now = clock_();
@@ -148,6 +161,7 @@ int Ddsd::step(int max_wait_ms) {
         router_.flush(now);
         server_.run_actions();
     }
+    if (boot_.active()) boot_.advance(scene_, now, app_shown());
     if (comp_.due(now)) {
         Rect rects[kDamageMax];
         const uint64_t t0 = clock_();
@@ -256,6 +270,7 @@ int dds_run(const char* fb_path, const DdsConfig& base, const char* uids_path, c
     }
 #endif
     cfg.nav_h = nav_height_for(cfg.fb.h);
+    cfg.boot_anim = true;
     Ddsd d(cfg);
     if (!d.start()) return 1;
     const FbFormat& f = cfg.fb.fmt;

@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
-// A sequencia de boot do PID 1: montagens, splash, troca para o rootfs, pastas de
+// A sequencia de boot do PID 1: montagens, tela preta, troca para o rootfs, pastas de
 // execucao. Chama o sistema de verdade (mount, chroot), por isso so o QEMU prova; a
-// logica que da para testar fica em supervisor.*, prepare.*, cgtree.*, start.* e
-// splash_draw.*. Cada passo que falha so registra no log e segue: PID 1 nao pode sair.
+// logica que da para testar fica em supervisor.*, prepare.*, cgtree.*, start.*. Cada passo que falha so registra no log e segue: PID 1 nao pode sair.
 #pragma once
-#include "splash_draw.h"
 #include "supervisor.h"
 
 // Log do init: /dev/kmsg quando abre, senao a saida de erro. Linhas "<6>texto".
@@ -21,8 +19,8 @@ private:
 
 // proc, sysfs e devtmpfs (o kernel ja pode ter montado o /dev: EBUSY nao e erro)
 void boot_mount_virtual(SvLog& log);
-// Desenha a imagem em /dev/fb0; sem fb0, nao faz nada.
-void boot_splash(SvLog& log, const SplashImage& img);
+// Pinta /dev/fb0 de preto (a animacao de boot e do dds, system/dds/bootanim.*); sem fb0, nao faz nada.
+void boot_black(SvLog& log);
 // Monta o disco do sistema em /mnt, move proc, sys e dev para la e troca a raiz.
 void boot_switch_root(SvLog& log, const char* dev);
 // /dev/socket (1777), /tmp (tmpfs 1777) e o cgroup v2 em /sys/fs/cgroup.

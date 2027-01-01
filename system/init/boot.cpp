@@ -60,25 +60,24 @@ void boot_mount_virtual(SvLog& log) {
     mount_or_log(log, "devtmpfs", "/dev", "devtmpfs", 0, nullptr);
 }
 
-void boot_splash(SvLog& log, const SplashImage& img) {
+void boot_black(SvLog& log) {
     const int fb = open("/dev/fb0", O_RDWR | O_CLOEXEC);
     if (fb < 0) return;  // sem tela: nada a desenhar
     struct fb_var_screeninfo v;
     struct fb_fix_screeninfo f;
     if (ioctl(fb, FBIOGET_VSCREENINFO, &v) != 0 || ioctl(fb, FBIOGET_FSCREENINFO, &f) != 0) {
-        report(log, "splash: ler a tela", errno);
+        report(log, "tela: ler o formato", errno);
         close(fb);
         return;
     }
     const size_t size = size_t(f.line_length) * v.yres;
     void* p = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fb, 0);
     if (p == MAP_FAILED) {
-        report(log, "splash: mmap da tela", errno);
+        report(log, "tela: mmap", errno);
         close(fb);
         return;
     }
-    const FbGeometry g = {int(v.xres), int(v.yres), int(f.line_length), int(v.bits_per_pixel / 8)};
-    if (!splash_blit(static_cast<uint8_t*>(p), size, g, img)) log.line("init: splash: formato de tela nao suportado");
+    memset(p, 0, size);
     munmap(p, size);
     close(fb);
 }

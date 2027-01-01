@@ -245,6 +245,11 @@ Só o app; o sistema não muda. Falta CROSS-REVIEW.
 450x1040, com toque na seta de próximo mês. NOT RUN: ARM64 (sem compilador cruzado), QEMU, aparelho. Falta
 CROSS-REVIEW.
 
+### REV-045 — Tela de boot (patch 0180) · SELF-REVIEW · 01/01 · APROVADO COM PENDÊNCIAS
+`make test` em `system/dds` e `system/init` (x86_64, 0 falhas; `test_bootanim` novo e um caso em `test_ddsd`);
+quadros gerados pelo código em 450x1040. NOT RUN: ARM64 (sem compilador cruzado), QEMU, aparelho, dds com GL.
+Não se sabe de onde vinha o "FOSS-Studio" parado que o proprietário via no começo. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-027 · MEDIUM · RESOLVIDO (patch 0179)

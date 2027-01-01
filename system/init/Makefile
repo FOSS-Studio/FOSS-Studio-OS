@@ -9,17 +9,12 @@ CXXFLAGS := -std=c++17 -O2 -g -fno-exceptions -fno-rtti -Wall -Wextra -Werror -M
 DDS_OBJ := $(BUILD)/dds_uidtab.o
 SDK_OBJ := $(BUILD)/sdk_registry.o $(BUILD)/sdk_manifest.o $(BUILD)/sdk_manifest_text.o
 
-LIB_OBJ := $(BUILD)/services.o $(BUILD)/initfs.o $(BUILD)/cgtree.o $(BUILD)/start.o $(BUILD)/supervisor.o $(BUILD)/splash_draw.o $(BUILD)/prepare.o $(BUILD)/tables.o $(BUILD)/boot.o $(BUILD)/datadisk.o $(DDS_OBJ) $(SDK_OBJ)
-TESTS := $(BUILD)/test_services $(BUILD)/test_cgtree $(BUILD)/test_start $(BUILD)/test_supervisor $(BUILD)/test_splash_draw $(BUILD)/test_prepare $(BUILD)/test_tables $(BUILD)/test_loop $(BUILD)/test_initfs $(BUILD)/test_datadisk
+LIB_OBJ := $(BUILD)/services.o $(BUILD)/initfs.o $(BUILD)/cgtree.o $(BUILD)/start.o $(BUILD)/supervisor.o $(BUILD)/prepare.o $(BUILD)/tables.o $(BUILD)/boot.o $(BUILD)/datadisk.o $(DDS_OBJ) $(SDK_OBJ)
+TESTS := $(BUILD)/test_services $(BUILD)/test_cgtree $(BUILD)/test_start $(BUILD)/test_supervisor $(BUILD)/test_prepare $(BUILD)/test_tables $(BUILD)/test_loop $(BUILD)/test_initfs $(BUILD)/test_datadisk
 
 all: $(LIB_OBJ) $(BUILD)/init
 
-# o splash.h (gerado por tools/png2header) mora em tools/
-$(BUILD)/splash_data.o: splash_data.cpp
-> mkdir -p $(dir $@)
-> $(CXX) $(CXXFLAGS) -I../../tools -c $< -o $@
-
-$(BUILD)/init: main.cpp $(BUILD)/splash_data.o $(LIB_OBJ)
+$(BUILD)/init: main.cpp $(LIB_OBJ)
 > mkdir -p $(dir $@)
 > $(CXX) $(CXXFLAGS) $(LDFLAGS) $(filter %.cpp %.o,$^) -o $@
 

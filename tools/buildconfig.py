@@ -17,7 +17,6 @@ SCHEMA = [
     ("__title__", "=== Core Components ===", "title", None, ""),
     ("BUILD_INIT",      "Build init binary",          "bool",   "true",  "Compile init.c → ramdisk/init (aarch64 static)"),
     ("BUILD_CPP_FRAMEWORK", "Build C++ framework",   "bool",   "true",  "Compile libcomponents.so.1 (app UI library)"),
-    ("BUILD_SPLASH",   "Generate splash.h",          "bool",   "true",  "Convert system/splash.png → tools/splash.h"),
 
     ("__title__", "=== Image Generation ===", "title", None, ""),
     ("BUILD_RAMDISK",   "Build ramdisk.img",          "bool",   "true",  "Pack ramdisk/ → ramdisk.img (cpio+gzip)"),
@@ -32,7 +31,6 @@ SCHEMA = [
 HELP = {
     "BUILD_INIT":      "Compiles tools/init.c as a static aarch64 binary.\nOutput: ramdisk/init\nRequires: aarch64-linux-gnu-gcc",
     "BUILD_CPP_FRAMEWORK": "Compiles libcomponents.so.1 (aarch64), the UI\nlibrary apps load, and its demo app.\nOutput: output/components-build/",
-    "BUILD_SPLASH":   "Runs png2header on system/splash.png.\nOutput: tools/splash.h",
     "BUILD_RAMDISK":   "Packs the ramdisk/ directory using cpio+gzip.\nThe ramdisk contains init and early boot files.",
     "BUILD_ROOTFS":    "Creates a 512MB ext4 image and populates it:\n  /system/framework/   ← libcomponents.so.1\n  /dt/apps/            ← empty (user apps)",
     "BUILD_BOOTIMG":   "Runs mkbootimg to combine:\n  output/Image (kernel)\n  output/ramdisk.img\ninto output/boot.img",

@@ -250,6 +250,27 @@ static void scenario(const char* tag, const FbFormat& f, const uint8_t want0[4],
     check(n, d.server().client_count() == 0 && s.px(20, 10)[0] == 0 && s.px(20, 10)[1] == 0);
 }
 
+// Com a tela de boot ligada: o app desenha por baixo e so aparece quando a animacao termina.
+static __attribute__((noinline)) void boot_screen_test() {
+    Screen s(F_BGRA);
+    DdsConfig cfg = cfg_for(s, path_of("dds.sock"), path_of("dds-ctl.sock"));
+    cfg.boot_anim = true;
+    Ddsd d(cfg);
+    check("boot: sobe", d.start());
+    run(d, 1);
+    Client c;
+    c.fd = connect_path(path_of("dds.sock"));
+    check("boot: cria janela por baixo da tela de boot", c.fd >= 0 && open_window(d, &c, 8, 6));
+    fill(c, 0, 8, 6, 0xFF204080u);
+    send_msg(c.fd, mk(kMsgCommit, {int64_t(c.win), int64_t(c.gen), 0, 0, 0, 8, 6, 0}));
+    run(d, 3);
+    check("boot: o app nao aparece antes da hora", s.px(0, 0)[0] == 0 && s.px(0, 0)[1] == 0 && s.px(0, 0)[2] == 0);
+    run(d, 200);  // 4 s
+    check("boot: terminada a animacao, o app aparece", s.px(0, 0)[0] == 0x80 && s.px(0, 0)[1] == 0x40 && s.px(0, 0)[2] == 0x20);
+    close_client(&c);
+    run(d, 3);
+}
+
 static void write_file(const std::string& p, const char* text) {
     const int fd = open(p.c_str(), O_CREAT | O_TRUNC | O_WRONLY, 0600);
     if (fd >= 0) { (void)!write(fd, text, strlen(text)); close(fd); }
@@ -395,6 +416,7 @@ int main() {
         unlink(lp.c_str());
     }
     window_log_test();
+    boot_screen_test();
     rmdir(g_dir);
     if (failures) { printf("%d FALHOU\n", failures); return 1; }
     printf("todos os testes passaram\n");
