@@ -33,6 +33,7 @@ import org.fossstudio.emulator.core.Devices;
 import org.fossstudio.emulator.core.Files;
 import org.fossstudio.emulator.core.Osb;
 
+import java.io.File;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -44,7 +45,9 @@ import java.util.TimeZone;
 
 /** Telas 1 a 4, 6 e 9 do desenho: comecar, checagem, sistema, aparelho, aparelhos e ajustes. */
 public final class MainActivity extends Activity {
-    private static final int PICK = 1;
+    private static final int PICK = 1, PICK_UPDATE = 2;
+    /** Aparelho que espera o .osb de "Atualizar sistema"; estatico porque a tela pode ser recriada. */
+    private static String updating;
     static final String EXTRA_SETTINGS = "settings";
     /** activity-alias nao exportado: so o proprio app abre os ajustes de um aparelho. */
     static final String SETTINGS_ENTRY = "org.fossstudio.emulator.DeviceSettings";
@@ -210,8 +213,9 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
-        if (request != PICK || result != RESULT_OK || data == null || data.getData() == null || importing != null) return;
-        importing = new Importing(this, data.getData());
+        if ((request != PICK && request != PICK_UPDATE) || result != RESULT_OK || data == null || data.getData() == null || importing != null) return;
+        if (request == PICK_UPDATE && updating == null) return;
+        importing = new Importing(this, data.getData(), request == PICK_UPDATE ? updating : null);
         importing.start();
         show(Screen.IMPORT);
     }
@@ -227,7 +231,11 @@ public final class MainActivity extends Activity {
         private long total, done;
         private int shown = -1;
 
-        Importing(MainActivity a, Uri uri) {
+        /** null = importar para os aparelhos novos. */
+        private final String update;
+
+        Importing(MainActivity a, Uri uri, String update) {
+            this.update = update;
             owner = a;
             this.uri = uri;
             store = new Store(a.getApplicationContext());
@@ -251,6 +259,7 @@ public final class MainActivity extends Activity {
         @Override
         public void run() {
             String error = null;
+            Osb.Package done = null;
             try {
                 try (Cursor c = resolver.query(uri, new String[] {OpenableColumns.SIZE}, null, null, null)) {
                     if (c != null && c.moveToFirst() && !c.isNull(0)) total = c.getLong(0);
@@ -275,24 +284,91 @@ public final class MainActivity extends Activity {
                         }
                     };
                     Osb.Package p = Osb.unpack(counted, store.systems, room);
-                    store.setCurrent(p.key);
-                    store.collect();
+                    done = p;
+                    if (update == null) {
+                        store.setCurrent(p.key);
+                        store.collect();
+                    }
                 }
             } catch (IOException | BadData | SecurityException e) {
                 error = cancel ? "" : e.getMessage();
             }
             final String why = error;
+            final Osb.Package got = done;
             owner.runOnUiThread(() -> {
                 MainActivity a = owner;
                 importing = null;
                 if (a.isDestroyed()) return;
-                if (why == null) a.show(Screen.NEW);
+                if (why == null && update != null) a.applyUpdate(update, got);
+                else if (why == null) a.show(Screen.NEW);
                 else {
                     a.show(Screen.IMPORT);
                     if (!why.isEmpty()) a.message("Não usei este arquivo", why);
                 }
             });
         }
+    }
+
+    /** "Atualizar sistema" e "Apagar dados" (UD-04, UD-05): so para aparelho com disco de dados e desligado. */
+    private void dataButtons(LinearLayout into, Devices.Device d) {
+        if (!d.hasData()) return;
+        ui.add(into, ui.secondary("Atualizar sistema", () -> {
+            if (isOn(d.name)) return;
+            updating = d.name;
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+            startActivityForResult(i, PICK_UPDATE);
+        }), 8);
+        ui.add(into, ui.button("Apagar dados", Ui.DANGER, Ui.DANGER_BG, 0, () -> new AlertDialog.Builder(this)
+                .setTitle("Apagar os dados de \"" + d.title + "\"?")
+                .setMessage("Apps instalados e arquivos são perdidos. O sistema continua.")
+                .setNegativeButton("Cancelar", null).setPositiveButton("Apagar", (x, w) -> {
+                    if (isOn(d.name)) return;
+                    try {
+                        store.devices.eraseData(d.name);
+                        show(screen);
+                    } catch (IOException | BadData e) {
+                        message("Não apaguei", e.getMessage());
+                    }
+                }).show()), 8);
+    }
+
+    private boolean isOn(String name) {
+        Session s = Session.get();
+        if (!s.active() || !name.equals(s.device())) return false;
+        message("O aparelho está ligado", "Desligue antes.");
+        return true;
+    }
+
+    private void applyUpdate(String name, Osb.Package system) {
+        show(Screen.DEVICES);
+        if (!system.manifest.data) {
+            store.collect();
+            message("Não atualizei", "Este sistema é antigo e não enxergaria os seus dados.");
+            return;
+        }
+        long now = 0;
+        try {
+            now = Osb.open(new File(store.systems, store.devices.load(name).base())).manifest.build;
+        } catch (IOException | BadData e) {
+            // sem o sistema antigo nao ha o que comparar
+        }
+        Runnable apply = () -> {
+            if (isOn(name)) return;
+            try {
+                store.devices.update(name, system.key, system.manifest);
+                store.collect();
+                show(Screen.DEVICES);
+                message("Sistema atualizado", "Os dados foram mantidos.");
+            } catch (IOException | BadData e) {
+                message("Não atualizei", e.getMessage());
+            }
+        };
+        if (system.manifest.build >= now) apply.run();
+        else new AlertDialog.Builder(this).setTitle("Voltar para um sistema mais antigo?")
+                .setMessage("Os seus dados podem não abrir nele.")
+                .setNegativeButton("Cancelar", (d, w) -> store.collect())
+                .setOnCancelListener(d -> store.collect())
+                .setPositiveButton("Continuar", (d, w) -> apply.run()).show();
     }
 
     private void message(String title, String text) {
@@ -403,6 +479,7 @@ public final class MainActivity extends Activity {
                 if (mine) startActivity(new Intent(this, RunActivity.class));
                 else start(d);
             }), 8);
+            if (!mine) dataButtons(card, d);
             // F-011: apagar sem precisar ligar o aparelho
             if (!mine) ui.add(card, ui.button("Apagar", Ui.DANGER, Ui.DANGER_BG, 0, () -> confirmDelete(d.name, d.title)), 8);
             ui.add(body, card, 16);
@@ -451,6 +528,13 @@ public final class MainActivity extends Activity {
                 + "deve oferecer o código-fonte dele.")), 0);
         ui.add(body, b, 12);
         LinearLayout foot = ui.column();
+        if (settingsDevice != null) {
+            try {
+                dataButtons(foot, store.devices.load(settingsDevice));
+            } catch (IOException | BadData e) {
+                // aparelho ja apagado
+            }
+        }
         if (settingsDevice != null) ui.add(foot, ui.button("Apagar este aparelho", Ui.DANGER, Ui.DANGER_BG, 0, () -> confirmDelete(settingsDevice, null)), 0);
         return ui.page(body, foot);
     }

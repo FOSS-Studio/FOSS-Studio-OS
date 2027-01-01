@@ -13,9 +13,16 @@ public final class Manifest {
     public final String name, machine, cpu, cmdline;
     public final int ramMb;
     public final List<String> devices;
+    /** O sistema sabe usar o disco de dados (FSOS-008). Pacotes antigos: false. */
+    public final boolean data;
+    /** Numero de commits do sistema; 0 quando o pacote nao diz. */
+    public final long build;
     final Map<?, ?> hashes;
 
-    private Manifest(String name, String machine, String cpu, int ramMb, String cmdline, List<String> devices, Map<?, ?> hashes) {
+    private Manifest(String name, String machine, String cpu, int ramMb, String cmdline, List<String> devices, Map<?, ?> hashes,
+            boolean data, long build) {
+        this.data = data;
+        this.build = build;
         this.name = name;
         this.machine = machine;
         this.cpu = cpu;
@@ -29,6 +36,13 @@ public final class Manifest {
         Object v = m.get(key);
         if (!(v instanceof String) || !((String) v).matches(re)) throw new BadData("campo invalido: " + key);
         return (String) v;
+    }
+
+    private static long optional(Map<?, ?> m, String key, long top) throws BadData {
+        if (!m.containsKey(key)) return 0;
+        Object v = m.get(key);
+        if (!(v instanceof Long) || (Long) v < 0 || (Long) v > top) throw new BadData("campo invalido: " + key);
+        return (Long) v;
     }
 
     public static Manifest parse(String text) throws BadData {
@@ -51,11 +65,13 @@ public final class Manifest {
             if (!(d instanceof String) || !((String) d).matches("virtio-[a-z0-9-]{1,32}")) throw new BadData("dispositivo nao permitido");
             devices.add((String) d);
         }
+        long data = optional(m, "data", 1), build = optional(m, "build", 1_000_000_000L);
         Object files = m.get("files");
         if (!(files instanceof Map) || !((Map<?, ?>) files).keySet().equals(new HashSet<>(Arrays.asList(FILES))))
             throw new BadData("lista de arquivos errada");
         for (Object h : ((Map<?, ?>) files).values())
             if (!(h instanceof String) || !((String) h).matches("[0-9a-f]{64}")) throw new BadData("hash invalido");
-        return new Manifest(name, machine, cpu, (int) (long) (Long) ram, cmdline, devices, (Map<?, ?>) files);
+        return new Manifest(name, machine, cpu, (int) (long) (Long) ram, cmdline, devices, (Map<?, ?>) files,
+                data == 1, build);
     }
 }

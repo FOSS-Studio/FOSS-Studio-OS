@@ -62,6 +62,12 @@ no QEMU nem no aparelho; ainda sem uso por apps e fora da imagem.
 `libcomponents.so.1` carrega, desenha, responde ao toque e o Voltar fecha o app (relato do proprietário). Os 45
 componentes ainda **não** foram provados; a vitrine (patch 0156) serve para isso.
 
+## Patch 0183 (01/01)
+
+Etapa 3 da FSOS-008: o app cria e liga o `data.qcow2`, com "Atualizar sistema" e "Apagar dados"; o pacote leva
+`data` e `build`; o Ajustes mostra `/data` como "Memória interna". Testado no computador; **não provado** no aparelho.
+Isso substitui o "userdata ainda não existe" abaixo.
+
 ## Patch 0182 (01/01)
 
 Ajustes, "Sobre o aparelho": primeira linha "Modelo: FOSS-Studio Prototype" (nome fixo, pedido do proprietário).

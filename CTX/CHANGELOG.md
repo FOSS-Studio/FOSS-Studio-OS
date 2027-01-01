@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.32 — disco de dados no app (patch 0183)
+
+- REV-048, estado, trabalho atual, índice e handoff da FSOS-008.
+
 ## 1.31 — modelo do aparelho em Ajustes (patch 0182)
 
 - REV-047, F-028, F-029, estado, trabalho atual e handoff da FSOS-007. Boot provado no aparelho.

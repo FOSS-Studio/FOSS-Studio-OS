@@ -188,3 +188,5 @@ segundo boot em que o arquivo gravado continua lá. O app Android ainda não lig
 
 O build passa a compilar o `mke2fs` do e2fsprogs v1.47.4 (`tools/e2fsprogs.sh`, GPLv2, ADR-0007): baixa a fonte
 na primeira vez (precisa de `git` e rede no ambiente do build).
+
+O `os.json` de um pacote novo traz `data: 1` (o sistema usa o disco de dados) e `build` (número de commits).

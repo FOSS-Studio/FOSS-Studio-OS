@@ -94,6 +94,10 @@ def check_manifest(m):
     for d in dev:
         if not isinstance(d, str) or not DEVICE_RE.match(d):
             raise OsbError("dispositivo nao permitido: %r" % (d,))
+    for k, top in (("data", 1), ("build", 10 ** 9)):  # opcionais: pacotes antigos nao tem
+        v = m.get(k, 0)
+        if type(v) is not int or not 0 <= v <= top:
+            raise OsbError("campo invalido: " + k)
     files = m.get("files")
     if not isinstance(files, dict) or set(files) != set(FILES):
         raise OsbError("lista de arquivos errada")
@@ -103,12 +107,24 @@ def check_manifest(m):
     return m
 
 
+def build_number():
+    """Numero de commits do repositorio, para o app avisar antes de voltar a um sistema mais antigo. 0 sem git."""
+    try:
+        r = subprocess.run(["git", "-C", os.path.dirname(os.path.abspath(__file__)), "rev-list", "--count", "HEAD"],
+                           capture_output=True, text=True)
+        return int(r.stdout) if r.returncode == 0 else 0
+    except (OSError, ValueError):
+        return 0
+
+
 def pack(output, out):
     for f in FILES:
         if not os.path.isfile(os.path.join(output, f)):
             raise OsbError("falta %s (rode tools/build.sh e tools/rootfs-noroot.sh)" % os.path.join(output, f))
     m = default_manifest()
     m["files"] = {f: sha256(os.path.join(output, f)) for f in FILES}
+    m["data"] = 1  # este sistema sabe usar o disco de dados (FSOS-008)
+    m["build"] = build_number()
     check_manifest(m)
     tmp = out + ".tmp"
     with tarfile.open(tmp, "w:gz", compresslevel=6) as t:

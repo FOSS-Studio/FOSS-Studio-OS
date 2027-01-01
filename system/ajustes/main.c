@@ -4,6 +4,7 @@
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <string.h>
+#include <sys/statfs.h>
 #include <sys/statvfs.h>
 #include <sys/sysinfo.h>
 #include <sys/utsname.h>
@@ -22,7 +23,7 @@
 #include "WindowCAPI.hpp"
 
 enum { MAIN, ABOUT, STORAGE, MEMORY, KEYS, SCREENS };
-static const char* const kTitles[SCREENS] = {"Ajustes", "Sobre o aparelho", "Armazenamento", "Memória", "Teste de chaves"};
+static const char* const kTitles[SCREENS] = {"Ajustes", "Sobre o aparelho", "Memória interna", "Memória", "Teste de chaves"};
 enum { SECTIONS = 2, SLIDE_MS = 260 };
 struct entry { int screen, section; const char* glyph; uint32_t color; };
 static const struct entry kEntries[] = {
@@ -56,6 +57,13 @@ static void place(uint64_t parent, uint64_t v, int x, int y, int w, int h) {
 
 static void row(const char* name, const char* value) { listview_add_item_value(about, name, value); }
 
+// A memoria interna e o /data (disco separado, quando ha). Disco com erro vira tmpfs: nao ha o que mostrar.
+static int internal_memory(struct statvfs* d) {
+    struct statfs f;
+    if (statfs("/data", &f) != 0 || f.f_type == 0x01021994 /* TMPFS_MAGIC */) return 0;
+    return statvfs("/data", d) == 0;
+}
+
 // Lido ao entrar na tela, para memoria e tempo ligado nao ficarem velhos.
 static void fill_about(void) {
     char t[64];
@@ -73,15 +81,19 @@ static void fill_about(void) {
     if (has_s) {
         const unsigned long long unit = s.mem_unit;
         snprintf(t, sizeof t, "%llu MB", s.totalram * unit >> 20);
-        row("Memória", t);
+        row("Memória RAM", t);
         snprintf(t, sizeof t, "%llu MB", s.freeram * unit >> 20);
-        row("Memória livre", t);
+        row("RAM livre", t);
         snprintf(t, sizeof t, "%ld h %ld min", s.uptime / 3600, s.uptime / 60 % 60);
         row("Ligado há", t);
     }
-    if (statvfs("/", &d) == 0) {
+    if (internal_memory(&d)) {
+        snprintf(t, sizeof t, "%llu MB", (unsigned long long)d.f_blocks * d.f_frsize >> 20);
+        row("Memória interna", t);
         snprintf(t, sizeof t, "%llu MB", (unsigned long long)d.f_bavail * d.f_frsize >> 20);
-        row("Espaço livre", t);
+        row("Interna livre", t);
+    } else {
+        row("Memória interna", "indisponível");
     }
     snprintf(t, sizeof t, "%d x %d", window_width(window), window_height(window));
     row("Tela", t);
@@ -101,7 +113,7 @@ static void set_meter(const struct meter* m, unsigned long long total, unsigned 
 
 static void fill_storage(void) {
     struct statvfs d;
-    if (statvfs("/", &d) == 0)
+    if (internal_memory(&d))
         set_meter(&storage, (unsigned long long)d.f_blocks * d.f_frsize, (unsigned long long)d.f_bavail * d.f_frsize);
     else
         textview_set_text(storage.percent, "indisponível");

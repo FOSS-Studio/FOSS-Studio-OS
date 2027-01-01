@@ -32,6 +32,18 @@ public final class Devices {
             this.height = height;
         }
 
+        public File dataDisk() { return new File(dir, "data.qcow2"); }
+
+        /** Os dados ficam num disco separado (a marca continua depois de "Apagar dados"). */
+        public boolean hasData() { return new File(dir, "data.on").isFile() || dataDisk().isFile(); }
+
+        /** Criar o disco de dados antes de ligar? Aparelho que ja ligou sem ele continua sem (UD-09). */
+        public boolean needsData(Manifest m) {
+            return m.data && !dataDisk().exists() && (hasData() || !new File(dir, "disk.qcow2").exists());
+        }
+
+        public void markData() throws IOException { Files.write(new File(dir, "data.on"), new byte[0]); }
+
         public String base() throws IOException, BadData {
             return new String(Files.read(new File(dir, "base"), 128), StandardCharsets.US_ASCII).trim();
         }
@@ -130,6 +142,27 @@ public final class Devices {
             }
         }
         return out;
+    }
+
+    /** Troca o sistema sem tocar nos dados. O aparelho tem de estar desligado. */
+    public void update(String name, String key, Manifest system) throws IOException, BadData {
+        Device d = load(name);
+        if (!d.hasData()) throw new BadData("este aparelho nao tem disco de dados separado");
+        if (!system.data) throw new BadData("este sistema nao sabe usar o disco de dados");
+        d.markData();
+        // o disco do sistema sai primeiro: se faltar energia no meio, ele e refeito sobre a base antiga
+        Files.delete(new File(d.dir, "disk.qcow2"));
+        File part = new File(d.dir, "base.part");
+        Files.write(part, (key + "\n").getBytes(StandardCharsets.US_ASCII));
+        if (!part.renameTo(new File(d.dir, "base"))) throw new IOException("nao troquei o sistema do aparelho");
+    }
+
+    /** O disco novo, em branco, e criado ao ligar. */
+    public void eraseData(String name) throws IOException, BadData {
+        Device d = load(name);
+        if (!d.hasData()) throw new BadData("este aparelho nao tem disco de dados separado");
+        d.markData();
+        Files.delete(d.dataDisk());
     }
 
     public void remove(String name) throws IOException, BadData {

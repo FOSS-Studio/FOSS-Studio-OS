@@ -1,13 +1,12 @@
 # Trabalho atual
 
-Atualizado em 01/01, base `6029dad`. Último patch entregue: **0182** (o próximo é 0183).
+Atualizado em 01/01, base `ded818c`. Último patch entregue: **0183** (o próximo é 0184).
 
 ## Onde parou
 
-**Agora (vale sobre tudo abaixo):** "Modelo: FOSS-Studio Prototype" em Ajustes (patch 0182). Boot (0180 e 0181)
-provado no aparelho.
-**Próxima ação:** o proprietário gerar o `.osb` e ver a linha Modelo. Sugeridos e **não aprovados**: SeekBar que não
-arrasta e F-029.
+**Agora (vale sobre tudo abaixo):** FSOS-008, etapa 3 (patch 0183), escolhida e aprovada pelo proprietário (01/01).
+**Próxima ação:** ele gerar APK e `.osb`, criar um aparelho novo, instalar um app, atualizar o sistema e conferir que o
+app continua. A linha Modelo (0182) está publicada; falta o relato. PIN: sem especificação.
 
 **Antes:** componentes (FSOS-007). O proprietário pulou a comparação de núcleos e a
 fixação do QEMU nos núcleos fortes e pausou o desempenho ("bora mexer em outra coisa"). Patch 0179: DatePicker (F-027).

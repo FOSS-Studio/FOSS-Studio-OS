@@ -28,3 +28,12 @@
    Até lá o app não liga o disco e nada muda nele.
 
 **Próxima ação:** a etapa 3 espera; o proprietário pediu desempenho primeiro (31/12, R-009).
+
+## Etapa 3 (patch 0183, base `ded818c`), aprovada pelo proprietário (01/01)
+
+Feito: `osb.py` grava `data` e `build`; o app cria o `data.qcow2` no primeiro boot (marca `data.on`), liga com
+`serial=fsdata`, atualiza o sistema e apaga os dados; pacote sem `data` é recusado na atualização; Ajustes mede
+`/data`. Os botões ficam no cartão do aparelho desligado (a tela de ajustes do aparelho só abre a partir da tela dele
+ligado) e também nela. Testes: REV-048.
+
+Falta: prova no aparelho; aviso na tela para disco com erro (UD-07, desenho do proprietário).

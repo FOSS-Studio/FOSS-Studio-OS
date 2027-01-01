@@ -115,6 +115,15 @@ with tempfile.TemporaryDirectory() as d:
         r = java("cmd", py_dir, devices, name, qmp, vnc)
         got = r.stdout.splitlines()
         check(got == want, "mesma linha do QEMU: %s\n  osb.py %s\n  java   %s %s" % (name, want, got, r.stderr))
+        data = os.path.join(devices, name, "data.qcow2")
+        open(data, "wb").close()
+        p = subprocess.run([sys.executable, "-B", os.path.join(TOOLS, "osb.py"), "run", pkg, "--device", name, "--cache",
+                            os.path.join(d, "py"), "--shot", "--vnc", "--dry-run", "--data", data],
+                           capture_output=True, text=True, env=env)
+        want_data = [a for line in p.stdout.splitlines() for a in shlex.split(line)]
+        got_data = java("cmd", py_dir, devices, name, qmp, vnc).stdout.splitlines()
+        check(got_data == want_data and "virtio-blk-device,drive=hd1,serial=fsdata" in got_data,
+              "mesma linha com disco de dados: %s %s %s" % (name, want_data, got_data))
         check("-nic" in got and got[got.index("-nic") + 1] == "none", "sem rede: " + name)
 
 print("cross: %d passaram, %d falharam" % (OK, BAD))

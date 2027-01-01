@@ -14,7 +14,7 @@ Uma tarefa ativa não deve ser substituída por uma abordagem nova sem registrar
 | FSOS-005 | Botões Voltar e Início | DONE | `main` | `66a16c4` | provado pelo proprietário em 29/12 |
 | FSOS-006 | Framework no DDS atual (P-003, 1 a 4) | VALIDATION | `main` | patch 0154 | ver a vitrine no aparelho |
 | FSOS-007 | Componentes no estilo do iOS | IN_PROGRESS | `main` | patch 0179 | DatePicker provado; escolher o próximo item |
-| FSOS-008 | Disco de dados (userdata) | IN_PROGRESS | `main` | patch 0172 | etapa 3, quando o proprietário mandar |
+| FSOS-008 | Disco de dados (userdata) | VALIDATION | `main` | patch 0183 | provar a etapa 3 no aparelho |
 
 ## Estados de tarefa
 

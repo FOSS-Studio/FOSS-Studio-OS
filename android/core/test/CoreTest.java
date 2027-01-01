@@ -169,6 +169,32 @@ public final class CoreTest {
         check(at > 0 && with.get(at + 1).equals("/dados") && !without.contains("-L"), "qemu -L so com pasta de dados");
     }
 
+    static void dataDisk(File tmp) throws Exception {
+        String z = "0".repeat(64);
+        String base = "{\"format\": 1, \"arch\": \"aarch64\", \"name\": \"a\", \"machine\": \"virt\", \"cpu\": \"c\","
+                + " \"ram_mb\": 512, \"kernel\": \"Image\", \"initrd\": \"ramdisk.img\", \"disk\": \"rootfs.img\", \"cmdline\": \"x\","
+                + " \"devices\": [\"virtio-gpu-pci\"], \"files\": {\"Image\": \"" + z + "\", \"ramdisk.img\": \"" + z
+                + "\", \"rootfs.img\": \"" + z + "\"}";
+        Manifest old = Manifest.parse(base + "}"), now = Manifest.parse(base + ", \"data\": 1, \"build\": 7}");
+        check(!old.data && old.build == 0 && now.data && now.build == 7, "data e build opcionais");
+        rejects(() -> Manifest.parse(base + ", \"data\": 2}"), "data so 0 ou 1");
+        Devices devices = new Devices(new File(tmp, "dados"));
+        Devices.Device d = devices.create("x", "0123456789abcdef", 0, 0, 0, "2027-01-01T00:00:00Z");
+        File disk = new File(d.dir, "disk.qcow2");
+        check(d.needsData(now) && !d.needsData(old) && !d.hasData(), "aparelho novo ganha disco de dados");
+        org.fossstudio.emulator.core.Files.write(disk, new byte[1]);
+        check(!d.needsData(now), "aparelho que ja ligou sem dados continua sem");
+        rejects(() -> devices.eraseData(d.name), "sem disco de dados nao ha o que apagar");
+        org.fossstudio.emulator.core.Files.write(d.dataDisk(), new byte[1]);
+        d.markData();
+        devices.update(d.name, "fedcba9876543210", now);
+        check(!disk.exists() && d.dataDisk().isFile() && d.base().equals("fedcba9876543210"), "atualizar mantem os dados");
+        rejects(() -> devices.update(d.name, "0123456789abcdef", old), "recusa sistema sem disco de dados");
+        check(d.base().equals("fedcba9876543210"), "recusa nao troca a base");
+        devices.eraseData(d.name);
+        check(!d.dataDisk().exists() && d.hasData() && d.needsData(now), "apagar dados refaz o disco ao ligar");
+    }
+
     public static void main(String[] args) throws Exception {
         File tmp = java.nio.file.Files.createTempDirectory("core").toFile().getCanonicalFile();
         try {
@@ -180,6 +206,7 @@ public final class CoreTest {
             rfb();
             frameStats();
             qemuLine();
+            dataDisk(tmp);
         } finally {
             org.fossstudio.emulator.core.Files.delete(tmp);
         }

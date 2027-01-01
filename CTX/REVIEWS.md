@@ -479,3 +479,8 @@ Apps provavelmente não leem `/proc/meminfo`, e a tela Memória do Ajustes usa s
 
 ### REV-047 — Linha Modelo no Ajustes (patch 0182) · SELF-REVIEW · 01/01 · APROVADO COM PENDÊNCIAS
 Testes: `make -C system/framework/cpp test` (rc=0, 0 FALHOU). NOT RUN: ARM64, QEMU, aparelho. Falta CROSS-REVIEW.
+
+### REV-048 — Disco de dados no app (patch 0183) · SELF-REVIEW · 01/01 · APROVADO COM PENDÊNCIAS
+Testes: `make -C android test` (62 e 42); `test_osb.py`, `test_selftest.py`, `test_dev.sh`,
+`make -C system/framework/cpp test`; app compilado contra o `android.jar` 34 com `R` de mentira. NOT RUN: APK,
+aparelho, QEMU, ARM64. Sem teste automático para as telas e o `Session`. Falta CROSS-REVIEW.

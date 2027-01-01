@@ -116,6 +116,16 @@ final class Session {
             Files.delete(qmpSock);
             Files.delete(vncSock);
             File disk = new File(d.dir, "disk.qcow2");
+            if (d.needsData(sys.manifest)) {  // antes do disco do sistema: sem os dois, o proximo boot repete
+                File part = new File(d.dir, "data.qcow2.part");
+                Process img = spawn(c, QemuCommand.blankData(qemuImg(c).getPath(), part));
+                drain(img.getInputStream(), log);
+                if (img.waitFor() != 0 || !part.renameTo(d.dataDisk())) {
+                    Files.delete(part);
+                    throw new IOException("não criei a memória interna do aparelho");
+                }
+            }
+            if (d.dataDisk().isFile()) d.markData();
             if (!disk.exists()) {
                 // cria ao lado e renomeia: um disco pela metade nunca fica com o nome final
                 File part = new File(d.dir, "disk.qcow2.part");

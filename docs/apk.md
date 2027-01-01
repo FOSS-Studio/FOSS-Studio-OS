@@ -79,3 +79,9 @@ A cada 5 s com quadros novos, o app escreve no console `app: tela:` (e no logcat
 `esperar` (do quadro pronto ao `onDraw`), `desenhar` (a chamada no `onDraw`) e `tela` (o que o Android gasta depois:
 sincronizar, emitir os comandos e trocar o buffer, de qualquer quadro da janela). Não mede o tempo dentro do QEMU.
 Ainda não rodou num celular.
+
+## Memória interna (disco de dados, FSOS-008)
+
+Um aparelho novo, com pacote `data: 1`, ganha o `data.qcow2` (2 GB virtuais) no primeiro boot. Com ele desligado:
+"Atualizar sistema" troca o `.osb` e mantém os dados (pacote sem `data: 1` é recusado; `build` menor pede
+confirmação); "Apagar dados" remove o disco, refeito em branco ao ligar. Aparelhos antigos não mudam.
