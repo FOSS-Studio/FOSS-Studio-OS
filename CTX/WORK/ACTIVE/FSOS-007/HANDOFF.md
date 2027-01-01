@@ -91,3 +91,6 @@ Grupos ainda não mostrados a ele: texto e entrada; avisos e painéis; seletores
 semana, setas e toque nos dias certos. `getDay` passa a devolver no máximo o último dia do mês; as setas também chamam
 o aviso de mudança; ano limitado a 1 a 9999. Grade de 6 semanas: cada linha é 1/8 da altura (antes 1/6), então a
 vitrine deu mais altura ao componente. Nenhuma função nova. Testes (SELF): REV-044. Provado no aparelho (31/12, "datepicker ok").
+
+**Modelo no Ajustes (patch 0182, base `6029dad`), aprovado por ele ("ok"):** primeira linha de "Sobre o aparelho".
+Também corrige F-028. Testes (SELF): REV-047. NOT RUN: QEMU, aparelho.

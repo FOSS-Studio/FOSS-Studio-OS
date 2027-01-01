@@ -462,3 +462,20 @@ Tela lenta no emulador: cerca de 5 quadros/s parado e 12 em transição
   em QEMU x86_64, do pedido do appsd ao quadro: 89 ms (não comparável direto).
 - 25/12, 0130 no aparelho (relato): 494 a 513 falhas de página por quadro cheio; copiar 291 a 1194 ms. O 0131
   troca a saída para DRM (ADR-0001); ganho no aparelho não medido.
+
+### F-028 · LOW · RESOLVIDO (patch 0182)
+Suíte do framework não ligava desde o patch 0180
+- Evidência: `make -C system/framework/cpp test` em `6029dad`: referências a `BootAnim` indefinidas
+- Impacto: suíte sem rodar
+- Regra violada: nenhuma
+- Recomendação: `bootanim.o` em `DDSD_OBJ` (feito) · Pode seguir: sim
+
+### F-029 · LOW · ABERTO
+Apps provavelmente não leem `/proc/meminfo`, e a tela Memória do Ajustes usa só a memória livre
+- Evidência (`INFERRED`, leitura): `RealChildOps::landlock` não libera `/proc`; `fill_memory` cai em `freeram`
+- Impacto: uso de memória mostrado acima do real
+- Regra violada: nenhuma
+- Recomendação: conferir no QEMU; liberar leitura é decisão do proprietário · Pode seguir: sim
+
+### REV-047 — Linha Modelo no Ajustes (patch 0182) · SELF-REVIEW · 01/01 · APROVADO COM PENDÊNCIAS
+Testes: `make -C system/framework/cpp test` (rc=0, 0 FALHOU). NOT RUN: ARM64, QEMU, aparelho. Falta CROSS-REVIEW.

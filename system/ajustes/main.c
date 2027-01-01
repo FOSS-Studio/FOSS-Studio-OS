@@ -64,6 +64,7 @@ static void fill_about(void) {
     struct statvfs d;
     const int has_u = uname(&u) == 0, has_s = sysinfo(&s) == 0;
     listview_clear_items(about);
+    row("Modelo", "FOSS-Studio Prototype");
     row("Sistema", "FOSS-Studio OS");
     row("Kernel", has_u ? u.release : "indisponível");
     row("Arquitetura", has_u ? u.machine : "indisponível");

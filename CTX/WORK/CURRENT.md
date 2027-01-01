@@ -1,11 +1,13 @@
 # Trabalho atual
 
-Atualizado em 01/01, base `97b7560`. Último patch entregue: **0181** (o próximo é 0182).
+Atualizado em 01/01, base `6029dad`. Último patch entregue: **0182** (o próximo é 0183).
 
 ## Onde parou
 
-**Agora (vale sobre tudo abaixo):** tela de boot (patches 0180 e 0181), pedida e aprovada pelo proprietário (01/01).
-**Próxima ação:** ele gerar o `.osb` e ver o boot. DatePicker (0179) provado no aparelho.
+**Agora (vale sobre tudo abaixo):** "Modelo: FOSS-Studio Prototype" em Ajustes (patch 0182). Boot (0180 e 0181)
+provado no aparelho.
+**Próxima ação:** o proprietário gerar o `.osb` e ver a linha Modelo. Sugeridos e **não aprovados**: SeekBar que não
+arrasta e F-029.
 
 **Antes:** componentes (FSOS-007). O proprietário pulou a comparação de núcleos e a
 fixação do QEMU nos núcleos fortes e pausou o desempenho ("bora mexer em outra coisa"). Patch 0179: DatePicker (F-027).

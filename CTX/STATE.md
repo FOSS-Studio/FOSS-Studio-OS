@@ -62,6 +62,12 @@ no QEMU nem no aparelho; ainda sem uso por apps e fora da imagem.
 `libcomponents.so.1` carrega, desenha, responde ao toque e o Voltar fecha o app (relato do proprietário). Os 45
 componentes ainda **não** foram provados; a vitrine (patch 0156) serve para isso.
 
+## Patch 0182 (01/01)
+
+Ajustes, "Sobre o aparelho": primeira linha "Modelo: FOSS-Studio Prototype" (nome fixo, pedido do proprietário).
+Suíte do framework no computador; **não provado** no QEMU nem no aparelho. A tela de boot (0180 e 0181) foi provada
+no aparelho por relato do proprietário (01/01, "o boot ta bom").
+
 ## Patch 0181 (01/01)
 
 Ajuste pedido pelo proprietário: sem o 1 s de preto; o nome começa borrado e 40% maior, encolhe e fica nítido.

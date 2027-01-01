@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.31 — modelo do aparelho em Ajustes (patch 0182)
+
+- REV-047, F-028, F-029, estado, trabalho atual e handoff da FSOS-007. Boot provado no aparelho.
+
 ## 1.30 — tela de boot: borrão maior, sem espera (patch 0181)
 
 - REV-046, estado e trabalho atual.

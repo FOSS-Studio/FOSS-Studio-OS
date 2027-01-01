@@ -7,7 +7,7 @@ BUILD ?= build_test
 CFLAGS := -O2 -g -Wall -fPIC -MMD -MP
 CXXFLAGS := -std=c++17 -O2 -g -Wall -Wextra -fPIC -MMD -MP
 DDS_OBJ := $(addprefix $(BUILD)/dds_,client.o msg.o)
-DDSD_OBJ := $(addprefix $(BUILD)/dds_,core.o ctl.o uidtab.o memfd_alloc.o server.o scene.o mapped_alloc.o compositor.o fbout.o drmout.o ddsd.o input.o)
+DDSD_OBJ := $(addprefix $(BUILD)/dds_,core.o ctl.o uidtab.o memfd_alloc.o server.o scene.o mapped_alloc.o compositor.o fbout.o drmout.o ddsd.o bootanim.o input.o)
 CAPI_OBJ := $(patsubst %.cpp,$(BUILD)/%.o,$(wildcard *CAPI.cpp))
 LIB := $(BUILD)/libcomponents.so.1
 DEMO := $(BUILD)/components-demo
