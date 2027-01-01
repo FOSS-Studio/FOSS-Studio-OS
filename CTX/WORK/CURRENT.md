@@ -1,12 +1,11 @@
 # Trabalho atual
 
-Atualizado em 01/01, base `1421913`. Último patch entregue: **0185** (o próximo é 0186).
+Atualizado em 01/01, base `2a20620`. Último patch entregue: **0186** (o próximo é 0187).
 
 ## Agora
 
-**IDE (P-001):** prova do TCC feita no computador (`docs/tcc.md`, patch 0185).
-**Próxima ação:** decidir se o TCC entra na imagem para compilar dentro do nosso sistema. Não aprovado.
-PIN: pulado (`SPECS/pin.md`).
+**IDE (P-001), em discussão.** Nada aprovado para implementar. Decisões e próxima pergunta no fim de
+`PROPOSALS/P-001-ferramenta-de-apps.md`. Prova do TCC publicada (0185, `docs/tcc.md`). PIN pulado.
 
 ## Estado das tarefas
 

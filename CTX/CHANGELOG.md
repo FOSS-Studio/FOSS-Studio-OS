@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.35 — discussão da IDE (patch 0186)
+
+- P-001 e trabalho atual. 0185 publicado (`2a20620`, saída do proprietário).
+
 ## 1.34 — prova do TCC (patch 0185)
 
 - P-001, estado, trabalho atual, revisão REV-049; PIN pulado.

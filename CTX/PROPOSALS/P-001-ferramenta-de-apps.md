@@ -72,3 +72,20 @@ propor uma solução, ler `sdk/Root-IDE/src/RootIDE.py` por inteiro (só foi lid
 - 01/01 — proprietário: partir para a IDE; apps **só em C, com TCC** (substitui "C/C++" no item 2), cumprindo as
   licenças. Aprovada só a prova: `tools/tcc.sh` e `docs/tcc.md` (patch 0185). O item 4 ("primeiro resultado") segue
   sem resposta explícita.
+
+## Onde a discussão está (01/01, depois do patch 0185)
+
+**Decidido pelo proprietário** (não autoriza implementação):
+
+- Um nível só, sem modo básico e avançado ("nao concordo com dois niveis").
+- Telas montadas em pilhas, como no SwiftUI: vertical, horizontal e sobreposta ("sim, pilhas").
+- Tem de dar para montar na ferramenta formato de arquivo, simulador, algoritmos próprios e banco de dados.
+
+**Proposto pela IA, sem aprovação:** lógica como lista de passos ("Quando... faça...") que é uma linguagem completa
+(tipos, estruturas, laços, ações próprias, bits e arquivos); fórmulas para cálculos; telas geradas a partir dos
+dados; passo em C; depuração passo a passo; SQLite (testar com o TCC); componente de desenho com posição livre para
+jogos e simuladores. Conferir se o kit atual já tem as pilhas.
+
+**Outros jeitos vistos na pesquisa:** blocos de encaixar, nós e fios, regras soltas, programar por demonstração.
+
+**Próxima pergunta:** a lógica é a lista de passos?
