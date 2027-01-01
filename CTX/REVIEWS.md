@@ -484,3 +484,7 @@ Testes: `make -C system/framework/cpp test` (rc=0, 0 FALHOU). NOT RUN: ARM64, QE
 Testes: `make -C android test` (62 e 42); `test_osb.py`, `test_selftest.py`, `test_dev.sh`,
 `make -C system/framework/cpp test`; app compilado contra o `android.jar` 34 com `R` de mentira. NOT RUN: APK,
 aparelho, QEMU, ARM64. Sem teste automático para as telas e o `Session`. Falta CROSS-REVIEW.
+
+### REV-049 — Prova do TCC (patch 0185) · SELF-REVIEW · 01/01 · APROVADO COM PENDÊNCIAS
+Testes: `tools/test_tcc.sh` (ok, `qemu-user`). NOT RUN: Termux/proot, nosso sistema no QEMU, aparelho. Licenças:
+leitura dos avisos nos fontes, sem parecer jurídico. Falta CROSS-REVIEW.

@@ -1,6 +1,7 @@
 # PIN e dados cifrados — FSOS-COMP-004
 
-**Estado:** DRAFT. Em discussão. Nada aprovado para implementar. Origem: R-007.
+**Estado:** DRAFT, **pulada** pelo proprietário (01/01, "skip o pin tambem"). Nada aprovado. Origem: R-007.
+Discutido depois do PIN-01 e antes de pular: PIN ou senha à escolha; opcional; sem criptografia por enquanto.
 
 ## Decidido
 

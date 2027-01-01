@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.34 — prova do TCC (patch 0185)
+
+- P-001, estado, trabalho atual, revisão REV-049; PIN pulado.
+
 ## 1.33 — PIN em discussão e limpeza (patch 0184)
 
 - `SPECS/pin.md` (DRAFT). `WORK/CURRENT.md` enxuto; o texto antigo foi para `WORK/ARCHIVE/CURRENT-ate-0183.md`.

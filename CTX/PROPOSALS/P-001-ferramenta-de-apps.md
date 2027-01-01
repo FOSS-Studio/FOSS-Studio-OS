@@ -69,3 +69,6 @@ propor uma solução, ler `sdk/Root-IDE/src/RootIDE.py` por inteiro (só foi lid
 - `A CONFIRMAR`: gerar C (não C++) sobre uma interface C do kit, compilando no aparelho com o TCC, que é pequeno.
   C++ escrito à mão exigiria um compilador grande (Clang). TCC com o nosso sistema em ARM64 não foi testado.
 - Banco de dados: SQLite (não está na imagem).
+- 01/01 — proprietário: partir para a IDE; apps **só em C, com TCC** (substitui "C/C++" no item 2), cumprindo as
+  licenças. Aprovada só a prova: `tools/tcc.sh` e `docs/tcc.md` (patch 0185). O item 4 ("primeiro resultado") segue
+  sem resposta explícita.

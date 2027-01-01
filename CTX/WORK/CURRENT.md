@@ -1,12 +1,12 @@
 # Trabalho atual
 
-Atualizado em 01/01, base `49a2a2e`. Último patch entregue: **0184** (o próximo é 0185).
+Atualizado em 01/01, base `1421913`. Último patch entregue: **0185** (o próximo é 0186).
 
 ## Agora
 
-**PIN com os dados cifrados** (`SPECS/pin.md`, DRAFT). O proprietário escolheu a opção 3 (01/01), com a condição
-"precisamos discutir". **Nenhum código aprovado.**
-**Próxima ação:** decidir a primeira pergunta da especificação, uma por vez.
+**IDE (P-001):** prova do TCC feita no computador (`docs/tcc.md`, patch 0185).
+**Próxima ação:** decidir se o TCC entra na imagem para compilar dentro do nosso sistema. Não aprovado.
+PIN: pulado (`SPECS/pin.md`).
 
 ## Estado das tarefas
 
