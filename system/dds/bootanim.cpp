@@ -55,13 +55,15 @@ bool BootAnim::start(Scene& scene, uint64_t now_ns) {
     if (th == 0) th = 1;
     radius_ = th / 2;
     const uint32_t margin = radius_ * 3;  // tres passadas: o borrao anda ate 3 raios
-    cw_ = tw + 2 * margin;
-    ch_ = th + 2 * margin;
+    tw_ = tw;
+    th_ = th;
+    cw_ = tw * kZoom / 100 + 2 * margin;  // cabe o maior; o que passa da tela e cortado
+    ch_ = th * kZoom / 100 + 2 * margin;
     cx_ = (int32_t(w_) - int32_t(cw_)) / 2;
     cy_ = (int32_t(h_) - int32_t(ch_)) / 2;
 
     px_ = static_cast<uint8_t*>(calloc(size_t(w_) * h_, 4));
-    mask_ = static_cast<uint8_t*>(calloc(size_t(cw_) * ch_, 3));
+    mask_ = static_cast<uint8_t*>(calloc(size_t(cw_) * ch_, 2));
     if (!px_ || !mask_ || !scene.create(kLayerId, 0, kBand, kLayerOpaque)) {
         free(px_);
         free(mask_);
@@ -69,7 +71,6 @@ bool BootAnim::start(Scene& scene, uint64_t now_ns) {
         return false;
     }
     for (size_t i = 0; i < size_t(w_) * h_; i++) px_[i * 4 + 3] = 0xFF;
-    scale_text(mask_ + size_t(margin) * cw_ + margin, cw_, tw, th);
     scene.set_buffer(kLayerId, px_, w_ * 4, w_, h_);
     scene.set_visible(kLayerId, true);
     t0_ = now_ns;
@@ -77,14 +78,18 @@ bool BootAnim::start(Scene& scene, uint64_t now_ns) {
     return true;
 }
 
-// step 0 = so preto; kSteps = nitido. No meio, o raio do borrao cai e o branco aparece.
+// step 0 = so preto; kSteps = nitido. No meio, o texto encolhe, o raio do borrao cai e o branco aparece.
 void BootAnim::draw(Scene& scene, uint32_t step) {
     const uint32_t left = kSteps - step;
     const uint32_t r = (radius_ * left * left + kSteps * kSteps / 2) / (kSteps * kSteps);
     const size_t n = size_t(cw_) * ch_;
-    uint8_t* out = mask_ + n;
-    uint8_t* tmp = mask_ + 2 * n;
-    memcpy(out, mask_, n);
+    uint8_t* out = mask_;
+    uint8_t* tmp = mask_ + n;
+    const uint32_t zoom = (kZoom - 100) * left * left;  // em % x kSteps^2
+    const uint32_t tw = tw_ + tw_ * zoom / (100 * kSteps * kSteps);
+    const uint32_t th = th_ + th_ * zoom / (100 * kSteps * kSteps);
+    memset(out, 0, n);
+    scale_text(out + size_t((ch_ - th) / 2) * cw_ + (cw_ - tw) / 2, cw_, tw, th);
     if (r > 0) {
         for (int pass = 0; pass < 3; pass++) {
             for (uint32_t y = 0; y < ch_; y++) box_line(out + size_t(y) * cw_, tmp + size_t(y) * cw_, cw_, 1, r);
@@ -121,12 +126,11 @@ void BootAnim::stop(Scene& scene) {
 void BootAnim::advance(Scene& scene, uint64_t now_ns, bool app_shown) {
     if (!px_) return;
     const uint64_t t = now_ns > t0_ ? now_ns - t0_ : 0;
-    if ((app_shown && t >= kBlackNs + kSharpenNs + kHoldNs) || t >= kGiveUpNs) {
+    if ((app_shown && t >= kSharpenNs + kHoldNs) || t >= kGiveUpNs) {
         stop(scene);
         return;
     }
-    if (t < kBlackNs) return;
-    uint64_t s = (t - kBlackNs) * kSteps / kSharpenNs + 1;
+    uint64_t s = t * kSteps / kSharpenNs + 1;
     if (s > kSteps) s = kSteps;
     if (uint32_t(s) != step_) {
         step_ = uint32_t(s);
@@ -138,8 +142,7 @@ int BootAnim::wait_ms(uint64_t now_ns, bool app_shown) const {
     if (!px_) return -1;
     const uint64_t t = now_ns > t0_ ? now_ns - t0_ : 0;
     uint64_t next;
-    if (t < kBlackNs) next = kBlackNs;
-    else if (step_ < kSteps) next = t + kStepNs;
-    else next = app_shown ? kBlackNs + kSharpenNs + kHoldNs : kGiveUpNs;
+    if (step_ < kSteps) next = t + kStepNs;
+    else next = app_shown ? kSharpenNs + kHoldNs : kGiveUpNs;
     return next > t ? int((next - t + 999999) / 1000000) : 0;
 }

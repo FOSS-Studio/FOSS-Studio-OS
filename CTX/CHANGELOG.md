@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.30 — tela de boot: borrão maior, sem espera (patch 0181)
+
+- REV-046, estado e trabalho atual.
+
 ## 1.29 — tela de boot (patch 0180)
 
 - REV-045, estado, trabalho atual e handoff da FSOS-007 (DatePicker provado no aparelho).

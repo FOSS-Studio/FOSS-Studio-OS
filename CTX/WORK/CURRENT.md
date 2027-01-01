@@ -1,10 +1,10 @@
 # Trabalho atual
 
-Atualizado em 01/01, base `c7bcabe`. Último patch entregue: **0180** (o próximo é 0181).
+Atualizado em 01/01, base `97b7560`. Último patch entregue: **0181** (o próximo é 0182).
 
 ## Onde parou
 
-**Agora (vale sobre tudo abaixo):** tela de boot (patch 0180), pedida e aprovada pelo proprietário (01/01).
+**Agora (vale sobre tudo abaixo):** tela de boot (patches 0180 e 0181), pedida e aprovada pelo proprietário (01/01).
 **Próxima ação:** ele gerar o `.osb` e ver o boot. DatePicker (0179) provado no aparelho.
 
 **Antes:** componentes (FSOS-007). O proprietário pulou a comparação de núcleos e a

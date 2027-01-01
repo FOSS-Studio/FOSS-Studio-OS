@@ -250,6 +250,10 @@ CROSS-REVIEW.
 quadros gerados pelo código em 450x1040. NOT RUN: ARM64 (sem compilador cruzado), QEMU, aparelho, dds com GL.
 Não se sabe de onde vinha o "FOSS-Studio" parado que o proprietário via no começo. Falta CROSS-REVIEW.
 
+### REV-046 — Tela de boot, ajuste (patch 0181) · SELF-REVIEW · 01/01 · APROVADO COM PENDÊNCIAS
+`make test` em `system/dds` (x86_64, 0 falhas); quadros gerados pelo código em 450x1040. NOT RUN: ARM64, QEMU,
+aparelho, dds com GL. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-027 · MEDIUM · RESOLVIDO (patch 0179)

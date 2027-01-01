@@ -101,8 +101,8 @@ dds <fb> <socket> <ctl_socket> [<arquivo_de_uids>]      # ex.: dds /dev/fb0 /dev
 - **Subida:** abre a tela, confere o formato, cria `MmapAllocator`, `Core` (tela e taxa do fb),
   `Scene`, `Compositor` e `Server`, escuta nos dois sockets e marca a tela inteira suja: o primeiro
   quadro pinta tudo de preto.
-- **Tela de boot (`bootanim.*`, patch 0180):** 1 s de preto, depois "FOSS-Studio" surge borrado e fica nítido em
-  1,2 s. É uma camada opaca da cena na faixa 1000 (toque não atravessa). Sai quando um app (faixa 300, na prática o
+- **Tela de boot (`bootanim.*`, patch 0180):** "FOSS-Studio" surge borrado e 40% maior, encolhe e fica
+  nítido em 1,2 s. É uma camada opaca da cena na faixa 1000 (toque não atravessa). Sai quando um app (faixa 300, na prática o
   launcher) mostra um quadro e a animação terminou há 0,4 s, ou depois de 30 s. O texto é uma máscara pronta,
   `boot_text.h`, gerada por `tools/boot_text.py`. Os tempos são [P]. O uid do appsd vem de `etc/uids` (linha `appsd`); sem a linha o log
   avisa e vale 1002. Log em stderr: `dds: tela 1024x768 32bpp (r16:8 g8:8 b0:8) 60000 mHz`.

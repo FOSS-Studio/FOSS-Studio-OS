@@ -265,7 +265,7 @@ static __attribute__((noinline)) void boot_screen_test() {
     send_msg(c.fd, mk(kMsgCommit, {int64_t(c.win), int64_t(c.gen), 0, 0, 0, 8, 6, 0}));
     run(d, 3);
     check("boot: o app nao aparece antes da hora", s.px(0, 0)[0] == 0 && s.px(0, 0)[1] == 0 && s.px(0, 0)[2] == 0);
-    run(d, 200);  // 4 s
+    run(d, 150);  // 3 s
     check("boot: terminada a animacao, o app aparece", s.px(0, 0)[0] == 0x80 && s.px(0, 0)[1] == 0x40 && s.px(0, 0)[2] == 0x20);
     close_client(&c);
     run(d, 3);

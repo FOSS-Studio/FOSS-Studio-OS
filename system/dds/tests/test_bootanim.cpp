@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
-// A tela de boot sozinha, sobre uma cena comum: preto, borrao, nitido e saida.
+// A tela de boot sozinha, sobre uma cena comum: borrao grande, nitido e saida.
 #include "bootanim.h"
 
 #include <stdio.h>
@@ -19,12 +19,14 @@ static void paint(Scene& s) {
     s.compose(reinterpret_cast<uint8_t*>(fb.data()), W * 4, r);
 }
 struct Look {
-    uint32_t lit = 0, full = 0, peak = 0;
+    uint32_t lit = 0, full = 0, peak = 0, left = W, right = 0;
 };
 static Look look() {
     Look l;
-    for (uint32_t p : fb) {
-        const uint32_t v = p & 0xFF;
+    for (size_t i = 0; i < fb.size(); i++) {
+        const uint32_t v = fb[i] & 0xFF, x = uint32_t(i % W);
+        if (v > 8 && x < l.left) l.left = x;
+        if (v > 8 && x > l.right) l.right = x;
         if (v > 0) l.lit++;
         if (v > 250) l.full++;
         if (v > l.peak) l.peak = v;
@@ -40,28 +42,26 @@ int main() {
         check("sobe e cria a camada", b.start(s, t0) && b.active() && s.exists(BootAnim::kLayerId));
         paint(s);
         check("comeca todo preto", look().lit == 0);
-        check("espera o segundo de preto", b.wait_ms(t0, false) == 1000);
-        b.advance(s, t0 + 999 * ms, false);
-        check("antes de 1 s nada muda", !s.has_damage());
-        b.advance(s, t0 + 1250 * ms, false);
+        check("pede o primeiro passo na hora", b.wait_ms(t0, false) <= 33);
+        b.advance(s, t0 + 250 * ms, false);
         paint(s);
         const Look blur = look();
         check("depois surge um borrao", blur.lit > 0 && blur.full == 0);
-        for (uint64_t t = 1300; t <= 2300; t += 33) b.advance(s, t0 + t * ms, false);
+        for (uint64_t t = 280; t <= 1300; t += 33) b.advance(s, t0 + t * ms, false);
         paint(s);
         const Look sharp = look();
         check("no fim o texto esta nitido", sharp.peak == 255 && sharp.full > 500);
-        check("nitido ocupa menos que o borrao", sharp.lit < blur.lit);
-        check("sem launcher continua na tela", b.active() && b.wait_ms(t0 + 2300 * ms, false) > 20000);
-        b.advance(s, t0 + 2700 * ms, true);
+        check("o borrao e mais largo que o nome final", blur.right - blur.left > sharp.right - sharp.left + 40);
+        check("sem launcher continua na tela", b.active() && b.wait_ms(t0 + 1300 * ms, false) > 20000);
+        b.advance(s, t0 + 1700 * ms, true);
         check("com o launcher pronto, sai", !b.active() && !s.exists(BootAnim::kLayerId) && s.has_damage());
-        check("inativa nao pede nada", b.wait_ms(t0 + 2700 * ms, true) == -1);
+        check("inativa nao pede nada", b.wait_ms(t0 + 1700 * ms, true) == -1);
     }
     {
         Scene s(W, H);
         BootAnim b;
         b.start(s, t0);
-        b.advance(s, t0 + 1500 * ms, true);
+        b.advance(s, t0 + 500 * ms, true);
         check("launcher cedo nao corta a animacao", b.active());
         b.advance(s, t0 + 40000 * ms, false);
         check("sem launcher, desiste depois do teto", !b.active());
