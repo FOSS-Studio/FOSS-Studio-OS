@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-FOSSStudio-TBD
 // Window contra um DDS de verdade (em processo, tela na memoria): desenha, clica e volta.
+#include "../DatePicker.hpp"
 #include "../Window.hpp"
 #include "../../../dds/ddsd.h"
 #include "../../../launcher/tests/check.h"
@@ -34,7 +35,36 @@ static int run_app(const char* sock) {
     return 0;
 }
 
+// Calendario: tamanho do mes, dia da semana, toque no dia e setas.
+static void test_datepicker() {
+    using rootos::DatePicker;
+    check("meses-e-bissextos", DatePicker::daysInMonth(12, 2026) == 31 && DatePicker::daysInMonth(2, 2026) == 28 &&
+          DatePicker::daysInMonth(2, 2028) == 29 && DatePicker::daysInMonth(2, 2100) == 28 && DatePicker::daysInMonth(2, 2000) == 29);
+    check("dia-da-semana", DatePicker::firstWeekday(12, 2026) == 2 && DatePicker::firstWeekday(1, 2027) == 5 &&
+          DatePicker::firstWeekday(2, 2026) == 0);
+    DatePicker p;
+    p.setSize(280, 256);
+    p.setDay(31); p.setMonth(2); p.setYear(2028);
+    check("dia-limitado-ao-mes", p.getDay() == 29);
+    p.setMonth(12); p.setYear(2026);
+    check("ordem-dos-campos-livre", p.getDay() == 31);
+    int changes = 0;
+    p.setOnChangedCallback([](void* c) { ++*static_cast<int*>(c); }, &changes);
+    const int rh = p.row(), head = 2 * rh, cw = 280 / 7;
+    p.onClickAt(1, head + 1);  // antes do dia 1: domingo e segunda vazios
+    check("casa-vazia-nao-escolhe", p.getDay() == 31 && changes == 0);
+    p.onClickAt(2 * cw + 1, head + 1);
+    check("toque-no-dia-1", p.getDay() == 1 && changes == 1);
+    p.onClickAt(4 * cw + 1, head + 4 * rh + 1);
+    check("toque-no-dia-31", p.getDay() == 31 && changes == 2);
+    p.onClickAt(279, 1);
+    check("proximo-mes-vira-o-ano", p.getMonth() == 1 && p.getYear() == 2027 && changes == 3);
+    p.onClickAt(1, 1);
+    check("mes-anterior", p.getMonth() == 12 && p.getYear() == 2026 && changes == 4);
+}
+
 int main() {
+    test_datepicker();
     signal(SIGPIPE, SIG_IGN);
     const std::string dir = std::string(getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp") + "/framework-" + std::to_string(getpid());
     mkdir(dir.c_str(), 0700);

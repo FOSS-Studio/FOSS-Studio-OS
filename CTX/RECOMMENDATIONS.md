@@ -169,6 +169,10 @@ ABERTA · Área: emulador, desempenho · média · confiança baixa sobre a caus
   31/12 — 0177 no aparelho (relato): o caminho do VNC no app soma cerca de 14 ms por quadro. Sem GPU no APK, o
   quadro ficou em cerca de 35 ms contra 37 com GPU (uma rodada de cada). Patch 0178: o app deixa escolher 1, 2 ou 4
   núcleos. Em `docs/emulador.md`, 4 núcleos já custaram de 2,5 a 3 vezes no boot (Termux).
+  31/12 — pausada pelo proprietário. Comparação de núcleos não feita; `taskset` pelo app proposto e recusado.
+  Registro do aparelho com o 0178 (relato; núcleos e GPU não informados): 12 quadros do app, média em ms: receber 1,5,
+  converter 1,3, copiar 0,4, esperar 7,0, desenhar 0,2, tela 4,6. No sistema, 13 quadros de 468000 px: compor ~12,5,
+  copiar ~3, enviar ~12. Toque até o quadro: app novo 718 e 814 ms; volta ao launcher 312 a 345 ms.
 
 ### R-010 — Binários e artefatos versionados
 ABERTA · Área: repositório · baixa · confiança alta · 7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b

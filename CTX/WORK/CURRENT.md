@@ -1,13 +1,19 @@
 # Trabalho atual
 
-Atualizado em 31/12, base `ced8ec6`. Último patch entregue: **0178** (o próximo é 0179).
+Atualizado em 31/12, base `7abaa26`. Último patch entregue: **0179** (o próximo é 0180).
 
 ## Onde parou
+
+**Agora (vale sobre o que está abaixo):** componentes (FSOS-007). O proprietário pulou a comparação de núcleos e a
+fixação do QEMU nos núcleos fortes e pausou o desempenho ("bora mexer em outra coisa"). Patch 0179: DatePicker (F-027).
+**Próxima ação:** o proprietário gerar o `.osb`, ver o DatePicker na vitrine (página Seletores) e escolher o próximo
+item. Vistos nas fotos, sem correção: PopupMenu corta o último item; pontos do ViewPager fora da caixa; texto do
+CircleView fora do centro; "60%" do ProgressBar ilegível; ImageButton sem imagem. SeekBar não arrasta.
 
 Provado no aparelho por relato do proprietário (29/12): teclado na tela (0149) e, depois, a barra Voltar e Início
 (0150, "ta funcionando"). Antes: DRM, QEMU com GPU no APK e troca de app sem tela preta (27/12).
 
-**Agora:** desempenho (R-009), a pedido do proprietário (31/12: "assim tá ruim"). Primeiro os números do app: o
+**Antes (pausado):** desempenho (R-009), a pedido do proprietário (31/12: "assim tá ruim"). Primeiro os números do app: o
 que está lento, a tela escolhida e os registros do console. Para separar celular, emulador e sistema: `tools/bench.sh`
 (0174), com números do celular: o KPTI custava caro e o
 pacote agora leva `kpti=off` (ADR-0008, 0176); falta medir o sistema inteiro. No Termux, prender o QEMU nos 2 núcleos fortes deu quadros cerca de 27%
@@ -23,10 +29,10 @@ aparelho: boot, abertura de apps e linhas `dds: quadro`.
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|
-| FSOS-008 userdata (**foco**) | etapa 2 provada | etapa 3, depois do desempenho |
-| FSOS-007 estilo iOS | provado até o 0165 | nada aprovado |
+| FSOS-008 userdata | etapa 2 provada | etapa 3, quando o proprietário mandar |
+| FSOS-007 estilo iOS (**foco**) | provado até o 0165 | ver o DatePicker (0179) no aparelho |
 | FSOS-006 framework | VALIDATION | ver a vitrine no aparelho e escolher o que corrigir |
-| Lentidão (F-020, R-009) | em andamento | tempo de criar o processo do app |
+| Lentidão (F-020, R-009) | pausada pelo proprietário (31/12) | nenhuma |
 
 FSOS-004 (teclado) e FSOS-005 (botões) estão concluídas. O proprietário quer o necessário antes da IDE (P-001). Nenhum outro trabalho novo está aprovado. Um "continue" sem outra
 instrução não autoriza começar uma recomendação: pergunte.
@@ -34,7 +40,7 @@ instrução não autoriza começar uma recomendação: pergunte.
 **Em discussão (27/12):** ferramenta para criar apps, `PROPOSALS/P-001-ferramenta-de-apps.md`. Registrar lá o que for
 falado; nada aprovado para implementar.
 
-**Próxima recomendação do projeto:** R-009 (lentidão): medir o tempo de criar o processo do app. R-008 segue só no que
+**Próxima recomendação do projeto:** FSOS-008, etapa 3 (R-007), que esperava o desempenho. R-008 segue só no que
 falta (barra de estado, avisos). A licença (R-002) ele mandou pular por enquanto.
 
 ## Pistas sobre a lentidão (`INFERRED`, não medidas)

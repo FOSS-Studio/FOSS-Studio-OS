@@ -240,7 +240,20 @@ Só o app; o sistema não muda. Falta CROSS-REVIEW.
 ### REV-043 — Núcleos virtuais no app (patch 0178) · SELF-REVIEW · 31/12 · APROVADO COM PENDÊNCIAS
 `make -C android test`; app compilado contra o `android.jar` 34. NOT RUN: APK, aparelho. Falta CROSS-REVIEW.
 
+### REV-044 — DatePicker (patch 0179) · SELF-REVIEW · 31/12 · APROVADO COM PENDÊNCIAS
+`make -C system/framework/cpp test BUILD=b_g` (x86_64, 0 falhas, com os casos novos do calendário); fotos da vitrine em
+450x1040, com toque na seta de próximo mês. NOT RUN: ARM64 (sem compilador cruzado), QEMU, aparelho. Falta
+CROSS-REVIEW.
+
 ## Achados
+
+### F-027 · MEDIUM · RESOLVIDO (patch 0179)
+DatePicker com calendário errado
+- Evidência: `DatePicker.hpp` em `7abaa26` (grade fixa de 28 dias, dia 1 sempre no domingo, setas sem ação) e foto da
+  vitrine
+- Impacto: não dava para escolher os dias 29 a 31 nem trocar de mês; o dia da semana aparecia errado
+- Regra violada: nenhuma
+- Recomendação: dias por mês e ano, dia da semana e setas · Feito; falta provar no aparelho
 
 ### F-026 · MEDIUM · ABERTO → R-009
 Launcher ficou 15 s sem desenhar ao voltar para a frente

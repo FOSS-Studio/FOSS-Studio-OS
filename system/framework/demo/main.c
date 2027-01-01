@@ -134,11 +134,11 @@ static void page_pickers(void) {
     datepicker_set_day(v, 29);
     datepicker_set_month(v, 12);
     datepicker_set_year(v, 2026);
-    item(p, v, "DatePicker", 140, 120);
+    item(p, v, "DatePicker", 140, 168);
     v = timepicker_create();
     timepicker_set_hour(v, 14);
     timepicker_set_minute(v, 30);
-    item(p, v, "TimePicker", 292, 120);
+    item(p, v, "TimePicker", 340, 120);
 }
 
 static void page_layout(void) {

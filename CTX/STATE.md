@@ -62,6 +62,11 @@ no QEMU nem no aparelho; ainda sem uso por apps e fora da imagem.
 `libcomponents.so.1` carrega, desenha, responde ao toque e o Voltar fecha o app (relato do proprietário). Os 45
 componentes ainda **não** foram provados; a vitrine (patch 0156) serve para isso.
 
+## Patch 0179 (31/12)
+
+DatePicker com os dias certos do mês, dia da semana e setas que trocam de mês (F-027). Testado no computador; **não
+provado** no QEMU nem no aparelho.
+
 ## Patch 0173 (31/12)
 
 Etapa 2 da FSOS-008 provada no QEMU do celular (10 de 10, relato). Desempenho ruim no relato do proprietário;

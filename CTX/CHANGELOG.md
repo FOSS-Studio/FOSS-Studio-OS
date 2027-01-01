@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.28 — DatePicker; desempenho pausado (patch 0179)
+
+- F-027, REV-044, R-009, FSOS-007, índice, estado e trabalho atual.
+
 ## 1.27 — núcleos no app (patch 0178)
 
 - REV-043, R-009 e trabalho atual.
