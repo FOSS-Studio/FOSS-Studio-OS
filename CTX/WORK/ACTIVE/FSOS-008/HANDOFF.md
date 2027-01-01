@@ -37,3 +37,5 @@ Feito: `osb.py` grava `data` e `build`; o app cria o `data.qcow2` no primeiro bo
 ligado) e também nela. Testes: REV-048.
 
 Falta: prova no aparelho; aviso na tela para disco com erro (UD-07, desenho do proprietário).
+
+01/01: relato "funcionando"; teste de dados após atualizar pulado a pedido. Continua em VALIDATION.

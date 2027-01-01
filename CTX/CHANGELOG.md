@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.33 — PIN em discussão e limpeza (patch 0184)
+
+- `SPECS/pin.md` (DRAFT). `WORK/CURRENT.md` enxuto; o texto antigo foi para `WORK/ARCHIVE/CURRENT-ate-0183.md`.
+
 ## 1.32 — disco de dados no app (patch 0183)
 
 - REV-048, estado, trabalho atual, índice e handoff da FSOS-008.

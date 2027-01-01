@@ -133,6 +133,7 @@ ABERTA · Área: armazenamento, segurança · média · confiança média · 7f0
 - Pronto quando: trocar o `rootfs.img` mantém os apps instalados.
 - Histórico: 24/12 — criada (vem do roteiro de `estado-do-projeto.md`).
   30/12 — a partição de dados virou a FSOS-008 (`SPECS/userdata.md`, DRAFT). Cota e PIN ficam fora dela.
+  01/01 — PIN em discussão: `SPECS/pin.md` (DRAFT).
 
 ### R-008 — systemui mínimo
 ABERTA · Área: interface · média · confiança média · 7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b
