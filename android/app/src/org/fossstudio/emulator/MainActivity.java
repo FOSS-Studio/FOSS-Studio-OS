@@ -421,6 +421,15 @@ public final class MainActivity extends Activity {
         return w;
     }
 
+    private void chooseCores(TextView shown) {
+        final int[] options = {1, 2, 4};
+        new AlertDialog.Builder(this).setTitle("Núcleos do emulador")
+                .setItems(new String[] {"1", "2", "4"}, (d, i) -> {
+                    store.setCores(options[i]);
+                    shown.setText(String.valueOf(options[i]));
+                }).show();
+    }
+
     private View settings() {
         LinearLayout body = ui.column();
         ui.add(body, ui.title("Ajustes"), 0);
@@ -430,6 +439,9 @@ public final class MainActivity extends Activity {
         ui.add(a, ui.row("Internet no sistema", "Ainda não disponível. O sistema roda sem rede.", net, null), 0);
         ui.add(a, ui.row("Continuar em segundo plano", "Sem isto o aparelho pausa quando você sai.", toggle(store.background(), store::setBackground), null), 0);
         ui.add(a, ui.row("Mostrar desempenho", "Quadros por segundo e tempo ligado.", toggle(store.performance(), store::setPerformance), null), 0);
+        final TextView cores = ui.text(String.valueOf(store.cores()), 17, Ui.ACCENT, true);
+        ui.add(a, ui.row("Núcleos do emulador", "Vale ao ligar o aparelho. Mais núcleos deixam a inicialização mais lenta.", cores,
+                () -> chooseCores(cores)), 0);
         ui.add(body, a, 16);
         LinearLayout b = ui.card();
         ui.add(b, ui.row("Importar outro sistema", "Vale para os aparelhos novos. Os atuais ficam como estão.", null, () -> show(Screen.IMPORT)), 0);

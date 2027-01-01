@@ -1,6 +1,6 @@
 # Trabalho atual
 
-Atualizado em 31/12, base `ced8ec6`. Último patch entregue: **0177** (o próximo é 0178).
+Atualizado em 31/12, base `ced8ec6`. Último patch entregue: **0178** (o próximo é 0179).
 
 ## Onde parou
 
@@ -17,6 +17,9 @@ mais rápidos e inicialização sem ganho (1 rodada de cada). FSOS-008: etapas 1
 **Patch 0177:** o app soma os tempos de cada quadro e escreve no console, a cada 5 s, uma linha `app: tela:`.
 Falta o proprietário gerar o APK e mandar as linhas. Decisão dele (31/12): o desempenho é tratado só no emulador
 (app e QEMU), sem mexer no sistema. Isso vale sobre a recomendação abaixo de medir a criação do processo do app.
+
+**Patch 0178:** Ajustes do app ganha "Núcleos do emulador" (1, 2 ou 4; padrão 1). Falta o proprietário comparar no
+aparelho: boot, abertura de apps e linhas `dds: quadro`.
 
 | Tarefa | Estado | Próxima ação da tarefa |
 |---|---|---|

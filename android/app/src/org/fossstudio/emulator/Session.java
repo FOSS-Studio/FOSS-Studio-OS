@@ -129,7 +129,9 @@ final class Session {
                 }
                 if (!part.renameTo(disk)) throw new IOException("não criei o disco do aparelho");
             }
-            List<String> cmd = QemuCommand.run(qemu(c).getPath(), sys.manifest, sys.dir, d.dir, 1,
+            int cores = new Store(c).cores();
+            log.add("app: núcleos virtuais: " + cores + "\n");
+            List<String> cmd = QemuCommand.run(qemu(c).getPath(), sys.manifest, sys.dir, d.dir, cores,
                     d.ramMb, d.width, d.height, qmpSock.getPath(), vncSock.getPath(), qemuData(c), hasGl(c));
             Process p = spawn(c, cmd);
             synchronized (this) {

@@ -47,6 +47,11 @@ final class Store {
 
     void setPerformance(boolean v) { prefs.edit().putBoolean("performance", v).apply(); }
 
+    /** Nucleos virtuais do emulador (R-009): 1, 2 ou 4. */
+    int cores() { return prefs.getInt("cores", 1); }
+
+    void setCores(int v) { prefs.edit().putInt("cores", v).apply(); }
+
     /** Apaga sistemas que nenhum aparelho usa, menos o atual. */
     void collect() {
         Set<String> used = new HashSet<>();

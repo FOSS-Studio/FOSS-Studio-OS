@@ -166,6 +166,9 @@ ABERTA · Área: emulador, desempenho · média · confiança baixa sobre a caus
   quadro de 960000 px com compor 66 a 309 ms, copiar 48 a 144 ms, enviar 31 a 62 ms. Ver F-026.
   31/12 — `kpti=off` (ADR-0008). Patch 0177: o app registra os tempos de cada quadro. Decisão do proprietário:
   nesta fase de desempenho, mexer só no emulador (app e QEMU), não no sistema.
+  31/12 — 0177 no aparelho (relato): o caminho do VNC no app soma cerca de 14 ms por quadro. Sem GPU no APK, o
+  quadro ficou em cerca de 35 ms contra 37 com GPU (uma rodada de cada). Patch 0178: o app deixa escolher 1, 2 ou 4
+  núcleos. Em `docs/emulador.md`, 4 núcleos já custaram de 2,5 a 3 vezes no boot (Termux).
 
 ### R-010 — Binários e artefatos versionados
 ABERTA · Área: repositório · baixa · confiança alta · 7f0523ed7e2f7a05d5fc6928b2a2917ef0b4439b

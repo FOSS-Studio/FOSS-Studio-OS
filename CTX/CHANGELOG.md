@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.27 — núcleos no app (patch 0178)
+
+- REV-043, R-009 e trabalho atual.
+
 ## 1.26 — tempos do quadro no app (patch 0177)
 
 - REV-042, R-009 e trabalho atual.

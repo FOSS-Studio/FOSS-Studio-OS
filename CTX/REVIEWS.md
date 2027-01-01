@@ -237,6 +237,9 @@ Suítes e QEMU no computador (`WORK/ACTIVE/FSOS-008/HANDOFF.md`). NOT RUN: apare
 `make -C android test` (53 e 39, sem falha); app compilado contra o `android.jar` 34. NOT RUN: APK, aparelho.
 Só o app; o sistema não muda. Falta CROSS-REVIEW.
 
+### REV-043 — Núcleos virtuais no app (patch 0178) · SELF-REVIEW · 31/12 · APROVADO COM PENDÊNCIAS
+`make -C android test`; app compilado contra o `android.jar` 34. NOT RUN: APK, aparelho. Falta CROSS-REVIEW.
+
 ## Achados
 
 ### F-026 · MEDIUM · ABERTO → R-009
