@@ -1,5 +1,9 @@
 # Changelog da CTX
 
+## 1.37 — IDE: decisões da tela (patch 0188)
+
+- P-001 e trabalho atual. 0187 publicado (`f0189a0`, saída do proprietário).
+
 ## 1.36 — IDE: fórmula e primeira versão (patch 0187)
 
 - P-001 e trabalho atual.

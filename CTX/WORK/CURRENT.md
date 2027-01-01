@@ -1,6 +1,6 @@
 # Trabalho atual
 
-Atualizado em 01/01, base `2a20620`. Último patch entregue: **0187** (o próximo é 0188).
+Atualizado em 01/01, base `f0189a0`. Último patch entregue: **0188** (o próximo é 0189).
 
 ## Agora
 

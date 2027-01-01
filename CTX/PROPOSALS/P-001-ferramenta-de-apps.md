@@ -94,3 +94,14 @@ jogos e simuladores. Conferir se o kit atual já tem as pilhas.
 lacunas (o app roda incompleto), extrair ação e desfazer; valores ao vivo ficam para depois. Referência:
 TouchDevelop. **Próxima pergunta (substitui a acima):** qual app a primeira versão precisa criar: lista de
 contatos (recomendado), calculadora ou simulador.
+
+**Tela da IDE (01/01), decidido pelo proprietário** sobre um esboço mantido fora do repositório (não autoriza
+implementação):
+
+- Componentes numa paleta lateral, como no Sketchware, que recolhe ("eu voto no do sketchware mas de recolher").
+- Itens da paleta baixos; aprovou o esboço com 32 px. Toque em aparelho não testado.
+- O item vai para a tela tocando (entra abaixo do selecionado) ou arrastando ("os dois").
+- Propriedades num painel embaixo, ao tocar num item.
+- Na Lógica, sugestões maiores, como no TouchDevelop.
+
+Continua em aberto o app da primeira versão.
